@@ -149,6 +149,17 @@ pub(super) fn register_basic(engine: &mut Engine) {
         e.exposes.clear();
         e
     });
+    // `ext.exposes.find((e) => e.name === name)?.withLabel(label)` for each `name: label`; a
+    // name the extend doesn't expose is skipped
+    engine.register_fn("with_labels", |mut e: Extend, labels: Map| {
+        for (name, label) in &labels {
+            let found = (e.exposes.iter_mut()).find(|x| x.name.as_deref() == Some(name.as_str()));
+            if let Some(x) = found {
+                *x = std::mem::take(x).with_label(&label.to_string());
+            }
+        }
+        e
+    });
     // an extend without its configure steps (`{...m.binary(args), configure}` replacing them)
     engine.register_fn("without_configure", |mut e: Extend| {
         e.configure.clear();

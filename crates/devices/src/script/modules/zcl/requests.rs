@@ -332,11 +332,15 @@ fn record_binding(cluster: &str, opts: &Map) -> RhaiResult<Action> {
     })
 }
 
+/// `zcl::unbind_if_bound(cluster, #{ endpoint, target, target_endpoint, target_group })`:
+/// herdsman's `endpoint.unbind(cluster, target)`, the coordinator without a target.
 fn unbind_if_bound(cluster: &str, opts: &Map) -> RhaiResult<Action> {
-    let o = Options::new("unbind_if_bound", opts, &[&["endpoint"]])?;
+    let keys = ["endpoint", "target", "target_endpoint", "target_group"];
+    let o = Options::new("unbind_if_bound", opts, &[&keys])?;
     Ok(Action::Zcl(ZclAction::Unbind {
         endpoint: o.endpoint()?,
         cluster: cluster.into(),
+        to: o.bind_target()?,
     }))
 }
 

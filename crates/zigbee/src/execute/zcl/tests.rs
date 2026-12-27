@@ -191,11 +191,11 @@ async fn a_bind_to_a_group_number_creates_the_group() {
     assert!(c.read(|v| v.db.group(901).is_some()));
 }
 
-/// herdsman `endpoint.unbind(cluster, coordinatorEndpoint)`: "no bind present, skipping"
-/// unless the database records a binding of the cluster to the coordinator (a binding to a
-/// group doesn't count).
+/// herdsman `endpoint.unbind(cluster, target)`: "no bind present, skipping" unless the
+/// database records a binding of the cluster to the target (the coordinator without one; a
+/// binding to a group doesn't count).
 #[tokio::test]
-async fn an_unbind_needs_a_binding_to_the_coordinator() {
+async fn an_unbind_needs_a_binding_to_its_target() {
     const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
     let record = |binds: serde_json::Value| {
         json!({
@@ -208,6 +208,7 @@ async fn an_unbind_needs_a_binding_to_the_coordinator() {
     let unbind = ZclAction::Unbind {
         endpoint: Some(1),
         cluster: "genPollCtrl".into(),
+        to: None,
     };
     let options = ZclOptions::default();
     let to_group = json!([{"cluster": 0x20, "type": "group", "groupID": 901}]);
@@ -222,6 +223,35 @@ async fn an_unbind_needs_a_binding_to_the_coordinator() {
         crate::test_support::test_core("unbind-coordinator", &[record(to_coordinator)]);
     assert!(
         c.execute_zcl(IEEE, &unbind, &options).await.is_err(),
+        "sent"
+    );
+
+    // `endpoint.unbind(cluster, endpoint)` (NodOn's wired input, bound to itself): only a
+    // binding to that endpoint counts
+    let to_itself = ZclAction::Unbind {
+        endpoint: Some(1),
+        cluster: "genPollCtrl".into(),
+        to: Some(model::database::BindTarget::Endpoint {
+            ieee: IEEE,
+            endpoint: 1,
+        }),
+    };
+    let (c, _host) = crate::test_support::test_core(
+        "unbind-itself-coordinator",
+        &[record(
+            json!([{"cluster": 0x20, "type": "endpoint", "deviceIeeeAddress": coordinator,
+            "endpointID": 1}]),
+        )],
+    );
+    c.execute_zcl(IEEE, &to_itself, &options).await.unwrap();
+    let (c, _host) = crate::test_support::test_core(
+        "unbind-itself",
+        &[record(
+            json!([{"cluster": 0x20, "type": "endpoint", "deviceIeeeAddress": IEEE, "endpointID": 1}]),
+        )],
+    );
+    assert!(
+        c.execute_zcl(IEEE, &to_itself, &options).await.is_err(),
         "sent"
     );
 }

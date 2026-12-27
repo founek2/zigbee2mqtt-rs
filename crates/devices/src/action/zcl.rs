@@ -106,12 +106,13 @@ pub enum ZclAction {
         /// Where it binds to; `None`: the coordinator endpoint (herdsman `coordinatorEndpoint`).
         to: Option<BindTarget>,
     },
-    /// herdsman `if (endpoint.binds.some((b) => b.cluster.name === cluster))
-    /// endpoint.unbind(cluster, coordinatorEndpoint)`: skipped when the database records no
-    /// binding of the cluster.
+    /// herdsman `endpoint.unbind(cluster, target)`: skipped when the database records no
+    /// binding of the cluster to the target ("no bind present, skipping").
     Unbind {
         endpoint: Option<u8>,
         cluster: String,
+        /// What it unbinds from; `None`: the coordinator endpoint (herdsman `coordinatorEndpoint`).
+        to: Option<BindTarget>,
     },
     /// herdsman `endpoint.configureReporting(cluster, items, {manufacturerCode})`: one frame
     /// for all the items, recorded in the database.
@@ -434,7 +435,9 @@ impl ZclAction {
             | Self::Bind {
                 cluster, endpoint, ..
             }
-            | Self::Unbind { cluster, endpoint }
+            | Self::Unbind {
+                cluster, endpoint, ..
+            }
             | Self::ConfigureReporting {
                 cluster, endpoint, ..
             }

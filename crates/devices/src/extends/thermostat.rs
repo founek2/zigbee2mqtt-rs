@@ -53,6 +53,9 @@ pub struct ThermostatArgs {
     pub system_mode: Option<(ThermostatPart, Vec<String>)>,
     pub running_state: Option<(ThermostatPart, Vec<String>)>,
     pub running_mode: Option<(ThermostatPart, Vec<String>)>,
+    /// `fanMode`: its modes (`hvacFanCtrl`; no part options in herdsman)
+    pub fan_mode: Option<Vec<String>>,
+    pub ac_louver_position: Option<(ThermostatPart, Vec<String>)>,
     /// `piHeatingDemand` with the expose access (`values`) and `dontMapPIHeatingDemand`
     pub pi_heating_demand: Option<(ThermostatPart, Option<i64>, bool)>,
     pub ctrl_seqe_of_oper: Option<(ThermostatPart, Vec<String>)>,
@@ -285,6 +288,14 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
         &args.running_mode,
     )
     .apply(args, climate, &mut out);
+    climate = fan_mode(args, climate, &mut out);
+    climate = enums(
+        "ac_louver_position",
+        "acLouverPosition",
+        crate::converters::tz_thermostat_ac_louver_position,
+        &args.ac_louver_position,
+    )
+    .apply(args, climate, &mut out);
     if let Some((p, expose_access, _)) = &args.pi_heating_demand {
         climate = climate.with_pi_demand("heating", expose_access.unwrap_or(access::STATE));
         let tz = t::tz_pi_heating_demand();
@@ -332,6 +343,27 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
     }
     out.exposes.insert(0, climate);
     Ok(out)
+}
+
+/// `fanMode`: the climate's `fan_mode`, `tz.fan_mode`, and the binding and reporting of
+/// `hvacFanCtrl`'s `fanMode`.
+fn fan_mode(args: &ThermostatArgs, climate: Expose, out: &mut Extend) -> Expose {
+    const FAN: &str = "hvacFanCtrl";
+    let Some(modes) = &args.fan_mode else {
+        return climate;
+    };
+    out.to_zigbee.push(t::tz_fan_mode());
+    let names = args.endpoint_names();
+    out.configure
+        .push(super::configure_for_binding(FAN, ClusterSide::Input, names));
+    out.configure.extend(super::configure_for_reporting(
+        FAN,
+        "fanMode",
+        Some(CHANGE_0),
+        access::STATE_GET,
+        names,
+    ));
+    climate.with_climate_enum_default("fan_mode", modes)
 }
 
 /// `temperatureSetpointHold` and `temperatureSetpointHoldDuration`

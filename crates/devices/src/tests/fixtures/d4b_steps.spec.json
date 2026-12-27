@@ -1,0 +1,1270 @@
+[
+ {
+  "model": "POK018",
+  "model_id": "POK018",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     18,
+     20
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "track",
+    "value": 3
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": "12"
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 7.6
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 300
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 0
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "POK020",
+  "model_id": "POK020",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     513,
+     12,
+     13,
+     14,
+     19
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2150,
+     "occupiedHeatingSetpoint": 2000,
+     "unoccupiedHeatingSetpoint": 1600,
+     "systemMode": 4,
+     "localTemperatureCalibration": -5,
+     "remoteSensing": 1,
+     "alarmMask": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "alarmMask": 9,
+     "systemMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "system_mode",
+    "value": "HEAT"
+   },
+   {
+    "do": "set",
+    "key": "system_mode",
+    "value": "cool"
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_setpoint",
+    "value": 21.5
+   },
+   {
+    "do": "set",
+    "key": "unoccupied_heating_setpoint",
+    "value": "17"
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_calibration",
+    "value": 1.26
+   },
+   {
+    "do": "set",
+    "key": "sensor_source",
+    "value": "internal"
+   },
+   {
+    "do": "set",
+    "key": "sensor_source",
+    "value": "external"
+   }
+  ]
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     64513
+    ],
+    "outputs": [
+     25,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     64513
+    ],
+    "outputs": [
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "BRI4P",
+  "model_id": "BRI4P",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     513
+    ]
+   },
+   "3": {
+    "clusters": [
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2050,
+     "systemMode": 3,
+     "minCoolSetpointLimit": 1600
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_setpoint_l3",
+    "value": 21
+   }
+  ]
+ },
+ {
+  "model": "RSS E-Ctrl",
+  "model_id": "RSS E-Ctrl",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     513,
+     1030
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 1950,
+     "systemMode": 4,
+     "occupiedHeatingSetpoint": 2100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "max_heat_setpoint_limit",
+    "value": 28
+   }
+  ]
+ },
+ {
+  "model": "SIN-4-1-20",
+  "model_id": "SIN-4-1-20",
+  "sw_build_id": "3.5.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    }
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": true
+    }
+   },
+   {
+    "do": "options",
+    "options": {}
+   },
+   {
+    "do": "set",
+    "key": "impulse_mode_configuration",
+    "value": 500
+   },
+   {
+    "do": "set",
+    "key": "switch_type_on_off",
+    "value": "monostable"
+   }
+  ]
+ },
+ {
+  "model": "SIN-4-1-20",
+  "model_id": "SIN-4-1-20",
+  "sw_build_id": "3.4.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    },
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "SIN-4-1-21",
+  "model_id": "SIN-4-1-21",
+  "sw_build_id": "3.5.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "SIN-4-2-20",
+  "model_id": "SIN-4-2-20",
+  "sw_build_id": "4.0.1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled_l2": false
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled_l1": false,
+     "wired_input_enabled_l2": false
+    }
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "IRB-4-1-00",
+  "model_id": "IRB-4-1-00",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     513,
+     514,
+     1029,
+     64642
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "nodonIrExtender",
+    "type": "attributeReport",
+    "data": {
+     "irbHolderTemperatureCalibration": -15
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2300,
+     "acLouverPosition": 4,
+     "systemMode": 8
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "irb_holder_temperature_calibration",
+    "value": -1.5
+   },
+   {
+    "do": "get",
+    "key": "irb_holder_temperature_calibration"
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "high"
+   },
+   {
+    "do": "set",
+    "key": "ac_louver_position",
+    "value": "fully_closed"
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_calibration",
+    "value": 1.5
+   }
+  ]
+ },
+ {
+  "model": "SEM-4-3-20",
+  "model_id": "SEM-4-3-20_70A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "acPowerMultiplier": 1,
+      "acPowerDivisor": 10
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 1234,
+     "totalReactivePower": 20,
+     "totalApparentPower": 1300,
+     "powerFactorPhB": 90
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentTier2SummDelivered": 12345,
+     "currentTier3SummReceived": 678
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "energy_reset",
+    "value": "reset"
+   }
+  ]
+ },
+ {
+  "model": "SEM-4-3-20",
+  "model_id": "SEM-4-3-20_120A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 1234
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "TRV-4-1-00",
+  "model_id": "TRV-4-1-00",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "hostFlags": 130,
+     "errorStatus": 24,
+     "pIHeatingDemand": 128
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "errorStatus": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "errorStatus": 1,
+     "valvePosition": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "LOCK",
+    "answers": [
+     {
+      "hostFlags": 2
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "mirror_display",
+    "value": "OFF",
+    "answers": [
+     {
+      "hostFlags": 130
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "UNLOCK",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "get",
+    "key": "mirror_display"
+   },
+   {
+    "do": "set",
+    "key": "trv_mode",
+    "value": "valve_position_mode"
+   },
+   {
+    "do": "set",
+    "key": "valve_position",
+    "value": 40
+   }
+  ]
+ },
+ {
+  "model": "552-721X1",
+  "model_id": "Single connectable switch,10A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64512,
+     64513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 16
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 64
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 512
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchActionReporting": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "attributeReport",
+    "data": {
+     "switchOperationMode": 2,
+     "ledEnable": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "readResponse",
+    "data": {
+     "switchOperationMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "decoupled"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "unknown"
+   },
+   {
+    "do": "set",
+    "key": "action_reporting",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "action_reporting",
+    "value": "maybe"
+   },
+   {
+    "do": "set",
+    "key": "led_state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode",
+    "value": "Inverted"
+   },
+   {
+    "do": "get",
+    "key": "operation_mode"
+   }
+  ]
+ },
+ {
+  "model": "552-721X2",
+  "model_id": "Double connectable switch,10A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64512,
+     64513
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 16448
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 196608
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "attributeReport",
+    "data": {
+     "ledState": 2,
+     "ledSyncMode": 33
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "led_state_l1",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "led_state_l2",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode_l2",
+    "value": "On"
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode",
+    "value": "Off"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "control_relay"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_l2",
+    "value": "decoupled"
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "MD-GATE-ZB1",
+  "model_id": "MD-GATE-ZB1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     15
+    ]
+   },
+   "3": {
+    "clusters": [
+     15
+    ]
+   },
+   "4": {
+    "clusters": [
+     13
+    ]
+   },
+   "5": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Status 'FAILURE'",
+      "status": 1
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": false
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "two"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": true
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "get",
+    "key": "gate_state",
+    "answers": [
+     {
+      "presentValue": 1
+     },
+     {
+      "presentValue": 1
+     }
+    ]
+   },
+   {
+    "do": "get",
+    "key": "sensor_mode"
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "one"
+   },
+   {
+    "do": "get",
+    "key": "gate_state",
+    "answers": [
+     {
+      "presentValue": 0
+     }
+    ]
+   },
+   {
+    "do": "get",
+    "key": "closed"
+   },
+   {
+    "do": "set",
+    "key": "pulse",
+    "value": "PRESS"
+   },
+   {
+    "do": "set",
+    "key": "walk",
+    "value": "PRESS"
+   },
+   {
+    "do": "set",
+    "key": "pulse",
+    "value": "OPEN"
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 500
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 1.5
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 1001
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 300
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 300
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "three"
+   }
+  ]
+ },
+ {
+  "model": "MD-GATE-ZB1",
+  "model_id": "MD-GATE-ZB1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     15
+    ]
+   },
+   "3": {
+    "clusters": [
+     15
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "walk",
+    "value": "PRESS"
+   }
+  ]
+ },
+ {
+  "model": "ACW02-ZB",
+  "model_id": "acw02-z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     513,
+     514
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "6": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "8": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "9": {
+    "clusters": [
+     0,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2450,
+     "runningMode": 3,
+     "systemMode": 8,
+     "occupiedCoolingSetpoint": 2200
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "runningMode": 5,
+     "systemMode": 2,
+     "occupiedHeatingSetpoint": 2300
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 7
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 9
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "locationDesc": " E5 sensor  "
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "locationDesc": "E1"
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 4
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state_swing_mode",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "quiet"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "poll",
+    "index": 0,
+    "answers": [
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ }
+]

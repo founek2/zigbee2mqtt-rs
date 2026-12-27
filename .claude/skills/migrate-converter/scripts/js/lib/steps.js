@@ -122,10 +122,29 @@ class Endpoint {
   report(cluster, attributes, options) {
     return this.send({ send_report: cluster, attributes }, options);
   }
-  bind(cluster, target) {
-    // a number is a group
-    if (typeof target === 'number') return this.send({ bind: cluster, group: target });
-    return this.send({ bind: cluster, ...(target.ID === 1 ? {} : { target: target.ID }) });
+  async bind(cluster, target) {
+    await this.send({ bind: cluster, ...bindTarget(target) });
+    // once bound, herdsman adds the binding to `endpoint.binds` unless it is there
+    const name = this.clusterOf(cluster).name;
+    const key = bindKey(target);
+    if (!this.binds.some((b) => b.cluster.name === name && bindKey(b.target) === key)) {
+      this.binds.push({ cluster: this.clusterOf(cluster), target: typeof target === 'number' ? { groupID: target } : target });
+    }
+  }
+  /** herdsman's `unbind`: skipped when `endpoint.binds` has no such binding ("no bind present"). */
+  async unbind(cluster, target) {
+    const name = this.clusterOf(cluster).name;
+    const key = bindKey(target);
+    const index = this.binds.findIndex((b) => b.cluster.name === name && bindKey(b.target) === key);
+    if (index === -1) return;
+    await this.send({ unbind: cluster, ...bindTarget(target) });
+    this.binds.splice(index, 1);
+  }
+  /** `{ID, name}` of a cluster given by name or ID */
+  clusterOf(cluster) {
+    if (typeof cluster === 'number') return this.cluster(cluster);
+    const clusters = { ...Zcl.Clusters, ...this.getDevice().customClusters };
+    return { ID: clusters[cluster]?.ID, name: cluster };
   }
   addBinding(cluster, target) {
     this.send({ record_binding: cluster, target: target.ID });
@@ -152,6 +171,27 @@ class Endpoint {
       options,
     );
   }
+}
+
+const COORDINATOR = '0x0000000000000000';
+
+/**
+ * How a bind or unbind records its target: a group's ID as `group`, an endpoint's ID other than
+ * 1 as `target`, and the IEEE address of a device other than the coordinator as `ieee`.
+ */
+function bindTarget(target) {
+  // a number is a group
+  if (typeof target === 'number') return { group: target };
+  if (target.groupID !== undefined) return { group: target.groupID };
+  const ieee = target.deviceIeeeAddress ?? COORDINATOR;
+  return { ...(target.ID === 1 ? {} : { target: target.ID }), ...(ieee === COORDINATOR ? {} : { ieee }) };
+}
+
+/** herdsman's `getBindIndex` comparison of targets */
+function bindKey(target) {
+  if (typeof target === 'number') return `group ${target}`;
+  if (target.groupID !== undefined) return `group ${target.groupID}`;
+  return `${target.deviceIeeeAddress ?? COORDINATOR}/${target.ID}`;
 }
 
 /** The name herdsman's cluster `cluster` (an ID) gives attribute `id`, else undefined. */
@@ -325,8 +365,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
         device,
         mapped: def,
         options,
-        publish() {},
-        // zigbee2mqtt's `publish.ts` gives a `/set` and a `/get` this too
+        // zigbee2mqtt's `publish.ts` gives a `/set` and a `/get` these too
+        publish: (p) => published.push(json(p)),
         deviceExposesChanged,
         ...(name === undefined ? {} : { endpoint_name: name }),
       };
@@ -346,6 +386,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
         device,
         mapped: def,
         options,
+        publish: (p) => published.push(json(p)),
         deviceExposesChanged,
         ...(name === undefined ? {} : { endpoint_name: name }),
       };

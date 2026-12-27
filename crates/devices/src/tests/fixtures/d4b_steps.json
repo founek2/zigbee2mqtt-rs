@@ -1,0 +1,5373 @@
+[
+ {
+  "model": "POK018",
+  "model_id": "POK018",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     18,
+     20
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "track",
+    "value": 3,
+    "expected": {
+     "state": {
+      "track": 3
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 3,
+        "offwaittime": 7
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": "12",
+    "expected": {
+     "state": {
+      "volume": "12"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 7.6,
+    "expected": {
+     "state": {
+      "track": 8
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 8,
+        "offwaittime": 3
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 300,
+    "expected": {
+     "state": {
+      "track": 255
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 255,
+        "offwaittime": 3
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "track",
+    "value": 0,
+    "expected": {
+     "state": {
+      "track": 1
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 1,
+        "offwaittime": 3
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "status": "playing"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "POK020",
+  "model_id": "POK020",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     513,
+     12,
+     13,
+     14,
+     19
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2150,
+     "occupiedHeatingSetpoint": 2000,
+     "unoccupiedHeatingSetpoint": 1600,
+     "systemMode": 4,
+     "localTemperatureCalibration": -5,
+     "remoteSensing": 1,
+     "alarmMask": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 21.5,
+      "occupied_heating_setpoint": 20,
+      "unoccupied_heating_setpoint": 16,
+      "system_mode": "heat",
+      "local_temperature_calibration": -0.5,
+      "remote_sensing": 1,
+      "sensor_source": "external",
+      "alarm_mask": 3,
+      "alarm": "calibration_error_p1_not_found"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "alarmMask": 9,
+     "systemMode": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "system_mode": 1,
+      "alarm_mask": 9,
+      "alarm": "unknown_9"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "system_mode",
+    "value": "HEAT",
+    "expected": {
+     "state": {
+      "system_mode": "heat"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "systemMode": 4
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "system_mode",
+    "value": "cool",
+    "expected": {
+     "error": "Unsupported system_mode: cool",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_setpoint",
+    "value": 21.5,
+    "expected": {
+     "state": {
+      "occupied_heating_setpoint": 21.5
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "occupiedHeatingSetpoint": 2150
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "unoccupied_heating_setpoint",
+    "value": "17",
+    "expected": {
+     "state": {
+      "unoccupied_heating_setpoint": 17
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "unoccupiedHeatingSetpoint": 1700
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_calibration",
+    "value": 1.26,
+    "expected": {
+     "state": {
+      "local_temperature_calibration": 1.3
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "localTemperatureCalibration": 13
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "sensor_source",
+    "value": "internal",
+    "expected": {
+     "state": {
+      "sensor_source": "internal",
+      "remote_sensing": 0
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "remoteSensing": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "sensor_source",
+    "value": "external",
+    "expected": {
+     "state": {
+      "sensor_source": "external",
+      "remote_sensing": 1
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "remoteSensing": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     64513
+    ],
+    "outputs": [
+     25,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "command": "ramsesTxCluster",
+       "name": "nativeMode",
+       "payload": {
+        "enabled": true
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     64513
+    ],
+    "outputs": [
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Ramses_esp32c6",
+  "model_id": "Ramses_esp32c6",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "Cannot read properties of undefined (reading 'supportsOutputCluster')",
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "BRI4P",
+  "model_id": "BRI4P",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     513
+    ]
+   },
+   "3": {
+    "clusters": [
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "endpoint": "l1",
+         "property": "system_mode_l1",
+         "description": "Mode of this device",
+         "values": [
+          "off",
+          "cool",
+          "heat"
+         ]
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "local_temperature_l1",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        }
+       ]
+      },
+      {
+       "type": "climate",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "occupied_heating_setpoint_l1",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 5,
+         "value_step": 0.5
+        }
+       ]
+      },
+      {
+       "name": "min_heat_setpoint_limit",
+       "label": "Min heat setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "min_heat_setpoint_limit_l1",
+       "description": "Minimum Heating set point limit",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "name": "max_heat_setpoint_limit",
+       "label": "Max heat setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "max_heat_setpoint_limit_l1",
+       "description": "Maximum Heating set point limit",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "type": "climate",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "occupied_cooling_setpoint",
+         "label": "Occupied cooling setpoint",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "occupied_cooling_setpoint_l1",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 38,
+         "value_min": 5,
+         "value_step": 0.5
+        }
+       ]
+      },
+      {
+       "name": "min_cool_setpoint_limit",
+       "label": "Min cool setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "min_cool_setpoint_limit_l1",
+       "description": "Minimum Cooling point limit",
+       "unit": "°C",
+       "value_max": 38,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "name": "max_cool_setpoint_limit",
+       "label": "Max cool setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "max_cool_setpoint_limit_l1",
+       "description": "Maximum Cooling set point limit",
+       "unit": "°C",
+       "value_max": 38,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "type": "climate",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "endpoint": "l3",
+         "property": "system_mode_l3",
+         "description": "Mode of this device",
+         "values": [
+          "off",
+          "cool",
+          "heat"
+         ]
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "endpoint": "l3",
+         "property": "local_temperature_l3",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        }
+       ]
+      },
+      {
+       "type": "climate",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l3",
+         "property": "occupied_heating_setpoint_l3",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 5,
+         "value_step": 0.5
+        }
+       ]
+      },
+      {
+       "name": "min_heat_setpoint_limit",
+       "label": "Min heat setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "min_heat_setpoint_limit_l3",
+       "description": "Minimum Heating set point limit",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "name": "max_heat_setpoint_limit",
+       "label": "Max heat setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "max_heat_setpoint_limit_l3",
+       "description": "Maximum Heating set point limit",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "type": "climate",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "occupied_cooling_setpoint",
+         "label": "Occupied cooling setpoint",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l3",
+         "property": "occupied_cooling_setpoint_l3",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 38,
+         "value_min": 5,
+         "value_step": 0.5
+        }
+       ]
+      },
+      {
+       "name": "min_cool_setpoint_limit",
+       "label": "Min cool setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "min_cool_setpoint_limit_l3",
+       "description": "Minimum Cooling point limit",
+       "unit": "°C",
+       "value_max": 38,
+       "value_min": 5,
+       "value_step": 0.5
+      },
+      {
+       "name": "max_cool_setpoint_limit",
+       "label": "Max cool setpoint limit",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "max_cool_setpoint_limit_l3",
+       "description": "Maximum Cooling set point limit",
+       "unit": "°C",
+       "value_max": 38,
+       "value_min": 5,
+       "value_step": 0.5
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "minHeatSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "maxHeatSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "minCoolSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "maxCoolSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "systemMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMinHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMaxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMinCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMaxCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "minHeatSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "maxHeatSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "minCoolSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "maxCoolSetpointLimit",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemp"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "systemMode"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMinHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMaxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMinCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMaxCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedCoolingSetpoint"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2050,
+     "systemMode": 3,
+     "minCoolSetpointLimit": 1600
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "local_temperature_l3": 20.5,
+      "system_mode_l3": "cool"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_setpoint_l3",
+    "value": 21,
+    "expected": {
+     "state": {
+      "occupied_heating_setpoint": 21
+     },
+     "actions": [
+      {
+       "endpoint": 3,
+       "write": "hvacThermostat",
+       "attributes": {
+        "occupiedHeatingSetpoint": 2100
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "RSS E-Ctrl",
+  "model_id": "RSS E-Ctrl",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     513,
+     1030
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msOccupancySensing"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMinHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "absMaxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "systemMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msOccupancySensing",
+       "attributes": [
+        "occupancy"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "occupancy": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 1950,
+     "systemMode": 4,
+     "occupiedHeatingSetpoint": 2100
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 19.5,
+      "occupied_heating_setpoint": 21,
+      "system_mode": "heat"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "max_heat_setpoint_limit",
+    "value": 28,
+    "expected": {
+     "state": {
+      "max_heat_setpoint_limit": 28
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "maxHeatSetpointLimit": 2800
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SIN-4-1-20",
+  "model_id": "SIN-4-1-20",
+  "sw_build_id": "3.5.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "type": "switch",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "property": "power_on_behavior",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "impulse_mode_configuration",
+       "label": "Impulse mode configuration",
+       "access": 7,
+       "type": "numeric",
+       "property": "impulse_mode_configuration",
+       "description": "Set the impulse duration in milliseconds (set value to 0 to deactivate the impulse mode).",
+       "unit": "ms",
+       "value_max": 10000,
+       "value_min": 0
+      },
+      {
+       "name": "switch_type_on_off",
+       "label": "Switch type on off",
+       "access": 7,
+       "type": "enum",
+       "property": "switch_type_on_off",
+       "description": "Select the switch type wire to the device.",
+       "values": [
+        "bistable",
+        "monostable",
+        "auto_detect"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        1
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff",
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "unbind": "genOnOff",
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": false
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        1
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": false
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "wiredInputEnabled": false
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": true
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff",
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": true
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "options",
+    "options": {},
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "wiredInputEnabled": true
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "impulse_mode_configuration",
+    "value": 500,
+    "expected": {
+     "state": {
+      "impulse_mode_configuration": 500
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "1": {
+         "value": 500,
+         "type": 33
+        }
+       },
+       "options": {
+        "manufacturerCode": 4747
+       }
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": true
+     },
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "switch_type_on_off",
+    "value": "monostable",
+    "expected": {
+     "state": {
+      "switch_type_on_off": "monostable"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "4097": {
+         "value": 1,
+         "type": 48
+        }
+       },
+       "options": {
+        "manufacturerCode": 4747
+       }
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": true
+     },
+     "sw_build_id": "3.5.0"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SIN-4-1-20",
+  "model_id": "SIN-4-1-20",
+  "sw_build_id": "3.4.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "type": "switch",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "property": "power_on_behavior",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "3.4.0"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled": false
+    },
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "wiredInputEnabled": false
+     },
+     "sw_build_id": "3.4.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        1
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      }
+     ],
+     "meta": {
+      "wiredInputEnabled": false
+     },
+     "sw_build_id": "3.4.0"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SIN-4-1-21",
+  "model_id": "SIN-4-1-21",
+  "sw_build_id": "3.5.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "type": "switch",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "property": "power_on_behavior",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "power",
+       "label": "Power",
+       "access": 5,
+       "type": "numeric",
+       "property": "power",
+       "description": "Instantaneous measured power",
+       "unit": "W"
+      },
+      {
+       "name": "energy",
+       "label": "Energy",
+       "access": 5,
+       "type": "numeric",
+       "property": "energy",
+       "description": "Sum of consumed energy",
+       "unit": "kWh"
+      },
+      {
+       "name": "impulse_mode_configuration",
+       "label": "Impulse mode configuration",
+       "access": 7,
+       "type": "numeric",
+       "property": "impulse_mode_configuration",
+       "description": "Set the impulse duration in milliseconds (set value to 0 to deactivate the impulse mode).",
+       "unit": "ms",
+       "value_max": 10000,
+       "value_min": 0
+      },
+      {
+       "name": "switch_type_on_off",
+       "label": "Switch type on off",
+       "access": 7,
+       "type": "enum",
+       "property": "switch_type_on_off",
+       "description": "Select the switch type wire to the device.",
+       "values": [
+        "bistable",
+        "monostable",
+        "auto_detect"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "3.5.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'divisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "divisor",
+        "multiplier"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "3.5.0"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SIN-4-2-20",
+  "model_id": "SIN-4-2-20",
+  "sw_build_id": "4.0.1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l1",
+       "property": "power_on_behavior_l1",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l2",
+       "property": "power_on_behavior_l2",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "switch_type_on_off",
+       "label": "Switch type on off",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l1",
+       "property": "switch_type_on_off_l1",
+       "description": "Select the switch type wire to the device.",
+       "values": [
+        "bistable",
+        "monostable",
+        "auto_detect"
+       ]
+      },
+      {
+       "name": "switch_type_on_off",
+       "label": "Switch type on off",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l2",
+       "property": "switch_type_on_off_l2",
+       "description": "Select the switch type wire to the device.",
+       "values": [
+        "bistable",
+        "monostable",
+        "auto_detect"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "4.0.1"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff",
+       "ieee": "0x54ef441000654321"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff",
+       "target": 2,
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "4.0.1"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled_l2": false
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "unbind": "genOnOff",
+       "target": 2,
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {
+      "wiredInputEnabledL2": false
+     },
+     "sw_build_id": "4.0.1"
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "wired_input_enabled_l1": false,
+     "wired_input_enabled_l2": false
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "unbind": "genOnOff",
+       "ieee": "0x54ef441000654321"
+      }
+     ],
+     "meta": {
+      "wiredInputEnabledL2": false,
+      "wiredInputEnabledL1": false
+     },
+     "sw_build_id": "4.0.1"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        4097
+       ]
+      }
+     ],
+     "meta": {
+      "wiredInputEnabledL2": false,
+      "wiredInputEnabledL1": false
+     },
+     "sw_build_id": "4.0.1"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "IRB-4-1-00",
+  "model_id": "IRB-4-1-00",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     513,
+     514,
+     1029,
+     64642
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemperatureCalibration"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "systemMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacFanCtrl",
+       "items": [
+        [
+         "fanMode",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "acLouverPosition",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "acLouverPosition"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "nodonIrExtender",
+    "type": "attributeReport",
+    "data": {
+     "irbHolderTemperatureCalibration": -15
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "irb_holder_temperature_calibration": -1.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "fan_mode": "low",
+      "fan_state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2300,
+     "acLouverPosition": 4,
+     "systemMode": 8
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 23,
+      "system_mode": "dry",
+      "ac_louver_position": "half_open"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "irb_holder_temperature_calibration",
+    "value": -1.5,
+    "expected": {
+     "state": {
+      "irb_holder_temperature_calibration": -1.5
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "nodonIrExtender",
+       "attributes": {
+        "irbHolderTemperatureCalibration": -15
+       },
+       "options": {
+        "manufacturerCode": 4747
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "irb_holder_temperature_calibration",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "nodonIrExtender",
+       "attributes": [
+        "irbHolderTemperatureCalibration"
+       ],
+       "options": {
+        "manufacturerCode": 4747
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "high",
+    "expected": {
+     "state": {
+      "fan_mode": "high",
+      "fan_state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacFanCtrl",
+       "attributes": {
+        "fanMode": 3
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "ac_louver_position",
+    "value": "fully_closed",
+    "expected": {
+     "state": {
+      "ac_louver_position": "fully_closed"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "acLouverPosition": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_calibration",
+    "value": 1.5,
+    "expected": {
+     "state": {
+      "local_temperature_calibration": 1.5
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "localTemperatureCalibration": 15
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SEM-4-3-20",
+  "model_id": "SEM-4-3-20_70A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "acPowerMultiplier": 1,
+      "acPowerDivisor": 10
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 1234,
+     "totalReactivePower": 20,
+     "totalApparentPower": 1300,
+     "powerFactorPhB": 90
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "total_active_power": 123.4,
+      "total_reactive_power": 2,
+      "total_apparent_power": 130,
+      "power_factor_phase_b": 0.9
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentTier2SummDelivered": 12345,
+     "currentTier3SummReceived": 678
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "energy_tier_2": 12345
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "energy_reset",
+    "value": "reset",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genBasic",
+       "name": "resetFactDefault",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "SEM-4-3-20",
+  "model_id": "SEM-4-3-20_120A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 1234
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "total_active_power": 1234
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "haElectricalMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "haElectricalMeasurement",
+       "items": [
+        [
+         "reactivePower",
+         10,
+         3600,
+         250
+        ],
+        [
+         "reactivePowerPhB",
+         10,
+         3600,
+         250
+        ],
+        [
+         "reactivePowerPhC",
+         10,
+         3600,
+         250
+        ],
+        [
+         "apparentPower",
+         10,
+         3600,
+         250
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "haElectricalMeasurement",
+       "items": [
+        [
+         "apparentPowerPhB",
+         10,
+         3600,
+         250
+        ],
+        [
+         "apparentPowerPhC",
+         10,
+         3600,
+         250
+        ],
+        [
+         "powerFactor",
+         60,
+         3600,
+         20
+        ],
+        [
+         "powerFactorPhB",
+         60,
+         3600,
+         20
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "haElectricalMeasurement",
+       "items": [
+        [
+         "powerFactorPhC",
+         60,
+         3600,
+         20
+        ],
+        [
+         "totalActivePower",
+         10,
+         3600,
+         250
+        ],
+        [
+         "totalReactivePower",
+         10,
+         3600,
+         250
+        ],
+        [
+         "totalApparentPower",
+         10,
+         3600,
+         250
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "reactivePower",
+        "reactivePowerPhB",
+        "reactivePowerPhC",
+        "apparentPower"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "apparentPowerPhB",
+        "apparentPowerPhC",
+        "powerFactor",
+        "powerFactorPhB"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "powerFactorPhC",
+        "totalActivePower",
+        "totalReactivePower",
+        "totalApparentPower"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 1,
+       "report": "seMetering",
+       "items": [
+        [
+         "currentTier1SummDelivered",
+         300,
+         3600,
+         100
+        ],
+        [
+         "currentTier1SummReceived",
+         300,
+         3600,
+         100
+        ],
+        [
+         "currentTier2SummDelivered",
+         300,
+         3600,
+         100
+        ],
+        [
+         "currentTier2SummReceived",
+         300,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "seMetering",
+       "items": [
+        [
+         "currentTier3SummDelivered",
+         300,
+         3600,
+         100
+        ],
+        [
+         "currentTier3SummReceived",
+         300,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "currentTier1SummDelivered",
+        "currentTier1SummReceived",
+        "currentTier2SummDelivered",
+        "currentTier2SummReceived"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "currentTier3SummDelivered",
+        "currentTier3SummReceived"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TRV-4-1-00",
+  "model_id": "TRV-4-1-00",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "unoccupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "16392",
+         0,
+         3600,
+         1
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 4151
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        16384
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        16385
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "errorStatus"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "hostFlags": 130,
+     "errorStatus": 24,
+     "pIHeatingDemand": 128
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "pi_heating_demand": 128,
+      "child_lock": "LOCK",
+      "mirror_display": "ON",
+      "error_status": "valve_too_slow"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "errorStatus": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "error_status": "ok"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "errorStatus": 1,
+     "valvePosition": 100
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "valve_position": 40,
+      "error_status": "battery_low"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "LOCK",
+    "answers": [
+     {
+      "hostFlags": 2
+     }
+    ],
+    "expected": {
+     "state": {
+      "child_lock": "LOCK"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "hostFlags"
+       ],
+       "options": {
+        "manufacturerCode": 4151
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "hostFlags": 130
+       },
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "mirror_display",
+    "value": "OFF",
+    "answers": [
+     {
+      "hostFlags": 130
+     }
+    ],
+    "expected": {
+     "state": {
+      "mirror_display": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "hostFlags"
+       ],
+       "options": {
+        "manufacturerCode": 4151
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "hostFlags": 128
+       },
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "UNLOCK",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "error": "Timeout",
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "hostFlags"
+       ],
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "mirror_display",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "hostFlags"
+       ],
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "trv_mode",
+    "value": "valve_position_mode",
+    "expected": {
+     "state": {
+      "trv_mode": "valve_position_mode"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "16384": {
+         "value": 1,
+         "type": 48
+        }
+       },
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "valve_position",
+    "value": 40,
+    "expected": {
+     "state": {
+      "valve_position": 40
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "16385": {
+         "value": 100,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4151
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "552-721X1",
+  "model_id": "Single connectable switch,10A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64512,
+     64513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "switchOperationMode",
+        "ledEnable",
+        "ledState",
+        "outletLedColor"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoState",
+       "attributes": {
+        "switchActionReporting": 1
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoState",
+       "attributes": [
+        "switchActionReporting"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledSyncMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledState"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 16
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 64
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "action": "single"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 512
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "action": "hold_ext"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchActionReporting": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "attributeReport",
+    "data": {
+     "switchOperationMode": 2,
+     "ledEnable": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "operation_mode": "control_relay",
+      "led_enable": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "readResponse",
+    "data": {
+     "switchOperationMode": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "operation_mode": "decoupled"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "decoupled",
+    "expected": {
+     "state": {
+      "operation_mode": "decoupled"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "switchOperationMode": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "unknown",
+    "expected": {
+     "error": "operation_mode was called with an invalid value (unknown)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "action_reporting",
+    "value": true,
+    "expected": {
+     "state": {
+      "action_reporting": true
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoState",
+       "attributes": {
+        "switchActionReporting": 31
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "action_reporting",
+    "value": "maybe",
+    "expected": {
+     "error": "action_reporting was called with an invalid value (maybe)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "led_state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledState": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode",
+    "value": "Inverted",
+    "expected": {
+     "state": {
+      "led_sync_mode": "Inverted"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledSyncMode": 2
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "operation_mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "switchOperationMode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "552-721X2",
+  "model_id": "Double connectable switch,10A",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64512,
+     64513
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "switchOperationMode",
+        "ledEnable",
+        "ledState",
+        "outletLedColor"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoState",
+       "attributes": {
+        "switchActionReporting": 17
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoState",
+       "attributes": [
+        "switchActionReporting"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledSyncMode"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledSyncMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledState"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "manuSpecificNikoConfig",
+       "attributes": [
+        "ledState"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 16448
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "action": "single_left"
+      },
+      {
+       "action": "single_right"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoState",
+    "type": "attributeReport",
+    "data": {
+     "switchAction": 196608
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "action": "release_right_ext"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificNikoConfig",
+    "type": "attributeReport",
+    "data": {
+     "ledState": 2,
+     "ledSyncMode": 33
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "led_state_l1": "OFF",
+      "led_state_l2": "ON",
+      "led_sync_mode_l1": "On",
+      "led_sync_mode_l2": "Inverted"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_state_l1",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "led_state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledState": 3
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_state_l2",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "led_state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledState": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode_l2",
+    "value": "On",
+    "expected": {
+     "state": {
+      "led_sync_mode": "On"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledSyncMode": 17
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_sync_mode",
+    "value": "Off",
+    "expected": {
+     "state": {
+      "led_sync_mode": "Off"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "ledSyncMode": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode",
+    "value": "control_relay",
+    "expected": {
+     "state": {
+      "operation_mode": "control_relay"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "switchOperationMode": 2
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_l2",
+    "value": "decoupled",
+    "expected": {
+     "state": {
+      "operation_mode": "decoupled"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificNikoConfig",
+       "attributes": {
+        "switchOperationMode": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MD-GATE-ZB1",
+  "model_id": "MD-GATE-ZB1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     15
+    ]
+   },
+   "3": {
+    "clusters": [
+     15
+    ]
+   },
+   "4": {
+    "clusters": [
+     13
+    ]
+   },
+   "5": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "door",
+       "label": "Full gate",
+       "access": 2,
+       "type": "enum",
+       "property": "pulse",
+       "description": "Full gate pulse (TX/RX board: S1, GPIO24). Firmware enforces pulse timing and the shared cooldown.",
+       "homeassistant": {
+        "icon": "mdi:gate"
+       },
+       "values": [
+        "PRESS"
+       ]
+      },
+      {
+       "name": "movement",
+       "label": "Pedestrian gate",
+       "access": 2,
+       "type": "enum",
+       "property": "walk",
+       "description": "Pedestrian gate pulse (TX/RX board: S2, GPIO23). Firmware enforces pulse timing and the shared cooldown.",
+       "homeassistant": {
+        "icon": "mdi:walk"
+       },
+       "values": [
+        "PRESS"
+       ]
+      },
+      {
+       "name": "duration",
+       "label": "Pulse duration",
+       "access": 7,
+       "type": "numeric",
+       "property": "pulse_duration",
+       "description": "Relay pulse duration, saved on device. Zero disables pulses. Changing this does not activate the relay",
+       "category": "config",
+       "homeassistant": {
+        "icon": "mdi:timer-outline"
+       },
+       "unit": "ms",
+       "value_max": 1000,
+       "value_min": 0,
+       "value_step": 1
+      },
+      {
+       "name": "door_state",
+       "label": "Gate state",
+       "access": 5,
+       "type": "enum",
+       "property": "gate_state",
+       "description": "One sensor: open means not at the closed limit. Two sensors: intermediate means neither limit is active; sensor_error means both are active.",
+       "homeassistant": {
+        "icon": "mdi:gate"
+       },
+       "values": [
+        "open",
+        "closed",
+        "intermediate",
+        "sensor_error",
+        "unknown"
+       ]
+      },
+      {
+       "name": "mode",
+       "label": "Sensor count",
+       "access": 7,
+       "type": "enum",
+       "property": "sensor_mode",
+       "description": "Number of limit sensors. One uses only the closed limit; two uses both limits. Stored in Zigbee2MQTT, default one.",
+       "category": "config",
+       "homeassistant": {
+        "icon": "mdi:counter"
+       },
+       "values": [
+        "one",
+        "two"
+       ]
+      },
+      {
+       "name": "contact",
+       "label": "Closed limit",
+       "access": 5,
+       "type": "binary",
+       "property": "closed",
+       "description": "closed limit contact (TX/RX board: GPIO0, dry contact to GND)",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "contact",
+       "label": "Open limit",
+       "access": 5,
+       "type": "binary",
+       "property": "open",
+       "description": "open limit contact (TX/RX board: GPIO1, dry contact to GND)",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Status 'FAILURE'",
+      "status": 1
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "genAnalogOutput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         65535,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "read": "genAnalogOutput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 2,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 3,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "sensor_mode": "one",
+      "gate_state": "closed",
+      "closed": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": false
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "sensor_mode": "one",
+      "gate_state": "closed",
+      "open": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "two",
+    "expected": {
+     "state": {
+      "sensor_mode": "two",
+      "gate_state": "unknown"
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "sensor_mode": "two",
+      "gate_state": "unknown",
+      "closed": false
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": true
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "sensor_mode": "two",
+      "gate_state": "open",
+      "open": true
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "sensor_mode": "two",
+      "gate_state": "open",
+      "open": true
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "gate_state",
+    "answers": [
+     {
+      "presentValue": 1
+     },
+     {
+      "presentValue": 1
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "published": [
+      {
+       "sensor_mode": "two",
+       "gate_state": "sensor_error"
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "sensor_mode",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "sensor_mode": "two",
+       "gate_state": "sensor_error"
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "two"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "one",
+    "expected": {
+     "state": {
+      "sensor_mode": "one",
+      "gate_state": "unknown"
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "gate_state",
+    "answers": [
+     {
+      "presentValue": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "published": [
+      {
+       "sensor_mode": "one",
+       "gate_state": "open"
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "closed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "pulse",
+    "value": "PRESS",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {},
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "walk",
+    "value": "PRESS",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {},
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "pulse",
+    "value": "OPEN",
+    "expected": {
+     "error": "pulse must be PRESS",
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 500,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 4,
+       "write": "genAnalogOutput",
+       "attributes": {
+        "presentValue": 500
+       }
+      },
+      {
+       "endpoint": 4,
+       "read": "genAnalogOutput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 1.5,
+    "expected": {
+     "error": "pulse_duration must be 0..1000 ms in 1 ms steps",
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "pulse_duration",
+    "value": 1001,
+    "expected": {
+     "error": "pulse_duration must be 0..1000 ms in 1 ms steps",
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 300
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "pulse_duration": 300
+     },
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 300
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "three",
+    "expected": {
+     "error": "sensor_mode must be one or two",
+     "actions": [],
+     "meta": {
+      "mdGateSensorMode": "one"
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MD-GATE-ZB1",
+  "model_id": "MD-GATE-ZB1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     15
+    ]
+   },
+   "3": {
+    "clusters": [
+     15
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "door",
+       "label": "Full gate",
+       "access": 2,
+       "type": "enum",
+       "property": "pulse",
+       "description": "Full gate pulse (TX/RX board: S1, GPIO24). Firmware enforces pulse timing and the shared cooldown.",
+       "homeassistant": {
+        "icon": "mdi:gate"
+       },
+       "values": [
+        "PRESS"
+       ]
+      },
+      {
+       "name": "duration",
+       "label": "Pulse duration",
+       "access": 7,
+       "type": "numeric",
+       "property": "pulse_duration",
+       "description": "Relay pulse duration, saved on device. Zero disables pulses. Changing this does not activate the relay",
+       "category": "config",
+       "homeassistant": {
+        "icon": "mdi:timer-outline"
+       },
+       "unit": "ms",
+       "value_max": 1000,
+       "value_min": 0,
+       "value_step": 1
+      },
+      {
+       "name": "door_state",
+       "label": "Gate state",
+       "access": 5,
+       "type": "enum",
+       "property": "gate_state",
+       "description": "One sensor: open means not at the closed limit. Two sensors: intermediate means neither limit is active; sensor_error means both are active.",
+       "homeassistant": {
+        "icon": "mdi:gate"
+       },
+       "values": [
+        "open",
+        "closed",
+        "intermediate",
+        "sensor_error",
+        "unknown"
+       ]
+      },
+      {
+       "name": "mode",
+       "label": "Sensor count",
+       "access": 7,
+       "type": "enum",
+       "property": "sensor_mode",
+       "description": "Number of limit sensors. One uses only the closed limit; two uses both limits. Stored in Zigbee2MQTT, default one.",
+       "category": "config",
+       "homeassistant": {
+        "icon": "mdi:counter"
+       },
+       "values": [
+        "one",
+        "two"
+       ]
+      },
+      {
+       "name": "contact",
+       "label": "Closed limit",
+       "access": 5,
+       "type": "binary",
+       "property": "closed",
+       "description": "closed limit contact (TX/RX board: GPIO0, dry contact to GND)",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "contact",
+       "label": "Open limit",
+       "access": 5,
+       "type": "binary",
+       "property": "open",
+       "description": "open limit contact (TX/RX board: GPIO1, dry contact to GND)",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 2,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 3,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         65535,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "walk",
+    "value": "PRESS",
+    "expected": {
+     "error": "WALK requires firmware 1.7.0 and a fresh interview",
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ACW02-ZB",
+  "model_id": "acw02-z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     513,
+     514
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "6": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "8": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "9": {
+    "clusters": [
+     0,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         1,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 4,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 5,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 6,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 7,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 8,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 9,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "runningMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2450,
+     "runningMode": 3,
+     "systemMode": 8,
+     "occupiedCoolingSetpoint": 2200
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 24.5,
+      "running_state": "cool",
+      "system_mode": "dry",
+      "occupied_heating_setpoint": 22
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "runningMode": 5,
+     "systemMode": 2,
+     "occupiedHeatingSetpoint": 2300
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "running_state": "idle",
+      "system_mode": "off",
+      "occupied_heating_setpoint": 23
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 7,
+    "expected": {
+     "state": {
+      "filter_clean_status": "ON",
+      "state_clean_sensor": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 9,
+    "expected": {
+     "state": {
+      "ac_error_status": "OFF",
+      "state_error_sensor": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "state_eco_mode": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "locationDesc": " E5 sensor  "
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "error_text": "E5 sensor"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "locationDesc": "E1"
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 4
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "fan_mode": "med-high"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_swing_mode",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 3,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "quiet",
+    "expected": {
+     "state": {
+      "fan_mode": "quiet"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacFanCtrl",
+       "attributes": {
+        "fanMode": 6
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "poll",
+    "index": 0,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "runningMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "poll",
+    "index": 0,
+    "answers": [
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "runningMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ }
+]

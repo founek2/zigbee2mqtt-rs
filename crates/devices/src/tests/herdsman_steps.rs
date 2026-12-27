@@ -315,6 +315,15 @@ fn d4_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4_steps.json"));
 }
 
+/// D4, the rest: PushOk's player and valve, the RAMSES bridge, Imhotep's thermostats (BRI4P per
+/// endpoint), NodOn's wired input self-bind that follows an option, its IR blaster, 3-phase meter
+/// and valve, Niko's connectable switches, the MakeDIY gate controller and the ACW02 air
+/// conditioner controller.
+#[test]
+fn d4b_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4b_steps.json"));
+}
+
 /// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames
 /// and controller identity, MiBoxer's zone-aware actions and their zone setup, the NYCE IAS
 /// enrollment, the NodOn pilot wire of ADEO and VAV, Ariston's ignored `runningMode`, ...

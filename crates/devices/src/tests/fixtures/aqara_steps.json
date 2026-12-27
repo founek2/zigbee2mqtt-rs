@@ -1703,7 +1703,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "TW": "22",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_TW22"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_TW22"
      },
      "actions": [
       {
@@ -1849,7 +1849,7 @@
       "thermostat_mode": "ON",
       "PW": "1",
       "MW": "0",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_PW1_MW0"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_PW1_MW0"
      },
      "actions": [
       {
@@ -2011,7 +2011,7 @@
       "MW": "1",
       "TW": "23.5",
       "SW": "2",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_PW0_MW1_TW23.5_SW2"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_PW0_MW1_TW23.5_SW2"
      },
      "actions": [
       {
@@ -2160,7 +2160,7 @@
       "fan_mode": "medium",
       "unused": "0",
       "thermostat_mode": "ON",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20"
      },
      "actions": [
       {
@@ -2304,7 +2304,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "SW": "3",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_SW3"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_SW3"
      },
      "actions": [
       {
@@ -2420,7 +2420,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "TW": "18",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_TW18"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_TW18"
      },
      "actions": [
       {
@@ -2613,7 +2613,7 @@
       "thermostat_mode": "ON",
       "MW": "2",
       "SW": "3",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_MW2_SW3"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_MW2_SW3"
      },
      "actions": [
       {
@@ -2757,7 +2757,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "PW": "1",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_PW1"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_PW1"
      },
      "actions": [
       {
@@ -2901,7 +2901,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "MW": "0",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_MW0"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_MW0"
      },
      "actions": [
       {
@@ -3109,7 +3109,7 @@
       "unused": "0",
       "thermostat_mode": "ON",
       "SW": "2",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_SW2"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_SW2"
      },
      "actions": [
       {
@@ -6863,6 +6863,10 @@
       },
       {
        "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
        "report": "msTemperatureMeasurement",
        "items": [
         [
@@ -7009,6 +7013,10 @@
       },
       {
        "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
        "report": "msTemperatureMeasurement",
        "items": [
         [
@@ -7126,6 +7134,10 @@
       {
        "endpoint": 1,
        "bind": "manuSpecificLumi"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
       },
       {
        "endpoint": 1,
@@ -7249,6 +7261,10 @@
       {
        "endpoint": 1,
        "bind": "manuSpecificLumi"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
       },
       {
        "endpoint": 1,
@@ -7427,15 +7443,7 @@
       },
       {
        "endpoint": 1,
-       "report": "msTemperatureMeasurement",
-       "items": [
-        [
-         "measuredValue",
-         1,
-         3600,
-         1
-        ]
-       ]
+       "bind": "msRelativeHumidity"
       }
      ],
      "meta": {
@@ -7463,6 +7471,10 @@
       {
        "endpoint": 1,
        "bind": "manuSpecificLumi"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
       },
       {
        "endpoint": 1,
@@ -7620,6 +7632,10 @@
       },
       {
        "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
        "report": "msTemperatureMeasurement",
        "items": [
         [
@@ -7756,6 +7772,10 @@
       },
       {
        "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
        "report": "msTemperatureMeasurement",
        "items": [
         [
@@ -7824,6 +7844,10 @@
       {
        "endpoint": 1,
        "bind": "manuSpecificLumi"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
       },
       {
        "endpoint": 1,
@@ -8128,6 +8152,10 @@
       },
       {
        "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
        "report": "msTemperatureMeasurement",
        "items": [
         [
@@ -8313,7 +8341,7 @@
       "thermostat_mode": "OFF",
       "MW": "1",
       "TW": "20",
-      "PMTSD_from_W100_Data": "2033-05-18 05:33:20_MW1_TW20"
+      "PMTSD_from_W100_Data": "2033-05-18 03:33:20_MW1_TW20"
      },
      "actions": [
       {

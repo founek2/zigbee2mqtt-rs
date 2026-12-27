@@ -9,6 +9,7 @@ use serde_json::{Value as Json, json};
 use super::herdsman_fixtures::action_json;
 use super::*;
 use crate::utils::advance_clock;
+use model::database::{BindRecord, BindTarget};
 use protocol::types::Ieee;
 
 /// A request that failed: the error, with the ZCL status if the device answered with one.
@@ -288,6 +289,35 @@ impl Live {
                 self.dev.remove_endpoint(*endpoint);
             }
             Action::AttachCluster { .. } | Action::Wait { .. } => {}
+            Action::Zcl(ZclAction::Bind {
+                endpoint,
+                cluster,
+                to,
+            }) => {
+                drop(self.request(action)?);
+                let record = self.bind_record(cluster, to.as_ref());
+                let ep = self.dev.endpoint_mut(endpoint.unwrap_or(1));
+                if !ep.binds.contains(&record) {
+                    ep.binds.push(record);
+                }
+            }
+            // herdsman's "no bind present, skipping" without a recorded binding
+            Action::Zcl(ZclAction::Unbind {
+                endpoint,
+                cluster,
+                to,
+            }) => {
+                let record = self.bind_record(cluster, to.as_ref());
+                let ep = endpoint.unwrap_or(1);
+                if self
+                    .dev
+                    .endpoint(ep)
+                    .is_some_and(|e| e.binds.contains(&record))
+                {
+                    drop(self.request(action)?);
+                    self.dev.endpoint_mut(ep).binds.retain(|b| *b != record);
+                }
+            }
             other => match other.lower() {
                 Some(lowered) => return self.run_one(&lowered),
                 None => drop(self.request(other)?),
@@ -359,6 +389,18 @@ impl Live {
         let mut state = result.state;
         state.extend(self.run(&result.actions)?);
         Ok(state)
+    }
+
+    /// The binding a bind records; to the coordinator (`Ieee(0)`) without a target.
+    fn bind_record(&self, cluster: &str, to: Option<&BindTarget>) -> BindRecord {
+        let cluster = (self.def.clusters().resolve_cluster(cluster))
+            .or_else(|| cluster.parse().ok())
+            .unwrap_or_else(|| panic!("unknown cluster {cluster}"));
+        let target = to.cloned().unwrap_or(BindTarget::Endpoint {
+            ieee: Ieee(0),
+            endpoint: 1,
+        });
+        BindRecord { cluster, target }
     }
 
     fn set_field(&mut self, field: &DeviceField, value: &Json) {

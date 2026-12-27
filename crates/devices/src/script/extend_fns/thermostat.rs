@@ -11,8 +11,8 @@
 //! ```
 //!
 //! Each part also takes `to_zigbee` / `from_zigbee` / `configure: #{ skip: true }` and
-//! `configure.access`. Options not ported yet (fan mode, louver, setpoint
-//! change source) fail the script.
+//! `configure.access`. `fan_mode` is a list of modes, as herdsman's `fanMode`. Options not
+//! ported yet (setpoint change source) fail the script.
 
 use rhai::{Dynamic, Engine, Map};
 
@@ -22,13 +22,15 @@ use crate::script::convert::{err, strings};
 
 use super::args::{access_value, optional_reporting};
 
-const SUPPORTED: [&str; 14] = [
+const SUPPORTED: [&str; 16] = [
     "local_temperature",
     "local_temperature_calibration",
     "setpoints",
     "system_mode",
     "running_state",
     "running_mode",
+    "fan_mode",
+    "ac_louver_position",
     "pi_heating_demand",
     "ctrl_seqe_of_oper",
     "temperature_setpoint_hold",
@@ -157,6 +159,8 @@ fn args(m: &Map) -> RhaiResult<ThermostatArgs> {
         system_mode: named(map(m.get("system_mode")))?,
         running_state: named(map(m.get("running_state")))?,
         running_mode: named(map(m.get("running_mode")))?,
+        fan_mode: m.get("fan_mode").map(strings),
+        ac_louver_position: named(map(m.get("ac_louver_position")))?,
         pi_heating_demand: pi,
         ctrl_seqe_of_oper: named(map(m.get("ctrl_seqe_of_oper")))?,
         setpoint_hold: match m.get("temperature_setpoint_hold") {

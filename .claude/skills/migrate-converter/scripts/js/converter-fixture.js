@@ -54,7 +54,10 @@
 // {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached), and
 // optionally its `app_version`, `sw_build_id`, `hw_version` (what a configure looks at) and
 // `device_type` (`EndDevice`, ..: a fingerprint may match on it).
-// `device.interview()` is recorded as `{interview}`, a bind to a group as `{bind, group}`; a
+// `device.interview()` is recorded as `{interview}`, a bind to a group as `{bind, group}`, to an
+// endpoint of a device other than the coordinator with its `ieee` (an `unbind` likewise; as
+// herdsman's, it is skipped without the binding in `endpoint.binds`, which a bind adds to); what
+// a `/set` or `/get` hands to `meta.publish` is `published`; a
 // step after which the device has other endpoints (`device.endpoints.splice`) records them.
 // A 64-bit value is `{"bigint": "123"}`, in the spec and in what is recorded.
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).

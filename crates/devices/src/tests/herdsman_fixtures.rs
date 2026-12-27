@@ -66,6 +66,29 @@ fn datapoints(mut frame: &[u8]) -> Vec<Json> {
 }
 
 /// An action as the fixture writes what herdsman sent.
+/// A bind or unbind as the recorder writes it: a group as `group`, an endpoint other than 1 as
+/// `target`, a device other than the coordinator (`Ieee(0)`) as `ieee`.
+fn bind_json(verb: &str, cluster: &str, to: Option<&BindTarget>) -> Json {
+    // a cluster herdsman's converter gave by ID is a number there
+    let cluster = cluster
+        .parse::<u16>()
+        .map_or_else(|_| json!(cluster), |id| json!(id));
+    let mut out = json!({ verb: cluster });
+    match to {
+        Some(BindTarget::Endpoint { ieee, endpoint }) => {
+            if *endpoint != 1 {
+                out["target"] = json!(endpoint);
+            }
+            if ieee.0 != 0 {
+                out["ieee"] = json!(ieee);
+            }
+        }
+        Some(BindTarget::Group { id }) => out["group"] = json!(id),
+        None => {}
+    }
+    out
+}
+
 pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json {
     match a {
         Action::Zcl(ZclAction::Command(c)) if c.cluster == "manuSpecificTuya" => {
@@ -157,20 +180,9 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             },
             ..
         }) => json!({"response": cluster, "name": command, "payload": payload}),
-        Action::Zcl(ZclAction::Bind { cluster, to, .. }) => {
-            // a cluster herdsman's converter gave by ID is a number there
-            let cluster = cluster
-                .parse::<u16>()
-                .map_or_else(|_| json!(cluster), |id| json!(id));
-            let mut out = json!({"bind": cluster});
-            match to {
-                Some(BindTarget::Endpoint { endpoint, .. }) if *endpoint != 1 => {
-                    out["target"] = json!(endpoint);
-                }
-                Some(BindTarget::Group { id }) => out["group"] = json!(id),
-                _ => {}
-            }
-            out
+        Action::Zcl(ZclAction::Bind { cluster, to, .. }) => bind_json("bind", cluster, to.as_ref()),
+        Action::Zcl(ZclAction::Unbind { cluster, to, .. }) => {
+            bind_json("unbind", cluster, to.as_ref())
         }
         Action::Zcl(ZclAction::WriteStructured {
             cluster,

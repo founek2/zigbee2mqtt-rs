@@ -279,20 +279,20 @@ impl Zigbee {
                 self.zcl_report(&t, &r, *server_to_client).await?;
             }
             ZclAction::Bind { to, .. } => self.zcl_bind(&t, to.as_ref(), false).await?,
-            ZclAction::Unbind { .. } => {
-                // herdsman `unbind(cluster, coordinatorEndpoint)`: skipped without a recorded
-                // binding to the coordinator ("no bind present, skipping")
-                let coordinator = BindRecord {
+            ZclAction::Unbind { to, .. } => {
+                // herdsman `unbind(cluster, target)`: skipped without a recorded binding to the
+                // target ("no bind present, skipping")
+                let record = BindRecord {
                     cluster: t.cluster,
-                    target: BindTarget::Endpoint {
+                    target: to.clone().unwrap_or(BindTarget::Endpoint {
                         ieee: self.network.ieee,
                         endpoint: COORDINATOR_ENDPOINT,
-                    },
+                    }),
                 };
-                let bound = (t.dev.endpoints.get(&t.endpoint))
-                    .is_some_and(|ep| ep.binds.contains(&coordinator));
+                let bound =
+                    (t.dev.endpoints.get(&t.endpoint)).is_some_and(|ep| ep.binds.contains(&record));
                 if bound {
-                    self.zcl_bind(&t, None, true).await?;
+                    self.zcl_bind(&t, to.as_ref(), true).await?;
                 }
             }
             ZclAction::ConfigureReporting {
