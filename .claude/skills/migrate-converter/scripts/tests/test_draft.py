@@ -63,10 +63,13 @@ def test_a_datapoint_with_an_inline_function_is_a_gap_among_the_rows():
 
 @needs_node
 def test_an_extend_is_a_gap_with_its_call_and_what_it_adds():
-    # one of the extends a vendor function returned
-    text = draft("SIN-4-FP-21_EQU")
-    assert gaps(text) == ["// TODO(port): extend nodon.nodonPilotWire[1]"]
-    assert "// | nodon.nodonPilotWire(true), its extend 1\n" in text
+    # one of the extends a vendor function returned (nodon.nodonPilotWire's extend 1 is ported:
+    # the same, under the name of one that isn't)
+    d = next(d for d in DEFS if d["model"] == "SIN-4-FP-21_EQU")
+    extend = [{**e, "name": "nodon.notPorted"} if e.get("part") == 1 else e for e in d["extend"]]
+    text = translate({**d, "extend": extend}, draft=True).text
+    assert gaps(text) == ["// TODO(port): extend nodon.notPorted[1]"]
+    assert "// | nodon.notPorted(true), its extend 1\n" in text
     # an object literal in the definition
     text = draft("4566700")
     assert "// TODO(port): extend UNKNOWN" in gaps(text)
