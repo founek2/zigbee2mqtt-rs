@@ -293,6 +293,7 @@ pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCo
             .collect(),
         endpoints,
         input_clusters,
+        any_input_clusters: vec![],
         power_sources: list("power_source")
             .iter()
             .map(ToString::to_string)

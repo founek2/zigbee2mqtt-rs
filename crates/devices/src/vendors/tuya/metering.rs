@@ -19,7 +19,7 @@ pub enum PollWhen {
     Always,
     #[default]
     Never,
-    If(DeviceCondition),
+    If(Box<DeviceCondition>),
 }
 
 impl PollWhen {
@@ -28,7 +28,7 @@ impl PollWhen {
             Self::Always => Some(action),
             Self::Never => None,
             Self::If(condition) => Some(Action::IfDevice {
-                condition: condition.clone(),
+                condition: (**condition).clone(),
                 actions: vec![action],
                 otherwise: vec![],
             }),

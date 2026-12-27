@@ -775,7 +775,7 @@ fn poll_when(v: Option<&Dynamic>, default: bool) -> RhaiResult<vendors::tuya::Po
                     .clone()
                     .try_cast::<Map>()
                     .ok_or("expected a bool or a device condition map")?;
-                PollWhen::If(super::zcl::device_condition(&c)?)
+                PollWhen::If(Box::new(super::zcl::device_condition(&c)?))
             }
         },
     })

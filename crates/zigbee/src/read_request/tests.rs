@@ -27,13 +27,32 @@ async fn answer_if_any(
     (cluster, attributes): (u16, &[u16]),
     manufacturer_code: Option<u16>,
 ) -> Option<(u8, Option<u16>, Vec<u8>)> {
-    let sleepy = Sleepy::default();
-    sleepy.wake(true);
     let record = json!({
         "id": 2, "type": "EndDevice", "ieeeAddr": THERMOSTAT, "nwkAddr": NWK,
         "manufName": manufacturer, "modelId": model, "epList": [endpoint],
         "endpoints": {}, "interviewCompleted": true, "meta": {}
     });
+    read_answer(
+        record,
+        endpoint,
+        cached,
+        (cluster, attributes),
+        manufacturer_code,
+    )
+    .await
+}
+
+/// The answer to a read of `attributes` of `cluster` on `endpoint` by the device of `record`
+/// (whose `hvacThermostat` has the attributes `cached`), `None` when no answer is sent.
+async fn read_answer(
+    record: Json,
+    endpoint: u8,
+    cached: Json,
+    (cluster, attributes): (u16, &[u16]),
+    manufacturer_code: Option<u16>,
+) -> Option<(u8, Option<u16>, Vec<u8>)> {
+    let sleepy = Sleepy::default();
+    sleepy.wake(true);
     let (core, _host) = test_core_on("read-request", &[record], Some(sleepy.link()));
     core.update_device(THERMOSTAT, Change::Volatile, |d| {
         let values = cached.as_object().expect("attributes");
@@ -154,19 +173,66 @@ async fn cached_reads_leave_the_time_to_herdsman() {
     }
 }
 
+/// The payload [`encode`] gives `records`.
+fn bytes(records: &[(u16, Option<(u8, Json)>)]) -> Vec<u8> {
+    encode(records).expect("the values encode")
+}
+
+/// Control4's SR260 reads its controller identity: herdsman's `customReadResponse` answers
+/// attributes 8-10 (9 is `meta.c4Coordinator`), anything else unsupported. A missing address is
+/// `undefined`, unsupported; a stored `null` makes `writeIeeeAddr` throw, so nothing is sent.
+#[tokio::test]
+async fn sr260_identity_answers() {
+    let sr260 = |meta: Json| {
+        json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": THERMOSTAT, "nwkAddr": NWK,
+            "modelId": "C4-Zigbee", "epList": [2], "endpoints": {},
+            "interviewCompleted": true, "meta": meta
+        })
+    };
+    let read = (0x0001, &[0x000a, 0x0009, 0x0008, 0x000c, 0x0009][..]);
+    let coordinator = json!({"c4Coordinator": "0x00124b0012345678"});
+    let (from, code, payload) = (read_answer(sr260(coordinator), 2, json!({}), read, None))
+        .await
+        .expect("an answer");
+    let mut expected = vec![0x08, 0x00, 0x00, dt::UINT16, 0, 0];
+    expected.extend([0x09, 0x00, 0x00, dt::IEEE_ADDR]);
+    expected.extend(0x0012_4b00_1234_5678_u64.to_le_bytes());
+    expected.extend([0x0a, 0x00, 0x00, dt::UINT8, 2, 0x0c, 0x00, 0x86]);
+    assert_eq!((from, code, payload), (2, None, expected));
+
+    let (_, _, missing) = (read_answer(sr260(json!({})), 2, json!({}), (0x0001, &[9]), None))
+        .await
+        .expect("an answer");
+    assert_eq!(missing, vec![0x09, 0x00, 0x86]);
+    let null = json!({"c4Coordinator": null});
+    let none = read_answer(sr260(null), 2, json!({}), (0x0001, &[8, 9]), None).await;
+    assert_eq!(none, None);
+}
+
+/// A value that doesn't encode fails the whole response, as herdsman's `readResponse` throws.
+#[test]
+fn a_value_that_does_not_encode_fails_the_response() {
+    let records = [(0x0000, Some((dt::UINT8, json!(256))))];
+    let error = encode(&records).expect_err("out of range");
+    // Node's `writeUInt8(256)`
+    let range = r#"The value of "value" is out of range. It must be >= 0 and <= 255. Received 256"#;
+    assert_eq!(error.to_string(), range);
+}
+
 #[test]
 fn unsupported_and_basic_defaults() {
     // genBasic zclVersion (8) and an unknown attribute
     let r = records(GEN_BASIC, &[0x0000, 0x00ff], None);
     assert_eq!(
-        encode(&r),
+        bytes(&r),
         vec![0x00, 0x00, 0x00, dt::UINT8, 8, 0xff, 0x00, 0x86]
     );
     // other clusters: unsupported
-    assert_eq!(encode(&records(0x0006, &[0x0000], None)), vec![0, 0, 0x86]);
+    assert_eq!(bytes(&records(0x0006, &[0x0000], None)), vec![0, 0, 0x86]);
     // genTime time is UTC (4 bytes) since 2000
     let t = records(GEN_TIME, &[0x0000], None);
-    assert_eq!(encode(&t).len(), 2 + 1 + 1 + 4);
+    assert_eq!(bytes(&t).len(), 2 + 1 + 1 + 4);
     let time = |start| DefinitionBody {
         read_response: Some(start),
         ..DefinitionBody::default()
@@ -178,20 +244,20 @@ fn unsupported_and_basic_defaults() {
     // else is; other requests as usual
     let bosch = time(CustomReadResponse::ZclVersion);
     assert_eq!(
-        encode(&records(GEN_BASIC, &[0x0004, 0x0000], Some(&bosch))),
+        bytes(&records(GEN_BASIC, &[0x0004, 0x0000], Some(&bosch))),
         vec![0x00, 0x00, 0x00, dt::UINT8, 1]
     );
-    let name = encode(&records(GEN_BASIC, &[0x0004], Some(&bosch)));
+    let name = bytes(&records(GEN_BASIC, &[0x0004], Some(&bosch)));
     assert_eq!(name, vec![0x04, 0x00, 0x00, dt::CHAR_STR, 0]);
     assert_eq!(records(GEN_TIME, &[0x0000], Some(&bosch)).len(), 1);
     // IKEA handleAppVersionReadRequest: appVersion 99
     let ikea = time(CustomReadResponse::AppVersion);
     assert_eq!(
-        encode(&records(GEN_BASIC, &[0x0000, 0x0001], Some(&ikea))),
+        bytes(&records(GEN_BASIC, &[0x0000, 0x0001], Some(&ikea))),
         vec![0x01, 0x00, 0x00, dt::UINT8, 99]
     );
     assert_eq!(
-        encode(&records(GEN_BASIC, &[0x0000], Some(&ikea))),
+        bytes(&records(GEN_BASIC, &[0x0000], Some(&ikea))),
         vec![0x00, 0x00, 0x00, dt::UINT8, 8]
     );
     // swvznGenTimeCompatResponse: time, timeZone, localTime, dstStart 0, dstEnd 0, dstShift
@@ -238,5 +304,5 @@ fn custom_basic_defaults() {
     expected.extend([0x05, 0x00, 0x00, dt::CHAR_STR, 7]);
     expected.extend_from_slice(b"SAU2AG1");
     expected.extend([0x00, 0x00, 0x00, dt::UINT8, 8, 0x00, 0x40, 0x86]);
-    assert_eq!(encode(&r), expected);
+    assert_eq!(bytes(&r), expected);
 }

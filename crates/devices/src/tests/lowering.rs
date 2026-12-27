@@ -42,6 +42,32 @@ fn if_device_chooses_from_the_record() {
     );
 }
 
+/// stuckatprototype `whenClusterPresent`: a configure step runs as it is, endpoints and all,
+/// for a device with the cluster on any endpoint, and not at all for one without it.
+#[test]
+fn when_cluster_present_runs_the_step_as_it_is() {
+    let reg = registry();
+    let step = Action::Zcl(ZclAction::read("msCO2", ["measuredValue"]));
+    let ext = crate::extends::when_cluster_present(
+        Extend {
+            configure: vec![step.clone()],
+            ..Extend::default()
+        },
+        0x040d,
+    );
+    let [action] = ext.configure.as_slice() else {
+        panic!("one step: {:?}", ext.configure);
+    };
+    // the cluster on endpoint 2, not the first one
+    let mut co2 = device("LLC020");
+    co2.ep_list = vec![1, 2];
+    co2.endpoint_mut(1).in_cluster_list = vec![0x0000];
+    co2.endpoint_mut(2).in_cluster_list = vec![0x040d];
+    assert_eq!(lowered_for(&reg, &co2, action), [step]);
+    co2.endpoint_mut(2).in_cluster_list.clear();
+    assert_eq!(lowered_for(&reg, &co2, action), []);
+}
+
 /// herdsman `firmwareSupportFeaturesVersion`: an unknown firmware or another model gets
 /// `otherwise`.
 #[test]

@@ -35,8 +35,8 @@ device(#{
     to_zigbee: [tz::on_off(), tz::power_on_behavior()],
 
     extend: [
-                // the plug keeps asking for the time (https://github.com/Koenkk/zigbee2mqtt/issues/29673)
-                ignore_read_requests("genTime"),
+        // the plug keeps asking for the time (https://github.com/Koenkk/zigbee2mqtt/issues/29673)
+        ignore_read_requests("genTime"),
     ],
 
     configure: [

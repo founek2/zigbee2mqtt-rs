@@ -194,7 +194,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
         |ext: Extend, cluster: &str| -> RhaiResult<Extend> {
             let id = protocol::zcl::resolve_cluster(cluster)
                 .ok_or_else(|| format!("when_cluster_present: unknown cluster '{cluster}'"))?;
-            Ok(extends::when_cluster_present(ext, cluster, id))
+            Ok(extends::when_cluster_present(ext, id))
         },
     );
     // `device.customReadResponse = (frame) => frame.isCluster(cluster)`: the device's reads of the

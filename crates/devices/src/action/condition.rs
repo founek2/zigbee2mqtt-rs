@@ -13,6 +13,9 @@ pub struct DeviceCondition {
     /// `(endpoint, cluster)`: the endpoint has the input cluster
     /// (`device.getEndpoint(id).inputClusters.includes(cluster)`).
     pub input_clusters: Vec<(u8, u16)>,
+    /// One of the device's endpoints has one of these input clusters (herdsman
+    /// `device.endpoints.some((e) => e.supportsInputCluster(cluster))`).
+    pub any_input_clusters: Vec<u16>,
     /// `device.powerSource` is one of these (a missing one is `"Unknown"`, which herdsman's
     /// `powerSource === "Unknown" || powerSource == null` tests together).
     pub power_sources: Vec<String>,
@@ -62,6 +65,10 @@ impl DeviceCondition {
                     d.endpoint(*id)
                         .is_some_and(|e| e.in_cluster_list.contains(cluster))
                 }),
+            ),
+            (
+                self.any_input_clusters.is_empty(),
+                (self.any_input_clusters.iter()).any(|c| d.has_input_cluster(*c)),
             ),
         ];
         let own = if self.all {

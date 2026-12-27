@@ -153,7 +153,9 @@ fn fixed(reads: &FixedReads, attributes: &[u16], device: Option<&DeviceRecord>) 
         let read = reads.attributes.iter().find(|a| a.id == id)?;
         let value = match read.value {
             FixedValue::Number(n) => Json::from(n),
-            FixedValue::DeviceMeta(key) => device?.meta.get(key).filter(|v| !v.is_null())?.clone(),
+            // a missing value is herdsman's `undefined` (unsupported); a stored `null` is
+            // answered, and fails to encode as herdsman's `writeIeeeAddr(null)` throws
+            FixedValue::DeviceMeta(key) => device?.meta.get(key)?.clone(),
         };
         Some((read.data_type, value))
     };
@@ -194,25 +196,22 @@ fn records(cluster: u16, attributes: &[u16], def: Option<&DefinitionBody>) -> An
         .collect()
 }
 
-fn encode(records: &[(u16, Option<(u8, Json)>)]) -> Vec<u8> {
+/// The payload of a read response; an error when a value doesn't encode, as herdsman's
+/// `readResponse` throws then and sends nothing.
+fn encode(records: &[(u16, Option<(u8, Json)>)]) -> anyhow::Result<Vec<u8>> {
     let mut out = vec![];
     for (id, value) in records {
-        let start = out.len();
         out.extend_from_slice(&id.to_le_bytes());
         match value {
             Some((data_type, v)) => {
                 out.push(0);
                 out.push(*data_type);
-                if zcl::write_value(&mut out, *data_type, v).is_err() {
-                    out.truncate(start);
-                    out.extend_from_slice(&id.to_le_bytes());
-                    out.push(UNSUPPORTED_ATTRIBUTE);
-                }
+                zcl::write_value(&mut out, *data_type, v)?;
             }
             None => out.push(UNSUPPORTED_ATTRIBUTE),
         }
     }
-    out
+    Ok(out)
 }
 
 impl Zigbee {
@@ -268,6 +267,13 @@ impl Zigbee {
                 ((COORDINATOR_ENDPOINT, HA_PROFILE), None, answers)
             }
         };
+        let payload = match encode(&records) {
+            Ok(payload) => payload,
+            Err(e) => {
+                tracing::error!("Read response to {nwk:#06x} failed ({e})");
+                return;
+            }
+        };
         let response = Frame {
             header: zcl::Header {
                 cluster_specific: false,
@@ -277,7 +283,7 @@ impl Zigbee {
                 seq: request.header.seq,
                 command: cmd::READ_RSP,
             },
-            payload: encode(&records),
+            payload,
         };
         let this = self.clone();
         self.tasks.spawn(async move {
