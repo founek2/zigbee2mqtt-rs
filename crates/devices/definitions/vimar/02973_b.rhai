@@ -18,6 +18,6 @@ device(#{
         zcl::bind("genBasic", #{ endpoint: 10 }),
         zcl::bind("genIdentify", #{ endpoint: 10 }),
         zcl::bind("hvacThermostat", #{ endpoint: 10 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 10 }),
+        reporting::thermostat_temperature(#{ endpoint: 10 }),
     ],
 });

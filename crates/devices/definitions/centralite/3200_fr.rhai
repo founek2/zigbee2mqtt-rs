@@ -24,11 +24,11 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
         zcl::read("haElectricalMeasurement", ["acCurrentMultiplier", "acCurrentDivisor"], #{ endpoint: 1 }),
         zcl::read("haElectricalMeasurement", ["acPowerMultiplier", "acPowerDivisor"], #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "rmsVoltage", 5, 3600, 2, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "rmsCurrent", 5, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "activePower", 5, 3600, 2, #{ endpoint: 1 }),
+        reporting::rms_voltage(#{ endpoint: 1, change: 2 }),
+        reporting::rms_current(#{ endpoint: 1, change: 10 }),
+        reporting::active_power(#{ endpoint: 1, change: 2 }),
     ],
 });

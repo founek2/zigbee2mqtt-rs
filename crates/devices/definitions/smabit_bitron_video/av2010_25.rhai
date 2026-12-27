@@ -19,9 +19,9 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 1 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 1 }),
-        zcl::report("seMetering", "currentSummDelivered", 5, 3600, 257, #{ endpoint: 1 }),
-        zcl::optional(zcl::report("seMetering", "currentSummReceived", 5, 3600, 257, #{ endpoint: 1 })),
+        reporting::instantaneous_demand(#{ endpoint: 1 }),
+        reporting::current_summ_delivered(#{ endpoint: 1 }),
+        zcl::optional(reporting::current_summ_received(#{ endpoint: 1 })),
         zcl::save_attributes("seMetering", #{ divisor: 10000, multiplier: 1 }, #{ endpoint: 1 }),
     ],
 });

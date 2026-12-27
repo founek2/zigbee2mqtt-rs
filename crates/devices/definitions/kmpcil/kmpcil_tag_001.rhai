@@ -58,7 +58,7 @@ device(#{
         zcl::wait(1000),
         zcl::report("genBinaryInput", "presentValue", 0, 300, 1, #{ endpoint: 1 }),
         zcl::wait(1000),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1 }),
         zcl::read("genBinaryInput", ["presentValue"], #{ endpoint: 1 }),
     ],
 });

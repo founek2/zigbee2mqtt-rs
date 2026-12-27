@@ -21,8 +21,7 @@ device(#{
 
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
         zcl::set_power_source("Battery"),
     ],
 });

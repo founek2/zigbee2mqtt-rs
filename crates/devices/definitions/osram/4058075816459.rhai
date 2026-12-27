@@ -26,7 +26,6 @@ device(#{
         zcl::bind("genLevelCtrl", #{ endpoint: 3 }),
         zcl::bind("genLevelCtrl", #{ endpoint: 4 }),
         zcl::bind("lightingColorCtrl", #{ endpoint: 4 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
     ],
 });

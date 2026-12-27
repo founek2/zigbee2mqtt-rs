@@ -21,7 +21,6 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
         zcl::bind("lightingColorCtrl", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 300, 3600, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1, min: 300, max: 3600 }),
     ],
 });

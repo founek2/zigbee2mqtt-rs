@@ -22,6 +22,6 @@ device(#{
 
     configure: [
         zcl::bind("hvacFanCtrl", #{ endpoint: 1 }),
-        zcl::report("hvacFanCtrl", "fanMode", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::fan_mode(#{ endpoint: 1 }),
     ],
 });

@@ -38,8 +38,8 @@ device(#{
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedCoolingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_cooling_setpoint(#{ endpoint: 1 }),
         zcl::report("hvacThermostat", "systemMode", 0, 600, (), #{ endpoint: 1 }),
         zcl::report("msTemperatureMeasurement", "measuredValue", 5, 300, 10, #{ endpoint: 1 }),
         zcl::read("hvacThermostat", ["occupiedHeatingSetpoint", "occupiedCoolingSetpoint", "systemMode"], #{ endpoint: 1 }),

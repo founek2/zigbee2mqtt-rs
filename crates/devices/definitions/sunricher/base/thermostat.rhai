@@ -75,7 +75,7 @@ fn preset() {
             zcl::read("hvacThermostat", ["systemMode"], #{ endpoint: 1 }),
             zcl::read("hvacThermostat", ["awayOrBoostMode"], #{ endpoint: 1 }),
             zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
+            reporting::thermostat_system_mode(#{ endpoint: 1 }),
             zcl::report("hvacThermostat", "awayOrBoostMode", 10, 3600, (), #{ endpoint: 1 }),
         ],
     })
@@ -146,8 +146,8 @@ fn current_heating_setpoint() {
         configure: [
             zcl::read("hvacThermostat", ["occupiedHeatingSetpoint", "unoccupiedHeatingSetpoint"], #{ endpoint: 1 }),
             zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "unoccupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+            reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+            reporting::thermostat_unoccupied_heating_setpoint(#{ endpoint: 1 }),
         ],
     })
 }
@@ -227,7 +227,7 @@ fn child_lock() {
         configure: [
             zcl::bind("hvacUserInterfaceCfg", #{ endpoint: 1 }),
             zcl::read("hvacUserInterfaceCfg", ["keypadLockout"], #{ endpoint: 1 }),
-            zcl::report("hvacUserInterfaceCfg", "keypadLockout", 10, 3600, (), #{ endpoint: 1 }),
+            reporting::thermostat_keypad_lock_mode(#{ endpoint: 1 }),
         ],
     })
 }

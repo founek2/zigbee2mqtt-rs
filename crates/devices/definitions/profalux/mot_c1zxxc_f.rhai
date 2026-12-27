@@ -32,11 +32,11 @@ device(#{
     configure: [
         zcl::optional(zcl::read("manuSpecificProfalux1", ["motorCoverType"], #{ endpoint: 2 })),
         zcl::bind("closuresWindowCovering", #{ endpoint: 2 }),
-        zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 2 }),
+        reporting::current_position_lift_percentage(#{ endpoint: 2 }),
         zcl::computed(|meta| {
             // the cover type the read put in the cache
             if cluster_attribute_value(meta.device.get_endpoint(2), "manuSpecificProfalux1", "motorCoverType") != 1 { return []; }
-            [zcl::report("closuresWindowCovering", "currentPositionTiltPercentage", 1, 65000, 1, #{ endpoint: 2 })]
+            [reporting::current_position_tilt_percentage(#{ endpoint: 2 })]
         }),
     ],
 });

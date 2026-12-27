@@ -16,6 +16,6 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
     ],
 });

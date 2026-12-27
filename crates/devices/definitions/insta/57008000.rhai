@@ -20,8 +20,8 @@ device(#{
         zcl::wait(10000),
         zcl::bind("closuresWindowCovering", #{ endpoint: 6 }),
         zcl::bind("closuresWindowCovering", #{ endpoint: 7 }),
-        zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 6 }),
-        zcl::report("closuresWindowCovering", "currentPositionTiltPercentage", 1, 65000, 1, #{ endpoint: 6 }),
+        reporting::current_position_lift_percentage(#{ endpoint: 6 }),
+        reporting::current_position_tilt_percentage(#{ endpoint: 6 }),
         zcl::set_power_source("Mains (single phase)"),
     ],
 });

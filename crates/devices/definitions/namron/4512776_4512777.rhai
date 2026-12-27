@@ -156,7 +156,7 @@ device(#{
         zcl::bind("seMetering", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
         zcl::report("hvacThermostat", "localTemp", 0, 3600, 50, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
         zcl::read("hvacThermostat", ["localTemp", "occupiedHeatingSetpoint", "systemMode"], #{ endpoint: 1 }),
         zcl::optional(zcl::read("hvacThermostat", ["operateDisplayBrightness", "displayAutoOff", "windowOpenCheck2", "hysterersis", "windowOpen", "adaptiveFunction", "pidKp", "pidKd", "pidKi", "controlMethod"], #{ manufacturer_code: 0x1224, endpoint: 1 })),
         zcl::optional(zcl::read("hvacUserInterfaceCfg", ["keypadLockout"], #{ endpoint: 1 })),

@@ -39,8 +39,7 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("heimanClusterSpecial", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
         zcl::read("ssIasZone", ["zoneStatus", "zoneState", "iasCieAddr", "zoneId"], #{ endpoint: 1 }),
         zcl::read("msTemperatureMeasurement", ["measuredValue"], #{ endpoint: 1 }),
         zcl::read("heimanClusterSpecial", ["sensorFaultState", "deviceMuteControl", "deviceMuteState", "indicatorLightLevelControlOf1", "interconnectable", "smokeConcentrationLevel", "smokeChamberContaminationLevel", "smokeConcentationUnit", "rebootedCount", "rejoinedCount", "reportedPackages", "temperatureOffset"], #{ manufacturer_code: 4619, endpoint: 1 }),

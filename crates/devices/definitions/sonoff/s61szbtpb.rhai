@@ -185,7 +185,7 @@ device(#{
         zcl::report("customClusterEwelink", "energyYesterday", 60, 3600, 50, #{ endpoint: 1 }),
         zcl::report("customClusterEwelink", "energyToday", 60, 3600, 50, #{ endpoint: 1 }),
         zcl::report("customClusterEwelink", "totalEnergyConsumption", 60, 3600, 50, #{ endpoint: 1 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
-        zcl::report("seMetering", "currentSummDelivered", 5, 3600, 257, #{ endpoint: 1 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
+        reporting::current_summ_delivered(#{ endpoint: 1 }),
     ],
 });

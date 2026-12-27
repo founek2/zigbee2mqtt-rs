@@ -97,9 +97,9 @@ device(#{
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         zcl::bind("hvacFanCtrl", #{ endpoint: 1 }),
         zcl::report("hvacThermostat", "localTemp", 60, 600, 0.1, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedCoolingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
-        zcl::report("hvacFanCtrl", "fanMode", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_cooling_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_system_mode(#{ endpoint: 1 }),
+        reporting::fan_mode(#{ endpoint: 1 }),
     ],
 });

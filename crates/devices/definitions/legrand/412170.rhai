@@ -27,9 +27,8 @@ device(#{
     configure: [
         zcl::bind("genIdentify", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
-        zcl::read("haElectricalMeasurement", ["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"], #{ endpoint: 1 }),
-        zcl::read("haElectricalMeasurement", ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"], #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "activePower", 5, 3600, 1, #{ endpoint: 1 }),
+        reporting::read_electrical_measurement_multiplier_divisors(#{ endpoint: 1 }),
+        reporting::active_power(#{ endpoint: 1 }),
         zcl::write("manuSpecificLegrandDevices", [["deviceMode", 3]], #{ manufacturer_code: 0x1021, endpoint: 1 }),
         zcl::read("manuSpecificLegrandDevices", [0x0000], #{ manufacturer_code: 0x1021, endpoint: 1 }),
     ],

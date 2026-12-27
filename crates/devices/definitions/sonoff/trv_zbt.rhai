@@ -209,8 +209,8 @@ device(#{
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         zcl::report("hvacThermostat", "localTemp", 0, 3600, 50, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_system_mode(#{ endpoint: 1 }),
         // herdsman logs a failed read and carries on
         zcl::optional(zcl::read("hvacThermostat", [
             "localTemperatureCalibration", "systemMode", "localTemp", "runningState", "occupiedHeatingSetpoint",

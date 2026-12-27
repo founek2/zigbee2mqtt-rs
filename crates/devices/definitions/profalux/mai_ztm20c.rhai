@@ -24,7 +24,6 @@ device(#{
         zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 2 }),
         zcl::bind("closuresWindowCovering", #{ endpoint: 2 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 1, #{ endpoint: 2 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 2 }),
+        reporting::battery_voltage(#{ endpoint: 2, min: 3600, max: 65000, change: 1 }),
     ],
 });

@@ -35,7 +35,6 @@ device(#{
         zcl::for_endpoints([4], [zcl::bind("genOnOff", #{ endpoint: 4 })]),
         zcl::for_endpoints([5], [zcl::bind("genOnOff", #{ endpoint: 5 })]),
         zcl::for_endpoints([6], [zcl::bind("genOnOff", #{ endpoint: 6 })]),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
     ],
 });

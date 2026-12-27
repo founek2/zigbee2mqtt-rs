@@ -25,9 +25,8 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
         zcl::bind("msRelativeHumidity", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
-        zcl::report("msRelativeHumidity", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1 }),
+        reporting::humidity(#{ endpoint: 1 }),
     ],
 });

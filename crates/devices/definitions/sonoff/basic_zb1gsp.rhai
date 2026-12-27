@@ -223,7 +223,7 @@ device(#{
         ], [
             zcl::for_endpoints([1], [sonoff::read_attributes_in_batches("customClusterEwelink", configure_read_attributes())]),
         ]),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
-        zcl::report("seMetering", "currentSummDelivered", 5, 3600, 257, #{ endpoint: 1 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
+        reporting::current_summ_delivered(#{ endpoint: 1 }),
     ],
 });

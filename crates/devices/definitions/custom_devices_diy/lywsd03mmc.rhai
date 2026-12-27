@@ -28,10 +28,9 @@ device(#{
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
         zcl::bind("msRelativeHumidity", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 300, 10, #{ endpoint: 1 }),
-        zcl::report("msRelativeHumidity", "measuredValue", 10, 300, 50, #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1, min: 10, max: 300, change: 10 }),
+        reporting::humidity(#{ endpoint: 1, min: 10, max: 300, change: 50 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
         zcl::attempt([
             zcl::read("hvacThermostat", [0x0010, 0x0011, 0x0102, 0x0103, 0x0104, 0x0105], #{ endpoint: 1 }),
             zcl::read("msTemperatureMeasurement", [0x0010], #{ endpoint: 1 }),

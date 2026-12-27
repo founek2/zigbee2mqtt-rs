@@ -19,7 +19,7 @@ device(#{
     configure: [
         zcl::bind("ssIasZone", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1 }),
         zcl::read("ssIasZone", ["iasCieAddr", "zoneState", "zoneId"], #{ endpoint: 1 }),
     ],
 });

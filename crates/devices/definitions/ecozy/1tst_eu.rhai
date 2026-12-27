@@ -23,6 +23,6 @@ device(#{
         zcl::bind("genPollCtrl", #{ endpoint: 3 }),
         zcl::bind("hvacThermostat", #{ endpoint: 3 }),
         zcl::bind("hvacUserInterfaceCfg", #{ endpoint: 3 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 3 }),
+        reporting::thermostat_temperature(#{ endpoint: 3 }),
     ],
 });

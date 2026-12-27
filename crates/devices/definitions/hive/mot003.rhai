@@ -20,9 +20,8 @@ device(#{
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 6 }),
         zcl::bind("genPowerCfg", #{ endpoint: 6 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 6 }),
+        reporting::temperature(#{ endpoint: 6 }),
         zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 6 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 6 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 6 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 6 }),
     ],
 });

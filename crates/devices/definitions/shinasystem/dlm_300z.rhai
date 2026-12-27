@@ -25,9 +25,8 @@ device(#{
     configure: [
         zcl::bind("closuresDoorLock", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("closuresDoorLock", "lockState", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 600, 21600, 1, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        zcl::report("closuresDoorLock", "doorState", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::lock_state(#{ endpoint: 1, min: 0, max: 3600, change: 0 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1, min: 600, max: 21600, change: 1 }),
+        reporting::door_state(#{ endpoint: 1 }),
     ],
 });

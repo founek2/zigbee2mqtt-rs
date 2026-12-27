@@ -26,9 +26,9 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
         zcl::save_attributes("haElectricalMeasurement", #{ acVoltageMultiplier: 180, acVoltageDivisor: 39321, acCurrentMultiplier: 72, acCurrentDivisor: 39321, acPowerMultiplier: 10255, acPowerDivisor: 39321 }, #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "rmsVoltage", 5, 3600, 110, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "rmsCurrent", 5, 3600, 55, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "activePower", 5, 3600, 2, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
+        reporting::rms_voltage(#{ endpoint: 1, change: 110 }),
+        reporting::rms_current(#{ endpoint: 1, change: 55 }),
+        reporting::active_power(#{ endpoint: 1, change: 2 }),
     ],
 });

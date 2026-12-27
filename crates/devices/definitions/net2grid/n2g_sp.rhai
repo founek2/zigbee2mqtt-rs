@@ -18,11 +18,11 @@ device(#{
 
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 10 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 10 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 10 }),
-        zcl::report("seMetering", "currentSummDelivered", 5, 3600, 257, #{ endpoint: 10 }),
-        zcl::report("seMetering", "currentSummReceived", 5, 3600, 257, #{ endpoint: 10 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 10 }),
+        reporting::instantaneous_demand(#{ endpoint: 10 }),
+        reporting::current_summ_delivered(#{ endpoint: 10 }),
+        reporting::current_summ_received(#{ endpoint: 10 }),
     ],
 });

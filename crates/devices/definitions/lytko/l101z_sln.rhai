@@ -24,13 +24,13 @@ device(#{
 
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 3 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 3 }),
+        reporting::thermostat_temperature(#{ endpoint: 3 }),
         zcl::report("hvacThermostat", "localTemp", 60, 120, 50, #{ endpoint: 3 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 3 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 3 }),
         zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 1, 120, 50, #{ endpoint: 3 }),
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 3 }),
+        reporting::thermostat_system_mode(#{ endpoint: 3 }),
         zcl::report("hvacThermostat", "systemMode", 1, 120, 1, #{ endpoint: 3 }),
-        zcl::report("hvacThermostat", "runningMode", 10, 3600, (), #{ endpoint: 3 }),
+        reporting::thermostat_running_mode(#{ endpoint: 3 }),
         zcl::report("hvacThermostat", "runningMode", 1, 120, 1, #{ endpoint: 3 }),
         zcl::read("hvacThermostat", ["localTemp", "occupiedHeatingSetpoint", "systemMode", "runningMode"], #{ endpoint: 3 }),
     ],

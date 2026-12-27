@@ -28,8 +28,8 @@ device(#{
         zcl::bind("genIdentify", #{ endpoint: 1 }),
         zcl::bind("manuSpecificTuya", #{ endpoint: 1 }),
         zcl::bind("hvacFanCtrl", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("hvacFanCtrl", "fanMode", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
+        reporting::fan_mode(#{ endpoint: 1 }),
         zcl::write("hvacFanCtrl", "fanModeSequence", "enum8", 0, #{ endpoint: 1 }),
     ],
 });

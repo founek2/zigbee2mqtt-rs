@@ -370,8 +370,8 @@ device(#{
 
     configure: [
         zcl::bind("seMetering", #{ endpoint: 2 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 2 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 2 }),
+        reporting::instantaneous_demand(#{ endpoint: 2 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 2 }),
         read_configuration(2, |meta| []),
     ],
 });

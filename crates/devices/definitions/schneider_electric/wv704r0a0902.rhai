@@ -25,11 +25,10 @@ device(#{
     ],
 
     configure: [
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
         zcl::report("hvacUserInterfaceCfg", "keypadLockout", 60, 3600, 1, #{ endpoint: 1 }),
     ],
 });

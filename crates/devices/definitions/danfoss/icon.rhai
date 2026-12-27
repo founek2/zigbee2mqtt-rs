@@ -72,10 +72,9 @@ device(#{
         zcl::for_endpoints([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [
             zcl::bind("genPowerCfg"),
             zcl::bind("hvacThermostat"),
-            zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0),
-            zcl::read("genPowerCfg", ["batteryPercentageRemaining"]),
-            zcl::report("hvacThermostat", "localTemp", 0, 3600, 10),
-            zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10),
+            reporting::battery_percentage_remaining(),
+            reporting::thermostat_temperature(),
+            reporting::thermostat_occupied_heating_setpoint(),
             zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 10),
             zcl::report("hvacThermostat", "danfossOutputStatus", 0, 3600, 1, #{ manufacturer_code: 0x1246 }),
             zcl::read("genPowerCfg", ["batteryPercentageRemaining"]),

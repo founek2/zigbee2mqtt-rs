@@ -52,9 +52,7 @@ device(#{
         zcl::bind("genPowerCfg"),
         zcl::report("msTemperatureMeasurement", "measuredValue", 30, 3600, 20),
         zcl::report("msRelativeHumidity", "measuredValue", 30, 3600, 100),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0),
-        zcl::read("genPowerCfg", ["batteryVoltage"]),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"]),
+        reporting::battery_voltage(),
+        reporting::battery_percentage_remaining(),
     ],
 });

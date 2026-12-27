@@ -135,10 +135,9 @@ device(#{
     ],
 
     configure: thermostat::configure_wiser(["genBasic", "genPowerCfg", "hvacThermostat"]) + [
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 11 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 11 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 11 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 11 }),
+        reporting::battery_voltage(#{ endpoint: 11 }),
+        reporting::thermostat_temperature(#{ endpoint: 11 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 11 }),
         zcl::report("hvacUserInterfaceCfg", "keypadLockout", 60, 3600, 1, #{ endpoint: 11 }),
     ],
 });

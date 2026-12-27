@@ -17,9 +17,9 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "runningState", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "unoccupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_running_state(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_unoccupied_heating_setpoint(#{ endpoint: 1 }),
     ],
 });

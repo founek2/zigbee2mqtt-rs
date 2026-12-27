@@ -32,8 +32,7 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("genAnalogInput", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
         zcl::report("genAnalogInput", "presentValue", 1, 600, 0, #{ endpoint: 1 }),
     ],
 });

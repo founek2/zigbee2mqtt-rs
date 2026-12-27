@@ -80,10 +80,10 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "unoccupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_unoccupied_heating_setpoint(#{ endpoint: 1 }),
         zcl::report("hvacThermostat", #{ id: 0x4008, type: "uint24" }, 0, 3600, 1, #{ manufacturer_code: 0x1037, endpoint: 1 }),
     ],
 });

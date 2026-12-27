@@ -31,9 +31,9 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 10 }),
         zcl::bind("seMetering", #{ endpoint: 10 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 10 }),
+        reporting::on_off(#{ endpoint: 10 }),
         local::write_atr1(),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 10 }),
+        reporting::on_off(#{ endpoint: 10 }),
         local::report_line_frequency(),
     ],
 });

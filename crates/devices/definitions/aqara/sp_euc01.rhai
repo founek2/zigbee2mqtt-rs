@@ -127,11 +127,11 @@ device(#{
         // lumiSetEventMode
         zcl::write("manuSpecificLumi", "mode", "uint8", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true }),
         zcl::bind("genOnOff"),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0),
+        reporting::on_off(),
         zcl::bind("haElectricalMeasurement"),
         zcl::read("haElectricalMeasurement", ["acPowerMultiplier", "acPowerDivisor"]),
         zcl::bind("seMetering"),
-        zcl::read("seMetering", ["multiplier", "divisor"]),
+        reporting::read_metering_multiplier_divisor(),
         zcl::report("seMetering", "currentSummDelivered", 5, 3600, 0),
     ],
 

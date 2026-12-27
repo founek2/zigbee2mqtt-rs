@@ -21,9 +21,8 @@ device(#{
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
         zcl::bind("msRelativeHumidity", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 30, 300, 30, #{ endpoint: 1 }),
-        zcl::report("msRelativeHumidity", "measuredValue", 30, 3600, 50, #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 30, 21600, 1, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1, min: 30, max: 300, change: 30 }),
+        reporting::humidity(#{ endpoint: 1, min: 30, max: 3600, change: 50 }),
+        reporting::battery_voltage(#{ endpoint: 1, min: 30, max: 21600, change: 1 }),
     ],
 });

@@ -21,9 +21,6 @@ device(#{
 
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::attempt([
-            zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        ]),
+        zcl::optional(reporting::battery_percentage_remaining(#{ endpoint: 1 })),
     ],
 });

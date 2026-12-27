@@ -94,8 +94,8 @@ device(#{
             tuya::configure_magic_packet(),
             zcl::bind("genOnOff", #{ endpoint: 1 }),
             zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
-            zcl::report("genOnOff", "onOff", 0, 0, 0, #{ endpoint: 1 }),
-            zcl::report("genLevelCtrl", "currentLevel", 1, 0, 1, #{ endpoint: 1 }),
+            reporting::on_off(#{ endpoint: 1, max: 0 }),
+            reporting::brightness(#{ endpoint: 1, max: 0 }),
         ], []),
     ],
 });

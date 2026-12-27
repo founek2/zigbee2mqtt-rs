@@ -30,12 +30,12 @@ device(#{
     configure: [
         tuya::configure_magic_packet(),
         zcl::bind("genOnOff", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
         zcl::bind("genOnOff", #{ endpoint: 2 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 2 }),
+        reporting::on_off(#{ endpoint: 2 }),
         zcl::bind("genOnOff", #{ endpoint: 3 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 3 }),
+        reporting::on_off(#{ endpoint: 3 }),
         zcl::bind("genOnOff", #{ endpoint: 4 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 4 }),
+        reporting::on_off(#{ endpoint: 4 }),
     ],
 });

@@ -31,7 +31,7 @@ device(#{
             let endpoint = if meta.device.endpoints.some(|ep| ep.id == 1) { 1 } else { 5 };
             [
                 zcl::bind("closuresWindowCovering", #{ endpoint: endpoint }),
-                zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: endpoint }),
+                reporting::current_position_lift_percentage(#{ endpoint: endpoint }),
             ]
         }),
     ],

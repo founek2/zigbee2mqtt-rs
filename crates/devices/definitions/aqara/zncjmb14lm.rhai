@@ -42,6 +42,6 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("genOnOff", #{ endpoint: 2 }),
         zcl::bind("genOnOff", #{ endpoint: 3 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
     ],
 });

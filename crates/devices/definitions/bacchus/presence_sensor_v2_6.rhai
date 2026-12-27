@@ -29,7 +29,7 @@ device(#{
 
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 2 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 2 }),
+        reporting::on_off(#{ endpoint: 2 }),
         zcl::read("genTime", ["dstEnd", "dstStart"], #{ endpoint: 1 }),
         zcl::read("msIlluminanceMeasurement", [0xf001], #{ endpoint: 1 }),
         zcl::read("msOccupancySensing", [0xf007], #{ endpoint: 1 }),

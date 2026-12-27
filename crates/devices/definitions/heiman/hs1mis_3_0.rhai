@@ -13,9 +13,8 @@ device(#{
     configure: [
         zcl::bind("msOccupancySensing", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        zcl::report("msOccupancySensing", "occupancy", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
+        reporting::occupancy(#{ endpoint: 1 }),
     ],
     extend: [local::legacy_illuminance()],
 });

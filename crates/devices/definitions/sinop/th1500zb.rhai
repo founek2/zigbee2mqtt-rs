@@ -38,8 +38,8 @@ device(#{
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         zcl::bind("hvacUserInterfaceCfg", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
     ],
 });

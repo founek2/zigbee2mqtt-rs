@@ -56,8 +56,8 @@ device(#{
         zcl::bind("msPressureMeasurement", #{ endpoint: 8 }),
         zcl::bind("genBinaryInput", #{ endpoint: 8 }),
         zcl::bind("genBinaryOutput", #{ endpoint: 8 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 8 }),
-        zcl::report("msRelativeHumidity", "measuredValue", 10, 3600, 100, #{ endpoint: 8 }),
+        reporting::temperature(#{ endpoint: 8 }),
+        reporting::humidity(#{ endpoint: 8 }),
         zcl::report("genPowerCfg", "batteryPercentageRemaining", 1, 120, 1, #{ endpoint: 8 }),
         // measuredValue as uint16 instead of int16 (https://github.com/Koenkk/zigbee-herdsman/pull/191)
         zcl::report("msPressureMeasurement", #{ id: 0, type: "uint16" }, 2, 3600, 3, #{ endpoint: 8 }),

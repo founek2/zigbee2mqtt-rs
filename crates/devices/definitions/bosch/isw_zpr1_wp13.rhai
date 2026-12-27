@@ -20,8 +20,7 @@ device(#{
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 5 }),
         zcl::bind("genPowerCfg", #{ endpoint: 5 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 5 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 5 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 5 }),
+        reporting::temperature(#{ endpoint: 5 }),
+        reporting::battery_voltage(#{ endpoint: 5 }),
     ],
 });

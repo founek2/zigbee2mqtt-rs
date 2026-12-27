@@ -29,7 +29,7 @@ device(#{
         zcl::bind("pm25Measurement", #{ endpoint: 1 }),
         zcl::bind("msFormaldehyde", #{ endpoint: 1 }),
         zcl::bind("heimanSpecificAirQuality", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1 }),
         zcl::report("pm25Measurement", #{ id: 0, type: "uint16" }, 0, 3600, 1, #{ endpoint: 1 }),
         zcl::report("msFormaldehyde", #{ id: 0, type: "uint16" }, 0, 3600, 1, #{ endpoint: 1 }),
         zcl::report("heimanSpecificAirQuality", "batteryState", 0, 3600, 1, #{ endpoint: 1 }),

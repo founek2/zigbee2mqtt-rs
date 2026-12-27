@@ -12,10 +12,8 @@ device(#{
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         // fails for some (Koenkk/zigbee2mqtt#13708)
         zcl::attempt([
-            zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-            zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+            reporting::battery_percentage_remaining(#{ endpoint: 1 }),
+            reporting::battery_voltage(#{ endpoint: 1 }),
         ]),
     ],
     // the exposes depend on the manufacturer: _TZ3000_h4wnrtck has the tamper sensor

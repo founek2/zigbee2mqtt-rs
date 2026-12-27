@@ -36,7 +36,6 @@ device(#{
         zcl::write("genBasic", 49, "bitmap16", 11, #{ manufacturer_code: 0x100b, endpoint: 2 }),
         zcl::bind("manuSpecificPhilips", #{ endpoint: 2 }),
         zcl::bind("genPowerCfg", #{ endpoint: 2 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 2 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 2 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 2 }),
     ],
 });

@@ -19,7 +19,7 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "activePower", 5, 3600, 1, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
+        reporting::active_power(#{ endpoint: 1 }),
     ],
 });

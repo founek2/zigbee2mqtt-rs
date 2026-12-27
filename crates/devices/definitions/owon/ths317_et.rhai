@@ -5,11 +5,9 @@ fn measurements(endpoint) {
     [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: endpoint }),
         zcl::bind("genPowerCfg", #{ endpoint: endpoint }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: endpoint }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: endpoint }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: endpoint }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: endpoint }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: endpoint }),
+        reporting::temperature(#{ endpoint: endpoint }),
+        reporting::battery_voltage(#{ endpoint: endpoint }),
+        reporting::battery_percentage_remaining(#{ endpoint: endpoint }),
     ]
 }
 

@@ -20,10 +20,8 @@ device(#{
     ],
 
     configure: [
-        zcl::read("haElectricalMeasurement", ["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"], #{ endpoint: 11 }),
-        zcl::read("haElectricalMeasurement", ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"], #{ endpoint: 11 }),
-        zcl::read("haElectricalMeasurement", ["acFrequencyDivisor", "acFrequencyMultiplier"], #{ endpoint: 11 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 11 }),
+        reporting::read_electrical_measurement_multiplier_divisors(#{ endpoint: 11, frequency: true }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 11 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 11 }),
         zcl::bind("seMetering", #{ endpoint: 11 }),
     ],

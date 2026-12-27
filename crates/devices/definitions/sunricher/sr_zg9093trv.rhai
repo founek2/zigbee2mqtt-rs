@@ -48,12 +48,11 @@ device(#{
                 let binds = ["genBasic", "genPowerCfg", "hvacThermostat", "hvacUserInterfaceCfg", "genTime"].map(|c| zcl::bind(c, #{ endpoint: 1 }));
                 binds + [zcl::computed(|meta| { store_put(meta, global::BOUND, true); [] })]
             }),
-            zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "unoccupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-            zcl::report("hvacThermostat", "runningState", 0, 3600, 0, #{ endpoint: 1 }),
-            zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+            reporting::thermostat_temperature(#{ endpoint: 1 }),
+            reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+            reporting::thermostat_unoccupied_heating_setpoint(#{ endpoint: 1 }),
+            reporting::thermostat_running_state(#{ endpoint: 1 }),
+            reporting::battery_percentage_remaining(#{ endpoint: 1 }),
             zcl::report("hvacUserInterfaceCfg", "tempDisplayMode", 10, 60, (), #{ endpoint: 1 }),
             zcl::report("hvacThermostat", "screenTimeout", 10, 60, (), #{ endpoint: 1 }),
             zcl::report("hvacThermostat", "antiFreezingTemp", 10, 60, (), #{ endpoint: 1 }),

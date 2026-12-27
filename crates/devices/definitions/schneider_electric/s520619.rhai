@@ -39,13 +39,13 @@ device(#{
 
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pICoolingDemand", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedCoolingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 2 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
+        reporting::thermostat_pi_cooling_demand(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_cooling_setpoint(#{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 2 }),
         zcl::read("hvacUserInterfaceCfg", ["keypadLockout", "tempDisplayMode"], #{ endpoint: 1 }),
         zcl::bind("msOccupancySensing", #{ endpoint: 4 }),
-        zcl::optional(zcl::report("hvacThermostat", "occupancy", 0, 3600, 0, #{ endpoint: 4 })),
+        zcl::optional(reporting::thermostat_occupancy(#{ endpoint: 4 })),
     ],
 });

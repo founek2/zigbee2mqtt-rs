@@ -36,7 +36,7 @@ device(#{
         zcl::read("hvacThermostat", ["localTemp", "occupiedHeatingSetpoint", "systemMode", "pIHeatingDemand"], #{ endpoint: 1 }),
         zcl::read("hvacUserInterfaceCfg", ["keypadLockout", "tempDisplayMode"], #{ endpoint: 1 }),
         zcl::read("haElectricalMeasurement", ["rmsVoltage", "rmsCurrent"], #{ endpoint: 1 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
         zcl::read("seMetering", ["currentSummDelivered"], #{ endpoint: 1 }),
         zcl::read("manuSpecificSinope", ["outdoorTempToDisplay", "outdoorTempToDisplayTimeout", "secondScreenBehavior"], #{ manufacturer_code: 0x119c, endpoint: 1 }),
     ],

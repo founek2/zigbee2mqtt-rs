@@ -30,9 +30,8 @@ device(#{
         zcl::bind("genBasic", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
     ],
 });

@@ -24,8 +24,8 @@ device(#{
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         zcl::bind("hvacFanCtrl", #{ endpoint: 1 }),
         zcl::bind("manuSpecificSinope", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_system_mode(#{ endpoint: 1 }),
         zcl::report("manuSpecificSinope", "currentSetpoint", 1, 3600, 10, #{ endpoint: 1 }),
     ],
 });

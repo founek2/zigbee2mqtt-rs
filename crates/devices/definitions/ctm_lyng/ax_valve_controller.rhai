@@ -22,7 +22,7 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::read("genOnOff", ["onOff"], #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
         zcl::bind("ssIasZone", #{ endpoint: 2 }),
         zcl::read("ssIasZone", ["iasCieAddr", "zoneState", "zoneId"], #{ endpoint: 2 }),
     ],

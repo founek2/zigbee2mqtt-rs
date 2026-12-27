@@ -18,6 +18,6 @@ device(#{
 
     configure: [
         zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
-        zcl::report("genLevelCtrl", "currentLevel", 1, 3600, 1, #{ endpoint: 1 }),
+        reporting::brightness(#{ endpoint: 1 }),
     ],
 });

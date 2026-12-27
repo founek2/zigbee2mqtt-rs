@@ -75,8 +75,8 @@ device(#{
         zcl::bind("hvacThermostat", #{ endpoint: 11 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 11 }),
         zcl::bind("seMetering", #{ endpoint: 11 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 11 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 11 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 11 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 11 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 11 }),
+        reporting::instantaneous_demand(#{ endpoint: 11 }),
     ],
 });

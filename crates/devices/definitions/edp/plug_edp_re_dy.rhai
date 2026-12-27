@@ -20,7 +20,7 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 85 }),
         zcl::bind("seMetering", #{ endpoint: 85 }),
         zcl::save_attributes("seMetering", #{ divisor: 1000, multiplier: 1 }, #{ endpoint: 85 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 85 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 85 }),
+        reporting::on_off(#{ endpoint: 85 }),
+        reporting::instantaneous_demand(#{ endpoint: 85 }),
     ],
 });

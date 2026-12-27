@@ -72,8 +72,8 @@ device(#{
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
         // the temperature is in 0.5 degree steps; unoccupied_heating_setpoint can't be set on
         // the device itself, and reporting slots seem to be limited, so it isn't reported
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "runningMode", 10, 3600, (), #{ endpoint: 1 }),
+        reporting::thermostat_system_mode(#{ endpoint: 1 }),
+        reporting::thermostat_running_mode(#{ endpoint: 1 }),
         zcl::report("hvacThermostat", "localTemp", 0, 3600, 50, #{ endpoint: 1 }),
         zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 50, #{ endpoint: 1 }),
         zcl::report("hvacThermostat", "pIHeatingDemand", 15, 3600, 1, #{ endpoint: 1 }),

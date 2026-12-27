@@ -36,8 +36,7 @@ device(#{
         zcl::bind("ssIasAce", #{ endpoint: 1 }),
         zcl::bind("genBasic", #{ endpoint: 1 }),
         zcl::bind("genIdentify", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 10, 3600, 100, #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
     ],
 });

@@ -17,7 +17,7 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("closuresWindowCovering", #{ endpoint: 1 }),
-        zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 1 }),
-        zcl::report("closuresWindowCovering", "currentPositionTiltPercentage", 1, 65000, 1, #{ endpoint: 1 }),
+        reporting::current_position_lift_percentage(#{ endpoint: 1 }),
+        reporting::current_position_tilt_percentage(#{ endpoint: 1 }),
     ],
 });

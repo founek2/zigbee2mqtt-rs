@@ -53,7 +53,7 @@ device(#{
 
     configure: [
         zcl::bind("seMetering", #{ endpoint: 1 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
         zcl::set_power_source_when_unknown("Mains (single phase)"),
     ],
 });

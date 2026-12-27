@@ -42,8 +42,8 @@ device(#{
 
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_pi_heating_demand(#{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 2 }),
         zcl::report("seMetering", "instantaneousDemand", 0, 60, 1, #{ endpoint: 2 }),
         zcl::report("seMetering", "currentSummDelivered", 0, 60, 1, #{ endpoint: 2 }),

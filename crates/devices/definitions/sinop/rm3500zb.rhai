@@ -29,7 +29,7 @@ device(#{
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
         zcl::bind("ssIasZone", #{ endpoint: 1 }),
         zcl::bind("manuSpecificSinope", #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 60, 60, 0, #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1, min: 60, max: 60, change: 0 }),
         zcl::report("ssIasZone", "zoneStatus", 1, 3600, 1, #{ endpoint: 1 }),
         zcl::report("manuSpecificSinope", "keypadLockout", 1, 3600, 1, #{ endpoint: 1 }),
         zcl::read("manuSpecificSinope", ["keypadLockout", "drConfigWaterTempMin"], #{ endpoint: 1 }),

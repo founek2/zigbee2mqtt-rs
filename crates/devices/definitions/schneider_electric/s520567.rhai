@@ -118,8 +118,8 @@ device(#{
 
     configure: [
         zcl::bind("closuresWindowCovering", #{ endpoint: 5 }),
-        zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 5 }),
-        zcl::report("closuresWindowCovering", "currentPositionTiltPercentage", 1, 65000, 1, #{ endpoint: 5 }),
+        reporting::current_position_lift_percentage(#{ endpoint: 5 }),
+        reporting::current_position_tilt_percentage(#{ endpoint: 5 }),
         zcl::read("closuresWindowCovering", ["windowCoveringMode"], #{ endpoint: 5 }),
         zcl::read("closuresWindowCovering", ["liftDriveUpTime", "liftDriveDownTime", "tiltOpenCloseAndStepTime"], #{ manufacturer_code: 4190, endpoint: 5 }),
         zcl::read("manuSpecificSchneiderLightSwitchConfiguration", ["ledIndication", "switchActions"], #{ manufacturer_code: 4190, endpoint: 21 }),

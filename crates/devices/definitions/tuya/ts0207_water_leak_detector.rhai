@@ -27,8 +27,7 @@ device(#{
     from_zigbee: [fz::ias_water_leak_alarm_1(), fz::battery()],
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
     ],
     device_exposes: [
         e::binary("water_leak", access::STATE, true, false).with_description("Indicates whether the device detected a water leak"),

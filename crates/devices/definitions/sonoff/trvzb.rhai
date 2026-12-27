@@ -195,9 +195,9 @@ device(#{
 
     configure: [
         zcl::bind("hvacThermostat", #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
-        zcl::report("hvacThermostat", "systemMode", 10, 3600, (), #{ endpoint: 1 }),
+        reporting::thermostat_temperature(#{ endpoint: 1 }),
+        reporting::thermostat_occupied_heating_setpoint(#{ endpoint: 1 }),
+        reporting::thermostat_system_mode(#{ endpoint: 1 }),
         zcl::read("hvacThermostat", ["localTemperatureCalibration"], #{ endpoint: 1 }),
         zcl::read("customSonoffTrvzb", [0x0000, 0x6000, 0x6002, 0x6003, 0x6004, 0x6005, 0x6006, 0x6007, 0x600e], #{ endpoint: 1 }),
     ],

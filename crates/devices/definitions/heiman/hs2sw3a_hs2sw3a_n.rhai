@@ -28,6 +28,6 @@ device(#{
         zcl::bind("genDeviceTempCfg", #{ endpoint: 1 }),
         zcl::bind("genOnOff", #{ endpoint: 2 }),
         zcl::bind("genOnOff", #{ endpoint: 3 }),
-        zcl::report("genDeviceTempCfg", "currentTemperature", 300, 3600, 1, #{ endpoint: 1 }),
+        reporting::device_temperature(#{ endpoint: 1 }),
     ],
 });

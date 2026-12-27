@@ -23,6 +23,6 @@ device(#{
 
     configure: [
         zcl::bind("closuresWindowCovering", #{ endpoint: 5 }),
-        zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 5 }),
+        reporting::current_position_lift_percentage(#{ endpoint: 5 }),
     ],
 });

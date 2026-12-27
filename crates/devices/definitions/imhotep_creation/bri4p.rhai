@@ -39,10 +39,10 @@ device(#{
         // each of the endpoints 1 to 20 the device has
         zcl::for_endpoints([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], [
             zcl::bind("hvacThermostat"),
-            zcl::report("hvacThermostat", "systemMode", 10, 3600, ()),
-            zcl::report("hvacThermostat", "localTemp", 0, 3600, 10),
-            zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10),
-            zcl::report("hvacThermostat", "occupiedCoolingSetpoint", 0, 3600, 10),
+            reporting::thermostat_system_mode(),
+            reporting::thermostat_temperature(),
+            reporting::thermostat_occupied_heating_setpoint(),
+            reporting::thermostat_occupied_cooling_setpoint(),
             zcl::report("hvacThermostat", "minHeatSetpointLimit", 0, 3600, 10),
             zcl::report("hvacThermostat", "maxHeatSetpointLimit", 0, 3600, 10),
             zcl::report("hvacThermostat", "minCoolSetpointLimit", 0, 3600, 10),

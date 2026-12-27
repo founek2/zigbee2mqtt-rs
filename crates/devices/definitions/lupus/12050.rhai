@@ -18,7 +18,7 @@ device(#{
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 1 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
-        zcl::report("seMetering", "instantaneousDemand", 5, 3600, 1, #{ endpoint: 1 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
+        reporting::instantaneous_demand(#{ endpoint: 1 }),
     ],
 });

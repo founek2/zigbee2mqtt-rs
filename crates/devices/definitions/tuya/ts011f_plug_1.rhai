@@ -75,7 +75,7 @@ device(#{
         zcl::bind("seMetering", #{ endpoint: 1 }),
         // Koenkk/zigbee2mqtt#29034
         zcl::if_device(#{ manufacturer_name: ["_TZ3000_okaz9tjs"] }, [], [
-            zcl::report("seMetering", "currentSummDelivered", 5, 3600, 257, #{ endpoint: 1 }),
+            reporting::current_summ_delivered(#{ endpoint: 1 }),
             zcl::report("haElectricalMeasurement", "rmsVoltage", 5, 3600, 5, #{ endpoint: 1 }),
             zcl::report("haElectricalMeasurement", "rmsCurrent", 5, 3600, 50, #{ endpoint: 1 }),
         ]),

@@ -23,10 +23,9 @@ device(#{
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
+        reporting::battery_voltage(#{ endpoint: 1 }),
         zcl::read("msTemperatureMeasurement", ["measuredValue"], #{ endpoint: 1 }),
-        zcl::report("msTemperatureMeasurement", "measuredValue", 600, 3600, 100, #{ endpoint: 1 }),
+        reporting::temperature(#{ endpoint: 1, min: 600, max: 3600, change: 100 }),
         zcl::read("ctmGroupConfig", ["groupId"], #{ manufacturer_code: 4919, endpoint: 1 }),
     ],
 });

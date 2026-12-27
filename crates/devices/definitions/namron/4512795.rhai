@@ -54,9 +54,8 @@ device(#{
         humidity(#{ reporting: false }),
         electricity_meter(#{ configure_reporting: false }),
         extend(#{ configure: [
-            zcl::read("haElectricalMeasurement", ["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"], #{ endpoint: 1 }),
-            zcl::read("haElectricalMeasurement", ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"], #{ endpoint: 1 }),
-            zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 1 }),
+            reporting::read_electrical_measurement_multiplier_divisors(#{ endpoint: 1 }),
+            reporting::read_metering_multiplier_divisor(#{ endpoint: 1 }),
         ] }),
         enum_lookup(#{ name: "preset", cluster: "hvacThermostat", attribute: "systemMode", lookup: [["manual", 0], ["home", 1], ["away", 2], ["sleep", 3], ["holiday", 4]], description: "Preset", reporting: #{ min: "MIN", max: "1_HOUR", change: 0 } }),
         enum_lookup(#{ name: "fault", cluster: "hvacThermostat", attribute: #{ id: 32774, type: 24 }, lookup: [["none", 0], ["zigbee_error", 2], ["bluetooth_error", 4], ["internal_sensor_error", 8], ["floor_sensor_error", 16], ["external_sensor_error", 32], ["overheat", 64], ["overload", 128]], description: "Error shown on the display (ERR1-ERR7)", access: "STATE_GET", entity_category: "diagnostic" }),

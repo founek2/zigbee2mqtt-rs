@@ -31,7 +31,7 @@ device(#{
     configure: [
         zcl::bind("msOccupancySensing", #{ endpoint: 1 }),
         zcl::bind("heimanClusterRadar", #{ endpoint: 1 }),
-        zcl::report("msOccupancySensing", "occupancy", 0, 3600, 0, #{ endpoint: 1 }),
+        reporting::occupancy(#{ endpoint: 1 }),
         zcl::read("heimanClusterRadar", ["cellMountedTable", "wallMountedTable", "subRegionIsolationTable"], #{ endpoint: 1 }),
     ],
     endpoints: [["default", 1]],

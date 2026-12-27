@@ -30,9 +30,9 @@ device(#{
         zcl::bind("genOnOff", #{ endpoint: 6 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 6 }),
         zcl::bind("seMetering", #{ endpoint: 6 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 6 }),
+        reporting::on_off(#{ endpoint: 6 }),
         zcl::read("haElectricalMeasurement", ["acCurrentDivisor", "acCurrentMultiplier"], #{ endpoint: 6 }),
-        zcl::read("seMetering", ["multiplier", "divisor"], #{ endpoint: 6 }),
+        reporting::read_metering_multiplier_divisor(#{ endpoint: 6 }),
         zcl::report("seMetering", "currentSummDelivered", 60, 3600, 1, #{ endpoint: 6 }),
     ],
 });

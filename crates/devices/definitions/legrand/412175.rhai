@@ -34,12 +34,11 @@ device(#{
     configure: [
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
         zcl::bind("genIdentify", #{ endpoint: 1 }),
-        zcl::read("haElectricalMeasurement", ["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"], #{ endpoint: 1 }),
-        zcl::read("haElectricalMeasurement", ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"], #{ endpoint: 1 }),
-        zcl::report("haElectricalMeasurement", "activePower", 5, 3600, 1, #{ endpoint: 1 }),
+        reporting::read_electrical_measurement_multiplier_divisors(#{ endpoint: 1 }),
+        reporting::active_power(#{ endpoint: 1 }),
         zcl::read("haElectricalMeasurement", ["activePower"], #{ endpoint: 1 }),
         zcl::attempt([
-            zcl::report("haElectricalMeasurement", "apparentPower", 5, 3600, 1, #{ endpoint: 1 }),
+            reporting::apparent_power(#{ endpoint: 1 }),
             zcl::read("haElectricalMeasurement", ["apparentPowerPhB"], #{ endpoint: 1 }),
             zcl::read("haElectricalMeasurement", ["apparentPowerPhC"], #{ endpoint: 1 }),
             zcl::read("haElectricalMeasurement", ["activePowerPhB"], #{ endpoint: 1 }),
