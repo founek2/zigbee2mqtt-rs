@@ -1,5 +1,7 @@
 # zigbee2mqtt-rs
 
+[![zigbee2mqtt devices ported](https://img.shields.io/endpoint?url=https%3A%2F%2Ffounek2.github.io%2Fzigbee2mqtt-rs%2Fbadges%2Fdevices.json)](https://founek2.github.io/zigbee2mqtt-rs/devices)
+
 zigbee2mqtt written in Rust. It uses the same WebSocket API and MQTT as the JavaScript version (the
 API that Home Assistant's integration uses), so it can replace zigbee2mqtt, with its web UI and
 your existing data directory. This makes it possible to run everything on a single computer with
@@ -38,8 +40,8 @@ included). Your zigbee2mqtt data directory is used as it is.
 * [Supported coordinators](https://founek2.github.io/zigbee2mqtt-rs/guide/coordinators):
   EmberZNet (EZSP v13+, e.g. Sonoff ZBDongle-E), Z-Stack 3.x (e.g. Sonoff ZBDongle-P) and deCONZ (ConBee,
   RaspBee)
-* [Supported devices](https://founek2.github.io/zigbee2mqtt-rs/devices): 4743 definitions from 446
-  brands
+* [Supported devices](https://founek2.github.io/zigbee2mqtt-rs/devices): nearly all of zigbee2mqtt's
+  (the badge above shows how many are ported), and a few it doesn't have
 * [Adding a device that isn't supported yet](https://founek2.github.io/zigbee2mqtt-rs/device-support/support-new-devices)
 * [Compatibility with zigbee2mqtt](https://founek2.github.io/zigbee2mqtt-rs/reference/compatibility)
   and the [MQTT / WebSocket API](https://founek2.github.io/zigbee2mqtt-rs/reference/api)

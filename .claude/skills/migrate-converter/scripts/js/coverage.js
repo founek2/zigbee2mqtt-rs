@@ -10,6 +10,9 @@
 //   node coverage.js --json               everything as JSON
 //   node coverage.js --check               whether the definitions zigbee2mqtt doesn't have, and only
 //                                          they, have an `origin` in docs/verified.yaml (exit code 1 if not)
+//   node coverage.js --snapshot           herdsman-converters' models by vendor file as JSON, which
+//                                          ci/docs-data.sh counts the documentation's coverage and the
+//                                          README's badge from (needs only herdsman, not the repository)
 //   node coverage.js --devices <dir>      scripts of another directory (repeatable; default crates/devices/definitions/)
 //
 // A definition counts as ported when a script's top-level `model:` is its model. A script whose
@@ -30,10 +33,11 @@ const { values: opts } = parse(
     missing: { type: 'boolean' },
     json: { type: 'boolean' },
     check: { type: 'boolean' },
+    snapshot: { type: 'boolean' },
     verified: { type: 'string', default: repo.verified },
     devices: { type: 'string', multiple: true, default: [repo.devices] },
   },
-  'usage: node coverage.js [--top N] [--vendor FILE] [--missing] [--json] [--check [--verified FILE]] [--devices DIR]...',
+  'usage: node coverage.js [--top N] [--vendor FILE] [--missing] [--json] [--check [--verified FILE]] [--snapshot] [--devices DIR]...',
 );
 
 /** herdsman-converters' definitions, and the base model of each white label model. */
@@ -196,9 +200,28 @@ function printSummary(c, top) {
   }
 }
 
+/**
+ * `--snapshot`: `{version, files: {<file>: {vendor, models}}}` on stdout, a definition's model per
+ * definition (in herdsman's order), the vendor of a file's first definition.
+ */
+function printSnapshot() {
+  const files = {};
+  for (const d of herdsmanDefinitions().definitions) {
+    files[d.file] ??= { vendor: d.vendor, models: [] };
+    files[d.file].models.push(d.model);
+  }
+  const sorted = Object.fromEntries(
+    Object.keys(files)
+      .sort()
+      .map((f) => [f, files[f]]),
+  );
+  console.log(JSON.stringify({ version, files: sorted }, null, 1));
+}
+
 // Ends by returning (exitCode), so a piped stdout is flushed completely.
-const c = opts.check ? undefined : coverage();
-if (opts.check) check();
+const c = opts.check || opts.snapshot ? undefined : coverage();
+if (opts.snapshot) printSnapshot();
+else if (opts.check) check();
 else if (opts.json) printJson(c);
 else if (opts.missing) {
   for (const d of c.missing)

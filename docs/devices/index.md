@@ -1,5 +1,5 @@
 ---
-description: "The 4576 Zigbee device definitions of zigbee2mqtt-rs: search by vendor, model or description."
+description: "The {coverage.definitions} Zigbee device definitions of zigbee2mqtt-rs: search by vendor, model or description."
 title: Supported devices
 ---
 
@@ -24,14 +24,22 @@ to add it yourself.
 
 <script setup>
 import DeviceList from './DeviceList.vue'
+import { data as coverage } from './coverage.data'
 </script>
 
 <DeviceList />
 
 ## Not ported yet
 
-188 of the 4739 definitions in zigbee-herdsman-converters 26.139.0 are not ported yet, in 80
-vendor files: 53 partly ported and 27 untouched. Most need vendor-specific converters or building
-blocks scripts don't have yet; the biggest gaps are Sunricher (13), Candeo (11), Livolo (10),
-Ubisys (9), Develco (7), and Nodon, Sber and Yokis (6 each). The
-[device porting plan](../device-porting-plan.md) lists them in batches.
+<p v-if="coverage.missing === 0">
+Every definition of zigbee-herdsman-converters {{ coverage.herdsman_version }} is ported.
+</p>
+<p v-else>
+{{ coverage.missing }} of the {{ coverage.herdsman }} definitions in zigbee-herdsman-converters
+{{ coverage.herdsman_version }} are not ported yet ({{ coverage.percent }}% are), in
+{{ coverage.files_partial + coverage.files_untouched }} vendor files: {{ coverage.files_partial }}
+partly ported and {{ coverage.files_untouched }} untouched. Most need vendor-specific converters or
+building blocks scripts don't have yet; the biggest gaps are {{ coverage.biggest }}.
+</p>
+
+The [device porting plan](../device-porting-plan.md) lists what is left in batches.

@@ -27,7 +27,7 @@ features:
     link: /reference/compatibility
   - title: Small footprint
     details: 2–8 MB of memory instead of 130 MB. Runs next to Home Assistant on small hosts such as a Raspberry Pi Zero, or even on an OpenWrt router.
-  - title: 4743 device definitions
+  - title: '{coverage.definitions} device definitions'
     details: Ported 1:1 from zigbee-herdsman-converters to Rhai scripts, compiled only for the devices you pair.
     link: /devices/
   - title: Your own devices

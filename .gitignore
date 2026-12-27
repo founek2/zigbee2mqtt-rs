@@ -7,6 +7,9 @@ __pycache__/
 /docs/.vitepress/dist
 /docs/.vitepress/cache
 /docs/devices/devices.json
+/docs/devices/coverage.json
+/docs/devices/herdsman.json*
+/docs/public/badges/
 /docs/reference/settings.json
 /docs/guide/help.txt
 /result

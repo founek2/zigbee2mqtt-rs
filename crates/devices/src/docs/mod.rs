@@ -3,7 +3,10 @@
 //! script) and the hand-curated columns of `docs/verified.yaml` (state, how the port was
 //! verified, date). `zigbee2mqtt-rs print-definition --site <file>` writes them as `devices.json`, which the
 //! site's device list and device pages are rendered from; a test checks that `verified.yaml`
-//! covers every definition.
+//! covers every definition. [`Coverage`] counts how many of herdsman-converters' definitions are
+//! ported.
+
+mod coverage;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -14,6 +17,8 @@ use crate::Registry;
 use crate::definition::{Fingerprint, WhiteLabel};
 use crate::exposes::Expose;
 use crate::registry::{ScriptRef, bundled};
+
+pub use coverage::Coverage;
 
 /// The hand-curated columns of one device.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

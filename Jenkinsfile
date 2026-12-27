@@ -18,7 +18,8 @@
 // strategy alone (no "regular branches" strategy) branch pushes don't start a build at all.
 //
 // docker-rust needs cross with docker, jq, curl and `docker login` to the registries of
-// ci/lib.sh; docker-node needs node with npm and git. Credentials: `Jenkins-iot`
+// ci/lib.sh (ci/docs-data.sh runs herdsman-converters in the node:26-trixie-slim image);
+// docker-node needs node with npm and git. Credentials: `Jenkins-iot`
 // (username and password, the password a GitHub token allowed to write the repository's
 // contents; shared with IOT-Platform's pipeline).
 
@@ -50,7 +51,7 @@ pipeline {
                         // with the release binaries of 'Build binaries', no debug build
                         sh 'ci/docs-data.sh --prebuilt'
                         stash name: 'docs-data',
-                            includes: 'docs/devices/devices.json,docs/reference/settings.json,docs/guide/help.txt'
+                            includes: 'docs/devices/devices.json,docs/devices/coverage.json,docs/public/badges/devices.json,docs/reference/settings.json,docs/guide/help.txt'
                     }
                 }
                 stage('GitHub release') {

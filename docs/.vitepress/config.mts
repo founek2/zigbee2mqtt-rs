@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitepress'
 import { repo, repoLink, versionLabel, versionLink } from './version'
+import { fillCoverage, readCoverage } from '../devices/coverage'
 
 /** The published site, with a trailing slash: canonical URLs, the sitemap, the social card. */
 const site = 'https://founek2.github.io/zigbee2mqtt-rs/'
@@ -22,6 +23,13 @@ if (!fs.existsSync(helpFile)) {
   const generate = 'ci/docs-data.sh reference'
   console.warn(`${helpFile} is missing, the command line help is left out. Generate it with\n  ${generate}`)
   fs.writeFileSync(helpFile, `(generate with: ${generate})\n`)
+}
+
+/** coverage.json, read once (`{coverage.<field>}` of the pages' frontmatter). */
+let readOnce: ReturnType<typeof readCoverage> | undefined
+function coverage() {
+  readOnce ??= readCoverage()
+  return readOnce
 }
 
 /** Pages of docs/ that are working notes, not part of the site. */
@@ -90,12 +98,21 @@ export default defineConfig({
     ['meta', { name: 'twitter:image', content: socialImage }],
   ],
   sitemap: { hostname: site },
-  // a device page's title and description, from its entry in devices.json
+  // a device page's title and description, from its entry in devices.json; the device counts
+  // (`{coverage.definitions}`) of a page's description and features, from coverage.json
   transformPageData(pageData) {
     const { deviceTitle, deviceDescription } = pageData.params ?? {}
     if (deviceTitle) {
       pageData.title = deviceTitle
       pageData.description = deviceDescription
+      return
+    }
+    const fill = (text: unknown) => (typeof text === 'string' ? fillCoverage(text, coverage()) : text)
+    pageData.description = fill(pageData.description) as string
+    pageData.frontmatter.description = fill(pageData.frontmatter.description)
+    for (const feature of pageData.frontmatter.features ?? []) {
+      feature.title = fill(feature.title)
+      feature.details = fill(feature.details)
     }
   },
   // per page: canonical URL and what a shared link shows

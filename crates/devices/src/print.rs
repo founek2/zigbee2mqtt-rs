@@ -136,6 +136,31 @@ pub fn write_site_devices(docs_dir: &std::path::Path, out: &std::path::Path) -> 
     Ok(devices.len())
 }
 
+pub use super::docs::Coverage;
+
+/// `zigbee2mqtt-rs print-definition --coverage <file> [--badge <file>]`: how many of
+/// herdsman-converters' definitions the bundled ones port (`coverage.json` of the documentation
+/// site), from `docs/devices/herdsman.json` below `docs_dir`, and the README's badge.
+pub fn write_site_coverage(
+    docs_dir: &std::path::Path,
+    out: &std::path::Path,
+    badge: Option<&std::path::Path>,
+) -> Result<Coverage> {
+    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)])?;
+    let coverage = Coverage::of_registry(&registry, docs_dir)?;
+    let write = |path: &std::path::Path, json: Vec<u8>| -> Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        Ok(std::fs::write(path, json)?)
+    };
+    write(out, serde_json::to_vec_pretty(&coverage)?)?;
+    if let Some(badge) = badge {
+        write(badge, serde_json::to_vec(&coverage.badge())?)?;
+    }
+    Ok(coverage)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

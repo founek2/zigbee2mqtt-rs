@@ -1,18 +1,21 @@
 //! `zigbee2mqtt-rs print-definition [options] <model ID>...`, a development command: the
 //! `bridge/devices` definition payload matched for each model ID, as one JSON line each (used to
 //! compare scripts with herdsman-converters). `print-definition --site <file>` writes the
-//! supported devices of the documentation site, `print-definition --settings <file>` its
+//! supported devices of the documentation site, `print-definition --coverage <file>` how many of
+//! zigbee2mqtt's devices are ported, `print-definition --settings <file>` its
 //! settings reference, and `print-definition --discovery <file>` the Home Assistant discovery of
 //! every definition ([`crate::print_discovery`]).
 
 use std::io::{BufRead, Write};
 
 use devices::print::{
-    PrintOptions, load_registry, print_definitions, print_with, write_site_devices,
+    PrintOptions, load_registry, print_definitions, print_with, write_site_coverage,
+    write_site_devices,
 };
 
 const USAGE: &str = r#"Usage: zigbee2mqtt-rs print-definition [options] <model ID>...
        zigbee2mqtt-rs print-definition --site <file>
+       zigbee2mqtt-rs print-definition --coverage <file> [--badge <file>]
        zigbee2mqtt-rs print-definition --settings <file>
        zigbee2mqtt-rs print-definition --discovery <file> [--config FILE] [--devices DIR]
        zigbee2mqtt-rs print-definition --batch [--devices DIR]
@@ -32,6 +35,10 @@ Options:
   --site FILE           write the supported devices of the documentation site (devices.json)
                         from the bundled definitions and docs/verified.yaml (run in the
                         repository root)
+  --coverage FILE       write how many of zigbee-herdsman-converters' definitions are ported
+                        (coverage.json of the documentation site), counted against
+                        docs/devices/herdsman.json (run in the repository root)
+  --badge FILE          with --coverage, also the shields.io endpoint badge of the README
   --settings FILE       write the settings reference of the documentation site
                         (settings.json) from the settings' doc comments
   --discovery FILE      write the exposes and the Home Assistant discovery messages of one device
@@ -90,6 +97,9 @@ pub async fn run(args: &[String]) -> i32 {
             }
         };
     }
+    if args.iter().any(|a| a == "--coverage") {
+        return coverage(args);
+    }
     if let Some(i) = args.iter().position(|a| a == "--settings") {
         let Some(out) = args.get(i + 1) else {
             eprintln!("error: --settings needs a file\n\n{USAGE}");
@@ -116,6 +126,39 @@ pub async fn run(args: &[String]) -> i32 {
         Err(e) => {
             eprintln!("error: {e:#}");
             2
+        }
+    }
+}
+
+/// `--coverage FILE [--badge FILE]`: what [`write_site_coverage`] counts.
+fn coverage(args: &[String]) -> i32 {
+    let value = |name: &str| {
+        let i = args.iter().position(|a| a == name)?;
+        Some(args.get(i + 1).map(std::path::Path::new))
+    };
+    let (Some(Some(out)), badge) = (value("--coverage"), value("--badge")) else {
+        eprintln!("error: --coverage needs a file\n\n{USAGE}");
+        return 2;
+    };
+    let Some(badge) = badge.map_or(Some(None), |b| b.map(Some)) else {
+        eprintln!("error: --badge needs a file\n\n{USAGE}");
+        return 2;
+    };
+    match write_site_coverage(std::path::Path::new("docs"), out, badge) {
+        Ok(c) => {
+            eprintln!(
+                "{} of {} definitions of zigbee-herdsman-converters {} ported ({}%), written to {}",
+                c.ported,
+                c.herdsman,
+                c.herdsman_version,
+                c.percent,
+                out.display()
+            );
+            0
+        }
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            1
         }
     }
 }

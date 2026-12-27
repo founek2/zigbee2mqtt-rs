@@ -145,7 +145,9 @@ definitions that have a script in `crates/devices/definitions/` (matched by mode
 biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
 `--missing` / `--json` all of them. `--check` fails when a definition herdsman doesn't have lacks an
 `origin` in `docs/verified.yaml`, or when herdsman has added a device with one: run it after adding
-a definition, and when the herdsman version changes. Use it to update the device count in README.md and docs/index.md. What to port
+a definition, and when the herdsman version changes. The device numbers of the documentation site
+and of the README's badge are counted by `ci/docs-data.sh devices` (`--snapshot`, herdsman's models,
+against the bundled definitions): nothing to update by hand. What to port
 next, in which batch and what each batch must build first, is planned in
 `docs/device-porting-plan.md`; `rp status` refreshes its counts (what is left per batch, what
 translates as it is, the blockers ranked by the definitions they block).
@@ -293,8 +295,6 @@ If you wrote Rust, review it against section 9 of `references/native-code.md` be
     (`references/own-definitions.md`).
   * `verified`: omit it (`no`) unless the user tested it on hardware.
 
-  Update the device count in README.md ("Quick start") and docs/index.md (the features) if it
-  changes.
 * Summarize for the user:
   * what was ported natively and what in Rhai, and where new Rust files went;
   * the compare result;

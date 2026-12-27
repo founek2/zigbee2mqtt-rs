@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Generates what the documentation site (docs/) renders from the sources, with cargo only (no
-# node), so it can run where Rust is installed and the site be built elsewhere:
+# Generates what the documentation site (docs/) renders from the sources, with cargo, and node or
+# docker for herdsman-converters' definitions, so it can run where Rust is installed and the site
+# be built elsewhere:
 #
 #   devices    docs/devices/devices.json: the device pages, from the bundled definitions
-#              (`zigbee2mqtt-rs print-definition --site`)
+#              (`zigbee2mqtt-rs print-definition --site`); docs/devices/coverage.json: how many of
+#              zigbee-herdsman-converters' definitions are ported (`print-definition --coverage`),
+#              counted against docs/devices/herdsman.json, herdsman's models (`coverage.js
+#              --snapshot` of the migrate-converter skill, with node and npm, else in the
+#              NODE_IMAGE docker image, node:26-trixie-slim by default); and the README's badge,
+#              docs/public/badges/devices.json (a shields.io endpoint, published with the site)
 #   reference  docs/reference/settings.json: the settings reference, from the settings' doc
 #              comments (`print-definition --settings`); docs/guide/help.txt: the command line of
 #              the getting started page (`--help`)
@@ -34,6 +40,21 @@ if [[ ${1:-} == --prebuilt ]]; then
     }
 fi
 
+# herdsman-converters' models by vendor file (`coverage.js --snapshot`) on stdout. The scripts go
+# into the container on stdin rather than as a mount, which also works where docker is the
+# host's and this runs in a container of its own (Jenkins' agent).
+herdsman_snapshot() {
+    local scripts=.claude/skills/migrate-converter/scripts
+    local snapshot='export NODE_PATH="$(./hc-setup.sh)" && node js/coverage.js --snapshot'
+    if command -v node >/dev/null && command -v npm >/dev/null; then
+        (cd "$scripts" && bash -c "$snapshot")
+    else
+        tar -C "$scripts" -c hc-setup.sh js |
+            docker run --rm -i "${NODE_IMAGE:-node:26-trixie-slim}" \
+                bash -c "mkdir /work && cd /work && tar -x && $snapshot"
+    fi
+}
+
 parts=("$@")
 if [[ ${#parts[@]} -eq 0 ]]; then
     parts=(devices reference)
@@ -41,7 +62,11 @@ fi
 for part in "${parts[@]}"; do
     case $part in
         devices)
-            run print-definition --site docs/devices/devices.json ;;
+            run print-definition --site docs/devices/devices.json
+            herdsman_snapshot > docs/devices/herdsman.json.tmp
+            mv docs/devices/herdsman.json.tmp docs/devices/herdsman.json
+            run print-definition --coverage docs/devices/coverage.json \
+                --badge docs/public/badges/devices.json ;;
         reference)
             run print-definition --settings docs/reference/settings.json
             run --help > docs/guide/help.txt ;;

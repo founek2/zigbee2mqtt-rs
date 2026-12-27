@@ -654,8 +654,8 @@ building block from phase B wait for it.
 5. Finish:
    * Run `zigbee2mqtt-rs validate` on `crates/devices/definitions`, then `cargo nextest run --workspace`, `cargo fmt --check`
      and `cargo clippy --workspace --all-targets`.
-   * Add the new models to `docs/verified.yaml` (the device pages are generated from the
-     definitions), and update the device count in README.md and docs/index.md.
+   * Add the new models to `docs/verified.yaml` (the device pages, the device counts of the site
+     and the README's badge are generated from the definitions).
 6. Update the batch's status in [section 3](#3-overview), and any batch whose count changed. When
    a batch splits or a vendor moves, change `rhaiport/commands/classify.py` with it.
 
