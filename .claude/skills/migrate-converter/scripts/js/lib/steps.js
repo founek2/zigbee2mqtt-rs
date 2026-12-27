@@ -318,9 +318,12 @@ async function run(spec, { json, values, clock, polls, reset }) {
   // (a hook that looks for an endpoint finds none yet)
   device.getEndpoint = () => undefined;
   const onStart = (await hc.findByDevice({ ...device, endpoints: [] })).onEvent;
-  await Promise.resolve(onStart?.({ type: 'start', data: { device, options: {}, state: {} } })).catch((e) =>
-    console.error(`start hook failed: ${e}`),
+  // its pauses are over at once (AirWick's `airwickDelay`), and the steps start at START
+  const startedAt = clock.now;
+  await settle(Promise.resolve(onStart?.({ type: 'start', data: { device, options: {}, state: {} } })), polls, clock).catch(
+    (e) => console.error(`start hook failed: ${e}`),
   );
+  clock.now = startedAt;
   // a poll it starts is a `poll` step, not a `timer`
   reset();
   device.endpoints = Object.entries(spec.endpoints ?? { 1: {} }).map(

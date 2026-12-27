@@ -1,0 +1,4034 @@
+[
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     1026,
+     1029,
+     1027,
+     1024,
+     2820,
+     1794
+    ],
+    "attributes": {
+     "msPressureMeasurement": {
+      "scale": 1
+     }
+    }
+   },
+   "4": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "5": {
+    "clusters": [
+     12
+    ],
+    "outputs": [
+     12
+    ]
+   },
+   "6": {
+    "clusters": [
+     1037,
+     1066
+    ]
+   },
+   "13": {
+    "clusters": [
+     0
+    ],
+    "attributes": {
+     "genMultistateInput": {
+      "presentValue": 1
+     }
+    }
+   },
+   "20": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "temperature_l3",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "humidity_l3",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "pressure",
+       "label": "Pressure",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "pressure_l3",
+       "description": "The measured atmospheric pressure",
+       "unit": "hPa"
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "illuminance_l3",
+       "description": "Measured illuminance",
+       "unit": "lx"
+      },
+      {
+       "name": "voltage",
+       "label": "Voltage",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "voltage_l3",
+       "description": "Measured electrical potential value",
+       "unit": "V"
+      },
+      {
+       "name": "current",
+       "label": "Current",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "current_l3",
+       "description": "Instantaneous measured electrical current",
+       "unit": "A"
+      },
+      {
+       "name": "power",
+       "label": "Power",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "power_l3",
+       "description": "Instantaneous measured power",
+       "unit": "W"
+      },
+      {
+       "name": "energy",
+       "label": "Energy",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "energy_l3",
+       "description": "Sum of consumed energy",
+       "unit": "kWh"
+      },
+      {
+       "type": "light",
+       "endpoint": "l4",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l4",
+         "property": "state_l4",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l4",
+         "property": "brightness_l4",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l4",
+         "property": "color_l4",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "l5",
+       "label": "L5",
+       "access": 7,
+       "type": "text",
+       "endpoint": "l5",
+       "property": "l5",
+       "description": "State or sensor value"
+      },
+      {
+       "name": "co2",
+       "label": "CO2",
+       "access": 1,
+       "type": "numeric",
+       "property": "co2",
+       "description": "The measured CO2 (carbon dioxide) value",
+       "unit": "ppm"
+      },
+      {
+       "name": "pm25",
+       "label": "PM25",
+       "access": 1,
+       "type": "numeric",
+       "property": "pm25",
+       "description": "Measured PM2.5 (particulate matter) concentration",
+       "unit": "µg/m³"
+      },
+      {
+       "type": "switch",
+       "endpoint": "l20",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l20",
+         "property": "state_l20",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "single",
+        "double",
+        "triple",
+        "hold",
+        "release"
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 1,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4567
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "humidity_l3": 45.67
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 10050
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "scaledValue": 10132
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "pressure_l3": 10.1
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 1013
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "pressure_l3": 1013
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 30000
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "illuminance_l3": 1000
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 0
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "illuminance_l3": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "humidity_calibration": 2,
+     "humidity_precision": 1,
+     "illuminance_calibration": 10,
+     "pressure_precision": 2
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4567
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "humidity_l3": 49.7
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "scaledValue": 10132
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "pressure_l3": 10.13
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 30000
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "illuminance_l3": 1210
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "tripple_l1"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 21.456,
+     "description": "C,28ff"
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "l5": 21.456,
+      "device_l5": "28ff",
+      "temperature_l5": 21.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l1",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_l1",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_l5",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 120,
+    "expected": {
+     "state": {
+      "brightness": 120,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 120,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 0,
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genOnOff",
+       "name": "off",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent_l2",
+    "message": {
+     "brightness_percent_l2": 50
+    },
+    "expected": {
+     "state": {
+      "brightness": 128,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 128,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "message": {
+     "brightness_l2": 0,
+     "transition": 2
+    },
+    "expected": {
+     "state": {
+      "brightness": 0,
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 0,
+        "transtime": 20,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "transition_l2",
+    "value": 3,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "brightness_l2",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l1",
+    "value": 100,
+    "expected": {
+     "error": "LevelControl not supported on this endpoint.",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "brightness_l1",
+    "expected": {
+     "error": "LevelControl not supported on this endpoint.",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color_l4",
+    "value": {
+     "x": 0.3,
+     "y": 0.4
+    },
+    "expected": {
+     "state": {
+      "color_mode": "xy",
+      "color": {
+       "x": 0.3,
+       "y": 0.4
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 4,
+       "command": "lightingColorCtrl",
+       "name": "moveToColor",
+       "payload": {
+        "transtime": 0,
+        "colorx": 19661,
+        "colory": 26214,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "trigger_l1",
+    "value": 1500,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 15,
+        "offwaittime": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "interval_l1",
+    "value": 30,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         30,
+         30,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "l5",
+    "value": 12.5,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "genAnalogInput",
+       "attributes": {
+        "presentValue": 12.5
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "action",
+    "value": "hello",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genMultistateValue",
+       "attributes": {
+        "14": {
+         "value": "hello",
+         "type": 66
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "32768": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 3,
+       "cluster": "haElectricalMeasurement",
+       "attributes": {
+        "dcCurrentDivisor": 1000,
+        "dcCurrentMultiplier": 1,
+        "dcPowerDivisor": 10,
+        "dcPowerMultiplier": 1,
+        "dcVoltageDivisor": 100,
+        "dcVoltageMultiplier": 1,
+        "acVoltageDivisor": 100,
+        "acVoltageMultiplier": 1,
+        "acCurrentDivisor": 1000,
+        "acCurrentMultiplier": 1,
+        "acPowerDivisor": 1,
+        "acPowerMultiplier": 1
+       }
+      },
+      {
+       "endpoint": 3,
+       "cluster": "seMetering",
+       "attributes": {
+        "divisor": 1000,
+        "multiplier": 1
+       }
+      }
+     ],
+     "meta": {
+      "device_config": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "occupancy",
+       "label": "Occupancy",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l2",
+       "property": "state_l2",
+       "description": "Indicates whether the device detected occupancy",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "l2",
+       "label": "L2",
+       "access": 1,
+       "type": "numeric",
+       "property": "l2",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "temperature_l3",
+       "label": "Temperature l3",
+       "access": 1,
+       "type": "numeric",
+       "property": "temperature_l3",
+       "description": "Temp_in",
+       "unit": "C",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "voltage_l3",
+       "label": "Voltage l3",
+       "access": 1,
+       "type": "numeric",
+       "property": "voltage_l3",
+       "description": "Voltage",
+       "unit": "V",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "temperature_l3",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "humidity_l3",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "pressure",
+       "label": "Pressure",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "pressure_l3",
+       "description": "The measured atmospheric pressure",
+       "unit": "hPa"
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "illuminance_l3",
+       "description": "Measured illuminance",
+       "unit": "lx"
+      },
+      {
+       "name": "energy",
+       "label": "Energy",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "energy_l3",
+       "description": "Sum of consumed energy",
+       "unit": "kWh"
+      },
+      {
+       "name": "voltage_l4",
+       "label": "Voltage l4",
+       "access": 3,
+       "type": "numeric",
+       "property": "voltage_l4",
+       "description": "Voltage 1",
+       "unit": "mV",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "light",
+       "endpoint": "l4",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l4",
+         "property": "state_l4",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l4",
+         "property": "brightness_l4",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l4",
+         "property": "color_l4",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mcpm2_l5",
+       "label": "Mcpm2 l5",
+       "access": 1,
+       "type": "numeric",
+       "property": "mcpm2_l5",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "humidity_l6",
+       "label": "Humidity l6",
+       "access": 1,
+       "type": "numeric",
+       "property": "humidity_l6",
+       "description": "Humidity",
+       "unit": "%",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "co2",
+       "label": "CO2",
+       "access": 1,
+       "type": "numeric",
+       "property": "co2",
+       "description": "The measured CO2 (carbon dioxide) value",
+       "unit": "ppm"
+      },
+      {
+       "name": "pm25",
+       "label": "PM25",
+       "access": 1,
+       "type": "numeric",
+       "property": "pm25",
+       "description": "Measured PM2.5 (particulate matter) concentration",
+       "unit": "µg/m³"
+      },
+      {
+       "name": "val3_l10",
+       "label": "Val3 l10",
+       "access": 1,
+       "type": "numeric",
+       "property": "val3_l10",
+       "description": "Sensor value 3",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "particle_size_l11",
+       "label": "Particle size l11",
+       "access": 1,
+       "type": "numeric",
+       "property": "particle_size_l11",
+       "description": "Particle size",
+       "unit": "psize",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "power_factor_l12",
+       "label": "Power factor l12",
+       "access": 1,
+       "type": "numeric",
+       "property": "power_factor_l12",
+       "description": "Power factor",
+       "unit": "pf",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "sos",
+       "label": "SOS",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l13",
+       "property": "state_l13",
+       "description": "SOS alarm",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "contact",
+       "label": "Contact",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l14",
+       "property": "state_l14",
+       "description": "Indicates if the contact is closed (= true) or open (= false)",
+       "homeassistant": {
+        "name": null
+       },
+       "value_on": false,
+       "value_off": true
+      },
+      {
+       "name": "noise_detected",
+       "label": "Noise detected",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l15",
+       "property": "state_l15",
+       "description": "Indicates whether the device detected noise",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "vibration",
+       "label": "Vibration",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l16",
+       "property": "state_l16",
+       "description": "Indicates whether the device detected vibration",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "presence",
+       "label": "Presence",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l17",
+       "property": "state_l17",
+       "description": "Indicates whether the device detected presence",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "ncpmNaN_l20",
+       "label": "NcpmNaN l20",
+       "access": 1,
+       "type": "numeric",
+       "property": "ncpmNaN_l20",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "switch",
+       "endpoint": "l20",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l20",
+         "property": "state_l20",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "single",
+        "double",
+        "triple",
+        "hold",
+        "release"
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 1,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "device_config": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 20,
+    "expected": {
+     "state": {
+      "state_l20": "ON"
+     },
+     "actions": [],
+     "meta": {
+      "device_config": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 3,
+       "cluster": "haElectricalMeasurement",
+       "attributes": {
+        "dcCurrentDivisor": 1000,
+        "dcCurrentMultiplier": 1,
+        "dcPowerDivisor": 10,
+        "dcPowerMultiplier": 1,
+        "dcVoltageDivisor": 100,
+        "dcVoltageMultiplier": 1,
+        "acVoltageDivisor": 100,
+        "acVoltageMultiplier": 1,
+        "acCurrentDivisor": 1000,
+        "acCurrentMultiplier": 1,
+        "acPowerDivisor": 1,
+        "acPowerMultiplier": 1
+       }
+      },
+      {
+       "endpoint": 3,
+       "cluster": "seMetering",
+       "attributes": {
+        "divisor": 1000,
+        "multiplier": 1
+       }
+      }
+     ],
+     "meta": {
+      "device_config": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "occupancy",
+       "label": "Occupancy",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l2",
+       "property": "state_l2",
+       "description": "Indicates whether the device detected occupancy",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "l2",
+       "label": "L2",
+       "access": 1,
+       "type": "numeric",
+       "property": "l2",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "temperature_l3",
+       "label": "Temperature l3",
+       "access": 1,
+       "type": "numeric",
+       "property": "temperature_l3",
+       "description": "Temp_in",
+       "unit": "C",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "voltage_l3",
+       "label": "Voltage l3",
+       "access": 1,
+       "type": "numeric",
+       "property": "voltage_l3",
+       "description": "Voltage",
+       "unit": "V",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "temperature_l3",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "humidity_l3",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "pressure",
+       "label": "Pressure",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "pressure_l3",
+       "description": "The measured atmospheric pressure",
+       "unit": "hPa"
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "illuminance_l3",
+       "description": "Measured illuminance",
+       "unit": "lx"
+      },
+      {
+       "name": "energy",
+       "label": "Energy",
+       "access": 1,
+       "type": "numeric",
+       "endpoint": "l3",
+       "property": "energy_l3",
+       "description": "Sum of consumed energy",
+       "unit": "kWh"
+      },
+      {
+       "name": "voltage_l4",
+       "label": "Voltage l4",
+       "access": 3,
+       "type": "numeric",
+       "property": "voltage_l4",
+       "description": "Voltage 1",
+       "unit": "mV",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "light",
+       "endpoint": "l4",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l4",
+         "property": "state_l4",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l4",
+         "property": "brightness_l4",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l4",
+         "property": "color_l4",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "mcpm2_l5",
+       "label": "Mcpm2 l5",
+       "access": 1,
+       "type": "numeric",
+       "property": "mcpm2_l5",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "humidity_l6",
+       "label": "Humidity l6",
+       "access": 1,
+       "type": "numeric",
+       "property": "humidity_l6",
+       "description": "Humidity",
+       "unit": "%",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "co2",
+       "label": "CO2",
+       "access": 1,
+       "type": "numeric",
+       "property": "co2",
+       "description": "The measured CO2 (carbon dioxide) value",
+       "unit": "ppm"
+      },
+      {
+       "name": "pm25",
+       "label": "PM25",
+       "access": 1,
+       "type": "numeric",
+       "property": "pm25",
+       "description": "Measured PM2.5 (particulate matter) concentration",
+       "unit": "µg/m³"
+      },
+      {
+       "name": "val3_l10",
+       "label": "Val3 l10",
+       "access": 1,
+       "type": "numeric",
+       "property": "val3_l10",
+       "description": "Sensor value 3",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "particle_size_l11",
+       "label": "Particle size l11",
+       "access": 1,
+       "type": "numeric",
+       "property": "particle_size_l11",
+       "description": "Particle size",
+       "unit": "psize",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "power_factor_l12",
+       "label": "Power factor l12",
+       "access": 1,
+       "type": "numeric",
+       "property": "power_factor_l12",
+       "description": "Power factor",
+       "unit": "pf",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "sos",
+       "label": "SOS",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l13",
+       "property": "state_l13",
+       "description": "SOS alarm",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "contact",
+       "label": "Contact",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l14",
+       "property": "state_l14",
+       "description": "Indicates if the contact is closed (= true) or open (= false)",
+       "homeassistant": {
+        "name": null
+       },
+       "value_on": false,
+       "value_off": true
+      },
+      {
+       "name": "noise_detected",
+       "label": "Noise detected",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l15",
+       "property": "state_l15",
+       "description": "Indicates whether the device detected noise",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "vibration",
+       "label": "Vibration",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l16",
+       "property": "state_l16",
+       "description": "Indicates whether the device detected vibration",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "presence",
+       "label": "Presence",
+       "access": 1,
+       "type": "binary",
+       "endpoint": "l17",
+       "property": "state_l17",
+       "description": "Indicates whether the device detected presence",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "ncpmNaN_l20",
+       "label": "NcpmNaN l20",
+       "access": 1,
+       "type": "numeric",
+       "property": "ncpmNaN_l20",
+       "description": "Sensor value",
+       "unit": "",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "type": "switch",
+       "endpoint": "l20",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l20",
+         "property": "state_l20",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "single",
+        "double",
+        "triple",
+        "hold",
+        "release"
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 1,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "device_config": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     1794,
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "32768": "1RA\n2RWh"
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 1,
+       "cluster": "haElectricalMeasurement",
+       "attributes": {
+        "dcCurrentDivisor": 1000,
+        "dcCurrentMultiplier": 1,
+        "dcPowerDivisor": 10,
+        "dcPowerMultiplier": 1,
+        "dcVoltageDivisor": 100,
+        "dcVoltageMultiplier": 1,
+        "acVoltageDivisor": 100,
+        "acVoltageMultiplier": 1,
+        "acCurrentDivisor": 1000,
+        "acCurrentMultiplier": 1,
+        "acPowerDivisor": 1,
+        "acPowerMultiplier": 1
+       }
+      },
+      {
+       "endpoint": 2,
+       "cluster": "seMetering",
+       "attributes": {
+        "divisor": 1000,
+        "multiplier": 1
+       }
+      }
+     ],
+     "meta": {
+      "device_config": "1RA\n2RWh"
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "current_l1",
+       "label": "Current l1",
+       "access": 1,
+       "type": "numeric",
+       "property": "current_l1",
+       "description": "Current",
+       "unit": "A",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "energy_l2",
+       "label": "Energy l2",
+       "access": 1,
+       "type": "numeric",
+       "property": "energy_l2",
+       "description": "Energy",
+       "unit": "Wh",
+       "value_max": 9999999,
+       "value_min": -9999999,
+       "value_step": 1
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 1,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "device_config": "1RA\n2RWh"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 23012,
+     "rmsCurrent": 1500,
+     "activePower": 120
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_l1": 120,
+      "current_l1": 1.5,
+      "voltage_l1": 230.12
+     },
+     "actions": [],
+     "meta": {
+      "device_config": "1RA\n2RWh"
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 12345
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "energy_l2": 12.345
+     },
+     "actions": [],
+     "meta": {
+      "device_config": "1RA\n2RWh"
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AirWick_nRF52840",
+  "model_id": "AirWick_nRF52840",
+  "device_type": "EndDevice",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     6,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "mode"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "mode",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "batteryMv",
+         30,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayDurationMs"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "autoIntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timezoneMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "sprayCount",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayCount"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayReason",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayReason"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "nextSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "nextSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timeValid"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "timeValid",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315200
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "mode": 2,
+     "batteryMv": 3913,
+     "sprayCount": 12,
+     "lastSprayReason": 3,
+     "sprayDurationMs": 500,
+     "autoIntervalMin": 30
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "mode": "SCHEDULE",
+      "schedule_info": "Mon–Fri 07:00–22:00; Sat–Sun 09:00–22:00; every 30 min; duration is configured separately",
+      "battery_v": 3.913,
+      "battery": 62.5,
+      "spray_duration_ms": 500,
+      "auto_interval_min": 30,
+      "spray_count": 12,
+      "last_spray_reason": "AUTO"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "mode": 7,
+     "batteryMv": 4300
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "mode": "UNKNOWN",
+      "schedule_info": "Mon–Fri 07:00–22:00; Sat–Sun 09:00–22:00; every 30 min; duration is configured separately",
+      "battery_v": 4.3,
+      "battery": 100
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 2400
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "battery_v": 2.4
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 3450
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "battery_v": 3.45,
+      "battery": 0.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 3501
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "battery_v": 3.501,
+      "battery": 0.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "program1StartMin": 450,
+     "program1EndMin": 1500,
+     "program1Enabled": 1,
+     "program1IntervalMin": 45
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "program_mon_enabled": "OFF",
+      "program_mon_start": "07:30",
+      "program_mon_end": "—",
+      "program_mon_interval_min": 45
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timezoneMin": 120
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "timezone_hours": 2
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "lastSprayTime": 851234567,
+     "nextSprayTime": 0
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "last_spray_time": "22.12.2026 08:02",
+      "next_spray_time": "—"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "lastSprayTime": 851234567,
+     "timezoneMin": -90
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "timezone_hours": -1.5,
+      "last_spray_time": "22.12.2026 04:32"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "spray",
+    "value": "SPRAY",
+    "expected": {
+     "state": {
+      "spray": null
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "reset_counter",
+    "value": "RESET",
+    "expected": {
+     "state": {
+      "reset_counter": null,
+      "spray_count": 0
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "resetCounter": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "7:30",
+    "expected": {
+     "state": {
+      "program_mon_start": "07:30"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "program1StartMin": 450
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "program_tue_end",
+    "value": " 23:59 ",
+    "expected": {
+     "state": {
+      "program_tue_end": "23:59"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "program2EndMin": 1439
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "24:00",
+    "expected": {
+     "error": "Invalid time; allowed range is 00:00–23:59",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "7.30",
+    "expected": {
+     "error": "Time must be entered as HH:MM, e.g. 07:30",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "program_mon_start",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1StartMin"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "program_sun_enabled",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "program_sun_enabled": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "program7Enabled": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "timezone_hours",
+    "value": 2.5,
+    "expected": {
+     "state": {
+      "timezone_hours": 2.5
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "timezoneMin": 150
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "spray_duration_ms",
+    "value": 600,
+    "expected": {
+     "state": {
+      "spray_duration_ms": 600
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "sprayDurationMs": 600
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "mode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "time_valid",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timeValid"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "time_valid": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315200
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10,
+    "after": 30000,
+    "expected": {
+     "state": {
+      "time_valid": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 1
+    },
+    "endpoint": 10,
+    "after": 31000,
+    "expected": {
+     "state": {
+      "time_valid": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10,
+    "after": 1000,
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {
+      "time_valid": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315262
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "start",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315263
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "start",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315264
+       }
+      },
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315264
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315265
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315267
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {}
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "mode"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "mode",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "batteryMv",
+         30,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayDurationMs"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "autoIntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timezoneMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "sprayCount",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayCount"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayReason",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayReason"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "nextSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "nextSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timeValid"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "timeValid",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315267
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "mode"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "mode",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "batteryMv",
+         30,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "batteryMv"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayDurationMs"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "autoIntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program1IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program2IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program3IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program4IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program5IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program6IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7Enabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7StartMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7EndMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "program7IntervalMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timezoneMin"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "sprayCount",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "sprayCount"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayReason",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayReason"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "lastSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "lastSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "nextSprayTime",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "nextSprayTime"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "airwickCtrl",
+       "attributes": [
+        "timeValid"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "airwickCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "airwickCtrl",
+       "items": [
+        [
+         "timeValid",
+         0,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "write": "airwickCtrl",
+       "attributes": {
+        "syncTime": 1053315268
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AirWick_nRF52840",
+  "model_id": "AirWick_nRF52840",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "AirWick endpoint 10 not found",
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "airwickCtrl",
+       "attributes": [
+        "mode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "time_valid": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZB-TTS01",
+  "model_id": "ZB-TTS01",
+  "manufacturer": "easyiot",
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1796
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": "你好,世界 €",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "seTunneling",
+       "name": "transferData",
+       "payload": {
+        "tunnelId": 0,
+        "data": [
+         253,
+         0,
+         13,
+         1,
+         1,
+         196,
+         227,
+         186,
+         195,
+         44,
+         202,
+         192,
+         189,
+         231,
+         32,
+         128
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": "😀ü中 abc",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "seTunneling",
+       "name": "transferData",
+       "payload": {
+        "tunnelId": 0,
+        "data": [
+         253,
+         0,
+         11,
+         1,
+         1,
+         63,
+         168,
+         185,
+         214,
+         208,
+         32,
+         97,
+         98,
+         99
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": "",
+    "expected": {
+     "error": "There is no text to send",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": 1234,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "seTunneling",
+       "name": "transferData",
+       "payload": {
+        "tunnelId": 0,
+        "data": [
+         253,
+         0,
+         6,
+         1,
+         1,
+         49,
+         50,
+         51,
+         52
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seTunneling",
+    "type": "commandTransferData",
+    "data": {
+     "tunnelID": 0,
+     "data": [
+      79,
+      65,
+      0
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "last_received_status": "4f4100"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ }
+]

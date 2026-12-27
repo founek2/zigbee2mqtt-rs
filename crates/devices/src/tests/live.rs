@@ -288,7 +288,15 @@ impl Live {
             Action::RemoveEndpoint { endpoint } => {
                 self.dev.remove_endpoint(*endpoint);
             }
-            Action::AttachCluster { .. } | Action::Wait { .. } => {}
+            Action::AttachCluster { .. } => {}
+            // the recorder's clock moves on by a pause, as herdsman's `setTimeout` takes it
+            Action::Wait { ms } => advance_clock(*ms),
+            Action::Retry {
+                attempts,
+                pause_ms,
+                actions,
+                options,
+            } => return self.retry((*attempts, *pause_ms), actions, options.as_deref()),
             Action::Zcl(ZclAction::Bind {
                 endpoint,
                 cluster,
@@ -327,6 +335,25 @@ impl Live {
     }
 
     /// Keeps attribute values in the device's cache; the endpoint, its first without one.
+    /// [`Action::Retry`] as the core runs it, the clock moving on by each pause.
+    fn retry(
+        &mut self,
+        (attempts, pause_ms): (u32, u64),
+        actions: &[Action],
+        options: Option<&RetryOptions>,
+    ) -> Result<Payload> {
+        let growing = options.is_some_and(|o| o.growing_pause);
+        let attempts = attempts.max(1);
+        for attempt in 1.. {
+            match self.run(actions) {
+                Ok(state) => return Ok(state),
+                Err(e) if attempt >= attempts => return Err(e),
+                Err(_) => advance_clock(pause_ms * if growing { u64::from(attempt) } else { 1 }),
+            }
+        }
+        unreachable!("the loop returns at the last attempt")
+    }
+
     fn cache(&mut self, endpoint: Option<u8>, cluster: &str, data: &Payload) -> u8 {
         let endpoint = endpoint.unwrap_or_else(|| self.dev.ep_list.first().copied().unwrap_or(1));
         self.dev

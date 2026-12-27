@@ -33,6 +33,7 @@ serde_yaml = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 regex-lite = "0.1.9"
+encoding_rs = "0.8.35"
 
 [dev-dependencies]
 model = { workspace = true, features = ["test-support"] }

@@ -324,6 +324,14 @@ fn d4b_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4b_steps.json"));
 }
 
+/// D4, chunk 2: the ptvo.switch firmware, whose endpoints and exposes follow its endpoints and
+/// the configuration text configure reads; the AirWick dispenser's retries and clock sync; the
+/// EasyIoT text-to-speech converter's GB2312 frames.
+#[test]
+fn d4c_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4c_steps.json"));
+}
+
 /// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames
 /// and controller identity, MiBoxer's zone-aware actions and their zone setup, the NYCE IAS
 /// enrollment, the NodOn pilot wire of ADEO and VAV, Ariston's ignored `runningMode`, ...

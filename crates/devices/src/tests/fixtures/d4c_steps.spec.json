@@ -1,0 +1,728 @@
+[
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     6,
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     1026,
+     1029,
+     1027,
+     1024,
+     2820,
+     1794
+    ],
+    "attributes": {
+     "msPressureMeasurement": {
+      "scale": 1
+     }
+    }
+   },
+   "4": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "5": {
+    "clusters": [
+     12
+    ],
+    "outputs": [
+     12
+    ]
+   },
+   "6": {
+    "clusters": [
+     1037,
+     1066
+    ]
+   },
+   "13": {
+    "clusters": [
+     0
+    ],
+    "attributes": {
+     "genMultistateInput": {
+      "presentValue": 1
+     }
+    }
+   },
+   "20": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4567
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 10050
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "scaledValue": 10132
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 1013
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 30000
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 0
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "options",
+    "options": {
+     "humidity_calibration": 2,
+     "humidity_precision": 1,
+     "illuminance_calibration": 10,
+     "pressure_precision": 2
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4567
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "scaledValue": 10132
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 30000
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 21.456,
+     "description": "C,28ff"
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "set",
+    "key": "state_l1",
+    "value": "ON"
+   },
+   {
+    "do": "get",
+    "key": "state_l1"
+   },
+   {
+    "do": "get",
+    "key": "state_l5"
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 120
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 0
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent_l2",
+    "message": {
+     "brightness_percent_l2": 50
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "message": {
+     "brightness_l2": 0,
+     "transition": 2
+    }
+   },
+   {
+    "do": "set",
+    "key": "transition_l2",
+    "value": 3
+   },
+   {
+    "do": "get",
+    "key": "brightness_l2"
+   },
+   {
+    "do": "set",
+    "key": "brightness_l1",
+    "value": 100
+   },
+   {
+    "do": "get",
+    "key": "brightness_l1"
+   },
+   {
+    "do": "set",
+    "key": "color_l4",
+    "value": {
+     "x": 0.3,
+     "y": 0.4
+    }
+   },
+   {
+    "do": "set",
+    "key": "trigger_l1",
+    "value": 1500
+   },
+   {
+    "do": "set",
+    "key": "interval_l1",
+    "value": 30
+   },
+   {
+    "do": "set",
+    "key": "l5",
+    "value": 12.5
+   },
+   {
+    "do": "set",
+    "key": "action",
+    "value": "hello"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "32768": "1W*\r\n2R#,o\n3RC,temp_in,\n3RV\n4WV1,,mV\n5Rmcpm2\n6R%\n7R\nAR3\nBRpsize\nCRpf\n14Rncpm\n2R#s\nDR#,s\nER#,x\nFR#,n\n10R#,v\n11R#,p"
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 20
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     1794,
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "32768": "1RA\n2RWh"
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 23012,
+     "rmsCurrent": 1500,
+     "activePower": 120
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 12345
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "ptvo.switch",
+  "model_id": "ptvo.switch",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AirWick_nRF52840",
+  "model_id": "AirWick_nRF52840",
+  "device_type": "EndDevice",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     6,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "mode": 2,
+     "batteryMv": 3913,
+     "sprayCount": 12,
+     "lastSprayReason": 3,
+     "sprayDurationMs": 500,
+     "autoIntervalMin": 30
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "mode": 7,
+     "batteryMv": 4300
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 2400
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 3450
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "batteryMv": 3501
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "program1StartMin": 450,
+     "program1EndMin": 1500,
+     "program1Enabled": 1,
+     "program1IntervalMin": 45
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timezoneMin": 120
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "lastSprayTime": 851234567,
+     "nextSprayTime": 0
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "lastSprayTime": 851234567,
+     "timezoneMin": -90
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "set",
+    "key": "spray",
+    "value": "SPRAY"
+   },
+   {
+    "do": "set",
+    "key": "reset_counter",
+    "value": "RESET"
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "7:30"
+   },
+   {
+    "do": "set",
+    "key": "program_tue_end",
+    "value": " 23:59 "
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "24:00"
+   },
+   {
+    "do": "set",
+    "key": "program_mon_start",
+    "value": "7.30"
+   },
+   {
+    "do": "get",
+    "key": "program_mon_start"
+   },
+   {
+    "do": "set",
+    "key": "program_sun_enabled",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "timezone_hours",
+    "value": 2.5
+   },
+   {
+    "do": "set",
+    "key": "spray_duration_ms",
+    "value": 600
+   },
+   {
+    "do": "get",
+    "key": "mode"
+   },
+   {
+    "do": "get",
+    "key": "time_valid"
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10,
+    "after": 30000
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 1
+    },
+    "endpoint": 10,
+    "after": 31000
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 10,
+    "after": 1000,
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "event",
+    "event": "start"
+   },
+   {
+    "do": "event",
+    "event": "start",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {}
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "AirWick_nRF52840",
+  "model_id": "AirWick_nRF52840",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "airwickCtrl",
+    "type": "attributeReport",
+    "data": {
+     "timeValid": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   }
+  ]
+ },
+ {
+  "model": "ZB-TTS01",
+  "model_id": "ZB-TTS01",
+  "manufacturer": "easyiot",
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1796
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": "\u4f60\u597d,\u4e16\u754c \u20ac"
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": "\ud83d\ude00\u00fc\u4e2d abc"
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": ""
+   },
+   {
+    "do": "set",
+    "key": "send_tts",
+    "value": 1234
+   },
+   {
+    "do": "receive",
+    "cluster": "seTunneling",
+    "type": "commandTransferData",
+    "data": {
+     "tunnelID": 0,
+     "data": [
+      79,
+      65,
+      0
+     ]
+    },
+    "endpoint": 1
+   }
+  ]
+ }
+]

@@ -125,6 +125,22 @@ fn register_floats(m: &mut Module) {
     }
 }
 
+/// `iconv.encode(s, "GB2312")`: iconv-lite encodes GB2312 with its GBK (cp936) table, one
+/// `?` for each character the table lacks.
+fn gb2312(s: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut buf = [0_u8; 4];
+    for c in s.chars() {
+        let (bytes, _, unmappable) = encoding_rs::GBK.encode(c.encode_utf8(&mut buf));
+        if unmappable {
+            out.push(b'?');
+        } else {
+            out.extend_from_slice(&bytes);
+        }
+    }
+    out
+}
+
 pub(in crate::script) fn buffer_module() -> Module {
     let mut m = Module::new();
     register_ints(&mut m);
@@ -163,6 +179,9 @@ pub(in crate::script) fn buffer_module() -> Module {
         let bytes: Vec<u8> = s.encode_utf16().map(|u| u.to_le_bytes()[0]).collect();
         to_array(&bytes)
     });
+    // iconv-lite's `iconv.encode(s, "GB2312")` (its GBK table): `?` for a character it lacks
+    FuncRegistration::new("from_gb2312")
+        .set_into_module(&mut m, |s: &str| -> Array { to_array(&gb2312(s)) });
     // `buf.toString("utf8")`: an invalid sequence becomes U+FFFD, as in Node
     FuncRegistration::new("to_utf8")
         .in_global_namespace()
@@ -206,6 +225,23 @@ mod tests {
             .eval::<rhai::Dynamic>(script)
             .map(|d| to_json(&d))
             .map_err(|e| e.to_string())
+    }
+
+    /// The bytes iconv-lite 0.6 gives (`iconv.encode(text, "GB2312").toString("hex")`).
+    #[test]
+    fn gb2312_is_iconv_lites() {
+        for (text, hex) in [
+            ("你好,世界", "c4e3bac32ccac0bde7"),
+            ("€ abc", "8020616263"),
+            ("😀ü中", "3fa8b9d6d0"),
+            ("ÿ·—", "3fa1a4a1aa"),
+        ] {
+            assert_eq!(
+                protocol::js::buffer::hex(&super::gb2312(text)),
+                hex,
+                "{text}"
+            );
+        }
     }
 
     #[test]

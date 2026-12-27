@@ -848,6 +848,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
     `buf.to_hex()`, `Buffer.from(s, "utf-8")` → `buffer::from_utf8(s)`. `Buffer.from(s, "latin1")` → `buffer::from_latin1(s)` (the low byte of each
     character), `buf.toString("latin1")` → `buf.to_latin1()`, `buf.toString("utf8")` →
     `buf.to_utf8()` (an invalid sequence as U+FFFD); `buf.subarray(a, a + n)` → `buf.extract(a, n)`.
+    `iconv.encode(s, "GB2312")` (iconv-lite) → `buffer::from_gb2312(s)` (GBK bytes, `?` for a character it lacks).
   * `v[1] | (v[0] << 8)` on a raw array → `v.byte(1) | (v.byte(0) << 8)`: `byte(i)` is 0 past the
     end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
     `v[i]` would throw.
@@ -1077,6 +1078,9 @@ respond: |msg, meta| [actions] }]` (definition or local extend key); they run af
   `sonoff::CLUSTER`) or a function returning the value.
 * Integer division truncates: `5 / 2 == 2`. Use `5.0 / 2` or `v * 0.1` for herdsman's float maths.
   `precision_round(v, n)` is herdsman's `precisionRound`.
+  `utils.calibrateAndPrecisionRoundOptions(v, options, "humidity")` inside a converter is
+  `calibrate_and_precision_round_options(v, meta.options, "humidity")`: the calibration after
+  the converter still applies, twice as in herdsman (`crates/devices/definitions/custom_devices_diy/ptvo_switch.rhai`).
 * Maps: `#{ a: 1 }`, dynamic keys `m[key] = v`. A missing property is `()`; test it with
   `type_of(x) == "()"`. `p += other` merges maps.
 * `&`, `|` and `<<` don't bind as in JavaScript: `flags & 0x80 != 0` is `flags & (0x80 != 0)` and

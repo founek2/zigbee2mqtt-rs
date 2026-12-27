@@ -279,6 +279,19 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     engine.register_fn("precision_round", |v: i64, n: i64| {
         crate::precision_round(v as f64, n.clamp(0, 10) as u32)
     });
+    // utils.calibrateAndPrecisionRoundOptions(number, options, type) inside a converter (the
+    // calibration after the converter applies once more, as in herdsman)
+    engine.register_fn(
+        "calibrate_and_precision_round_options",
+        |v: Dynamic, options: Map, kind: &str| -> RhaiResult<f64> {
+            let options = match to_json(&Dynamic::from_map(options)) {
+                serde_json::Value::Object(m) => m,
+                _ => serde_json::Map::new(),
+            };
+            utils::calibrate_and_precision_round(js_number(&v), &options, kind)
+                .map_err(|e| e.to_string().into())
+        },
+    );
     // utils.mapNumberRange(value, fromLow, fromHigh, toLow, toHigh), without decimal places
     engine.register_fn(
         "map_number_range",

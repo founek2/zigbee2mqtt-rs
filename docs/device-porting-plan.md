@@ -1,7 +1,7 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,708 of 4,739** definitions are
-ported (99.3 %); **31** are left, in 7 of herdsman's vendor files (4 partly ported, 3 not at
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,711 of 4,739** definitions are
+ported (99.4 %); **28** are left, in 5 of herdsman's vendor files (2 partly ported, 3 not at
 all; 2026-12-27). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
@@ -109,7 +109,7 @@ it agreed before writing them.
 | **D2f** | Sunricher | 19 | 0 | M | D1 (Namron converters) | done |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 0 | L | B6, B8, B9 | done |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 16 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (13), Yandex (4), Third Reality (3) done; Livolo (10), Yokis (6) left |
-| **D4** | DIY and small makers | 83 | 14 | L | B5, B7 | partly: 69 done (Bituo Technik, ShinaSystem, SmartThings, Centralite, DIYRuZ, Niko, NodOn, PushOk, Imhotep, EasyIoT, custom_devices_diy, xyzroe, ...); Inovelli (5), Sber (6), ptvo.switch, AirWick and ZB-TTS01 left |
+| **D4** | DIY and small makers | 83 | 11 | L | B5, B7 | partly: 72 done (Bituo Technik, ShinaSystem, SmartThings, Centralite, DIYRuZ, Niko, NodOn, PushOk, Imhotep, EasyIoT, custom_devices_diy, xyzroe, ...); Inovelli (5) and Sber (6) left |
 | **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 0 | XL | | done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2, Control4 C4-SR260, Lidl HG06467, MiBoxer FUT089Z, Tuya T000R_ZG, ORVIBO T40W4Z, Siglis zigfred, Meazon, KMPCIL, Plugwise 170-01, Profalux MOT-C1ZxxC/F, Halo HALO / HALO+, LinknLink eMotion Air, DAEWOO WKE502Z, Gledopto GL-SPI-206P, Heiwa HPZERAD-V1, RTI-Tek STHZB, the Linky meter interfaces LiXee ZLinky_TIC, GammaTroniques TICMeter and the new EDF Lab ZIGBEE_ERL among them) |
 
 Totals per phase (the effort is the estimate when the plan was made):
@@ -119,7 +119,7 @@ Totals per phase (the effort is the estimate when the plan was made):
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 30 |
+| D | 452 | 14 weeks | 27 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:
@@ -568,9 +568,11 @@ Niko (4), Centralite (4), and four more.
   `zcl::unbind_if_bound` with a target), IRB-4-1-00 (`thermostat` with `fan_mode` and
   `ac_louver_position`), SEM-4-3-20 (`with_labels`), TRV-4-1-00, Niko 552-721X1 / 552-721X2,
   MakeDIY MD-GATE-ZB1 and ACW02-ZB; checked against herdsman's own run (`d4b_steps.json`).
-  Left: Inovelli (5, `inovelli.m.*`), Sber (6, `sber.sdevicesExtend.*`), the generic
-  `ptvo.switch` (endpoints and exposes from the device's configuration text), AirWick_nRF52840
-  and EasyIoT ZB-TTS01 (GB2312 text).
+  Then the generic `ptvo.switch` (endpoints and exposes from the configuration text configure
+  reads; `calibrate_and_precision_round_options`) and AirWick_nRF52840 (`zcl::retry` for its
+  retries, a throttled clock sync) and EasyIoT ZB-TTS01 (`buffer::from_gb2312`, with
+  `encoding_rs`); `d4c_steps.json`.
+  Left: Inovelli (5, `inovelli.m.*`) and Sber (6, `sber.sdevicesExtend.*`).
 
 **Local converters ported by hand, 2026-12-11.** Translations of local converters that
 rhaiport can't derive live in `scripts/rhaiport/translations/local_converters.py` (a needle in the converter's source →
