@@ -93,6 +93,11 @@ class Endpoint {
     return this.send({ write: cluster, attributes }, options);
   }
   command(cluster, name, payload, options) {
+    // Tuya datapoints as `converter-fixture.js` writes them: `[dp, datatype, [bytes]]`
+    if (cluster === 'manuSpecificTuya' && payload?.dpValues) {
+      const dps = payload.dpValues.map((d) => [d.dp ?? 0, d.datatype, [...d.data]]);
+      return this.send({ command: cluster, name, dps }, options);
+    }
     return this.send({ command: cluster, name, payload: payload ?? {} }, options);
   }
   writeStructured(cluster, records, options) {
@@ -217,6 +222,14 @@ async function run(spec, { json, values, clock, polls, reset }) {
     softwareBuildID: spec.sw_build_id,
     hardwareVersion: spec.hw_version,
     type: spec.device_type,
+    // herdsman's `device.genBasic`: what the interview read of the basic cluster
+    genBasic: {
+      modelId: spec.model_id,
+      manufacturerName: spec.manufacturer,
+      appVersion: spec.app_version,
+      swBuildId: spec.sw_build_id,
+      hwVersion: spec.hw_version,
+    },
     meta: {},
     customClusters: {},
     isDeviceType: () => true,
@@ -230,8 +243,14 @@ async function run(spec, { json, values, clock, polls, reset }) {
     save() {},
   });
   // its custom clusters name those of the endpoints
+  // (a hook that looks for an endpoint finds none yet)
+  device.getEndpoint = () => undefined;
   const onStart = (await hc.findByDevice({ ...device, endpoints: [] })).onEvent;
-  onStart?.({ type: 'start', data: { device, options: {}, state: {} } });
+  await Promise.resolve(onStart?.({ type: 'start', data: { device, options: {}, state: {} } })).catch((e) =>
+    console.error(`start hook failed: ${e}`),
+  );
+  // a poll it starts is a `poll` step, not a `timer`
+  reset();
   device.endpoints = Object.entries(spec.endpoints ?? { 1: {} }).map(
     ([id, e]) => new Endpoint(device, Number(id), e, { send, saved }),
   );
@@ -266,7 +285,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
       const { names, name, key } = route(raw);
       const strip = (m) =>
         Object.fromEntries(Object.entries(m).map(([k, v]) => [name !== undefined && k.endsWith(`_${name}`) ? k.slice(0, -name.length - 1) : k, v]));
-      const converter = def.toZigbee.find((c) => c.key?.includes(key));
+      // zigbee2mqtt: a converter without `key` (`tuya.tz.datapoints`) takes any key
+      const converter = def.toZigbee.find((c) => !c.key || c.key.includes(key));
       const meta = {
         state: { ...state },
         message: strip(message ?? { [raw]: value }),
@@ -284,7 +304,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
     },
     async get({ key: raw }) {
       const { names, name, key } = route(raw);
-      const converter = def.toZigbee.find((c) => c.key?.includes(key));
+      // zigbee2mqtt: a converter without `key` (`tuya.tz.datapoints`) takes any key
+      const converter = def.toZigbee.find((c) => !c.key || c.key.includes(key));
       const meta = {
         state: { ...state },
         message: { [key]: '' },
@@ -297,14 +318,20 @@ async function run(spec, { json, values, clock, polls, reset }) {
       const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
       await converter.convertGet(entity, key, meta);
     },
-    async receive({ cluster, type, data, endpoint, frame, group_id }) {
-      // `frame`: the bytes of the ZCL frame (`msg.meta.rawData`, the data of a `raw` message)
+    async receive({ cluster, type, data, endpoint, frame, group_id, dps }) {
+      // `frame`: the bytes of the ZCL frame (`msg.meta.rawData`, the data of a `raw` message);
+      // `dps` (`[dp, datatype, [bytes]]`): a manuSpecificTuya `commandDataReport` of them
       const rawData = frame === undefined ? undefined : Buffer.from(frame);
+      if (dps) {
+        cluster ??= 'manuSpecificTuya';
+        type ??= 'commandDataReport';
+        data = { seq: 1, dpValues: dps.map(([dp, datatype, d]) => ({ dp, datatype, data: Buffer.from(d) })) };
+      }
       const msg = {
         // herdsman names an unknown cluster of a raw message by its number
         cluster: type === 'raw' && /^\d+$/.test(cluster) ? Number(cluster) : cluster,
         type: type ?? 'attributeReport',
-        data: type === 'raw' && rawData ? rawData : values(data),
+        data: type === 'raw' && rawData ? rawData : dps ? data : values(data),
         endpoint: device.getEndpoint(endpoint ?? 1),
         device,
         groupID: group_id ?? 0,
@@ -313,7 +340,10 @@ async function run(spec, { json, values, clock, polls, reset }) {
       };
       // herdsman keeps what a device reports before its converters run
       if (['attributeReport', 'readResponse'].includes(msg.type)) msg.endpoint.cache(cluster, msg.data);
-      const meta = { state: { ...state }, device, deviceExposesChanged };
+      // zigbee2mqtt's `meta.state` is the state it keeps: what a converter changes there is
+      // published with the message (as `converter-fixture.js` has it)
+      const before = state;
+      const meta = { state: structuredClone(state), device, deviceExposesChanged };
       const payload = {};
       for (const c of def.fromZigbee) {
         if (c.cluster !== msg.cluster || ![c.type].flat().includes(msg.type)) continue;
@@ -324,6 +354,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
           .catch(() => undefined);
         Object.assign(payload, result);
       }
+      const changed = Object.entries(meta.state).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]));
+      Object.assign(payload, Object.fromEntries(changed), { ...payload });
       // zigbee2mqtt rounds what is published to the exposes' precision
       hc.postProcessConvertedFromZigbeeMessage(def, payload, options, device);
       return payload;

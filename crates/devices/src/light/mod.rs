@@ -9,7 +9,7 @@ mod kelvin_xy;
 mod level_config;
 mod tz;
 
-pub(crate) use color::{Color, Rgb, Xy, clamp_color_temp};
+pub(crate) use color::{Color, Hsv, Rgb, Xy, clamp_color_temp};
 pub use color::{cached_color_temp_range, color_temp_range, map_number_range};
 pub use color_state::{ColorMode, ColorState};
 pub(crate) use fz::fz_brightness as fz_level_brightness;

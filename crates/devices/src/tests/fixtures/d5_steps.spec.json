@@ -2920,5 +2920,1928 @@
     "key": "window_open_force"
    }
   ]
+ },
+ {
+  "model": "KN-Z-WH1-B04",
+  "model_id": "KONOZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3
+    ]
+   },
+   "3": {
+    "clusters": [
+     513,
+     514,
+     516,
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Zen-01-W",
+  "model_id": "Zen-01",
+  "endpoints": {
+   "3": {
+    "clusters": [
+     0,
+     1,
+     513,
+     514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Zen-01-W",
+  "model_id": "Zen-01",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     513,
+     514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "ZC0101",
+  "model_id": "ZeeFan",
+  "endpoints": {
+   "8": {
+    "clusters": [
+     0,
+     16,
+     514
+    ]
+   },
+   "9": {
+    "clusters": [
+     16
+    ]
+   },
+   "10": {
+    "clusters": [
+     16
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1,
+     "activeText": "active",
+     "inactiveText": "inactive"
+    },
+    "endpoint": 8
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0,
+     "activeText": "on",
+     "inactiveText": "off"
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 2
+    },
+    "endpoint": 8
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "low"
+   },
+   {
+    "do": "set",
+    "key": "fan_state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "silent_mode",
+    "value": "active"
+   },
+   {
+    "do": "set",
+    "key": "heating_cooling",
+    "value": "cooling"
+   },
+   {
+    "do": "set",
+    "key": "electric_valve",
+    "value": "x"
+   },
+   {
+    "do": "get",
+    "key": "heating_cooling"
+   },
+   {
+    "do": "get",
+    "key": "fan_mode"
+   }
+  ]
+ },
+ {
+  "model": "33952",
+  "model_id": "ERCU_Zm",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4
+    ],
+    "outputs": [
+     5,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     48,
+     0,
+     255,
+     8,
+     0
+    ],
+    "group_id": 32772
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     48,
+     0,
+     85,
+     8,
+     0
+    ],
+    "group_id": 0
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     71,
+     0,
+     212
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     16,
+     1,
+     1
+    ],
+    "group_id": 12
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     16,
+     1,
+     2
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     223,
+     5
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandMoveHue",
+    "data": {
+     "movemode": 1,
+     "rate": 12
+    },
+    "endpoint": 1,
+    "group_id": 7
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandEnhancedMoveHue",
+    "data": {
+     "movemode": 1,
+     "rate": 10
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     1,
+     2,
+     5,
+     0,
+     0,
+     3
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 32,
+     "transtime": 3
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "07504L",
+  "model_id": "TS0219",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1282
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasWd",
+    "type": "attributeReport",
+    "data": {
+     "maxDuration": 30
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasWd",
+    "type": "attributeReport",
+    "data": {
+     "1": 1,
+     "2": 25
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "powerSource": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "powerSource": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 17
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 16
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "alarm",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "alarm",
+    "value": false
+   },
+   {
+    "do": "set",
+    "key": "duration",
+    "value": 60
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": 25
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": "x"
+   },
+   {
+    "do": "set",
+    "key": "light",
+    "value": 1
+   },
+   {
+    "do": "get",
+    "key": "volume"
+   },
+   {
+    "do": "get",
+    "key": "alarm"
+   },
+   {
+    "do": "get",
+    "key": "power_source"
+   }
+  ]
+ },
+ {
+  "model": "PEHPL0X",
+  "model_id": "PEHPL0X",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     1794,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "perenioSpecific",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 230,
+     "defaultOnOffState": 2,
+     "alarms": 5,
+     "activePower": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "receive",
+    "cluster": "perenioSpecific",
+    "type": "attributeReport",
+    "data": {
+     "alarms": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "maybe"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": 2
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": "x"
+    }
+   },
+   {
+    "do": "set",
+    "key": "default_on_off_state",
+    "value": "previous"
+   },
+   {
+    "do": "set",
+    "key": "alarm_power_max",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "voltage_min",
+    "value": 180
+   },
+   {
+    "do": "set",
+    "key": "power_max",
+    "value": 3000
+   },
+   {
+    "do": "get",
+    "key": "default_on_off_state"
+   },
+   {
+    "do": "get",
+    "key": "voltage_min"
+   }
+  ]
+ },
+ {
+  "model": "Cigol Connect",
+  "model_id": "CIGOL_CONNECT",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "2": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "11": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "31": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "48": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "21": {
+    "clusters": [
+     6
+    ]
+   },
+   "22": {
+    "clusters": [
+     6
+    ]
+   },
+   "51": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Bind failed",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 48
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 21
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOffSwitchCfg",
+    "type": "attributeReport",
+    "data": {
+     "switchActions": 1
+    },
+    "endpoint": 11
+   },
+   {
+    "do": "set",
+    "key": "state_21",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state_51",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "switch_action_1",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "switch_action_31",
+    "value": "x"
+   },
+   {
+    "do": "get",
+    "key": "state_22"
+   },
+   {
+    "do": "get",
+    "key": "switch_action_2"
+   }
+  ]
+ },
+ {
+  "model": "Leleka",
+  "model_id": "Leleka",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     10,
+     1024,
+     1026,
+     1027,
+     1029,
+     1037
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genTime",
+    "type": "readResponse",
+    "data": {
+     "lastSetTime": 1700000000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "locationDesc": "home-wifi"
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "wifi",
+    "value": {
+     "ssid": "net",
+     "password": "secret"
+    }
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "get",
+    "key": "wifi"
+   },
+   {
+    "do": "get",
+    "key": "last_boot"
+   }
+  ]
+ },
+ {
+  "model": "GL-SPI-206P",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE204_8fffc3kb",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      2,
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       1,
+       244
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      2,
+      4,
+      [
+       2
+      ]
+     ],
+     [
+      51,
+      0,
+      [
+       1,
+       2,
+       3
+      ]
+     ],
+     [
+      52,
+      0,
+      [
+       0,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      61,
+      0,
+      [
+       0,
+       100,
+       50,
+       25
+      ]
+     ],
+     [
+      101,
+      4,
+      [
+       1
+      ]
+     ],
+     [
+      102,
+      4,
+      [
+       2
+      ]
+     ],
+     [
+      103,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      7,
+      2,
+      [
+       0,
+       0,
+       0,
+       30
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "brightness": 128
+    }
+   },
+   {
+    "do": "set",
+    "key": "color",
+    "message": {
+     "color": {
+      "r": 255,
+      "g": 0,
+      "b": 0
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "color",
+    "message": {
+     "color": {
+      "x": 0.3,
+      "y": 0.6
+     },
+     "brightness": 200
+    }
+   },
+   {
+    "do": "set",
+    "key": "color_temp",
+    "message": {
+     "color_temp": 300
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "scene",
+    "value": "fireworks_at_sea"
+   },
+   {
+    "do": "set",
+    "key": "music_mode",
+    "value": "jazz"
+   },
+   {
+    "do": "set",
+    "key": "music_mode",
+    "message": {
+     "music_mode": "rock",
+     "music_sensitivity": 80
+    }
+   },
+   {
+    "do": "set",
+    "key": "chip_type",
+    "value": 3
+   },
+   {
+    "do": "set",
+    "key": "do_not_disturb",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "countdown",
+    "value": 60
+   }
+  ]
+ },
+ {
+  "model": "amina S",
+  "model_id": "amina S",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     6,
+     8,
+     1794,
+     2820,
+     65255
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "aminaControlCluster",
+    "type": "attributeReport",
+    "data": {
+     "evStatus": 3,
+     "alarms": 5
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "aminaControlCluster",
+    "type": "attributeReport",
+    "data": {
+     "evStatus": 7
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 2000
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 230
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 16
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "set",
+    "key": "charge_limit",
+    "value": 10
+   },
+   {
+    "do": "set",
+    "key": "charge_limit_with_on_off",
+    "value": 12
+   },
+   {
+    "do": "get",
+    "key": "ev_status"
+   },
+   {
+    "do": "get",
+    "key": "alarms"
+   }
+  ]
+ },
+ {
+  "model": "ZB-MIDEA-AC",
+  "model_id": "ZB-MIDEA-AC",
+  "manufacturer": "PirogovX",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     12,
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "61440": 1,
+     "61441": 2,
+     "61442": 9,
+     "61443": 3,
+     "61444": 1,
+     "61445": 0,
+     "61446": 24,
+     "61447": 31,
+     "61448": 22,
+     "61449": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "high"
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "max"
+   },
+   {
+    "do": "set",
+    "key": "swing_mode",
+    "value": "both"
+   },
+   {
+    "do": "set",
+    "key": "preset",
+    "value": "turbo"
+   },
+   {
+    "do": "set",
+    "key": "display",
+    "value": true
+   },
+   {
+    "do": "get",
+    "key": "display"
+   },
+   {
+    "do": "get",
+    "key": "fan_mode"
+   }
+  ]
+ },
+ {
+  "model": "WB-MSW-ZIGBEE v.3",
+  "model_id": "WBMSW3",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1026,
+     1029,
+     1037,
+     1024,
+     1030,
+     1280,
+     1282,
+     26367
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "eMotion Air",
+  "model_id": "eMotion Air",
+  "manufacturer": "LinknLink",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1024,
+     1026,
+     1029,
+     1030
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "event",
+    "event": "start"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 10
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 1,
+     "rate": 10
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "commandButtonAction",
+    "data": {
+     "action_id": 2,
+     "action_str": "double"
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "commandButtonAction",
+    "data": {
+     "action_id": 9,
+     "action_str": "hold"
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     49,
+     66,
+     1,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     1,
+     7,
+     0,
+     9,
+     4,
+     104,
+     111,
+     108,
+     100
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "commandGetConfigRsp",
+    "data": {
+     "status": 0,
+     "format_version": 1,
+     "mask": 255,
+     "freq": 2,
+     "trith": 5,
+     "absence_timeout": 60,
+     "radar_enable": 1,
+     "lx_interval": 20,
+     "sht_interval": 60,
+     "lx_thread1": 10,
+     "lx_thread2": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "attributeReport",
+    "data": {
+     "freq": 1,
+     "radarEnable": 0,
+     "lxThread2": 300
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     13,
+     49,
+     66,
+     2,
+     129,
+     0,
+     1,
+     255,
+     0,
+     3,
+     4,
+     30,
+     0,
+     0,
+     10,
+     0,
+     30,
+     0,
+     5,
+     0,
+     80,
+     0
+    ]
+   },
+   {
+    "do": "set",
+    "key": "freq",
+    "value": 3
+   },
+   {
+    "do": "set",
+    "key": "radar_enable",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "lx_thread1",
+    "value": 400
+   },
+   {
+    "do": "set",
+    "key": "lx_thread1",
+    "value": 50
+   },
+   {
+    "do": "set",
+    "key": "trith",
+    "value": 11
+   },
+   {
+    "do": "set",
+    "key": "absence_timeout",
+    "value": 600
+   },
+   {
+    "do": "get",
+    "key": "freq"
+   }
+  ]
+ },
+ {
+  "model": "eMotion Air",
+  "model_id": "eMotion Air",
+  "manufacturer": "LinknLink",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "WKE502Z",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE200_rt5dklro",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     4,
+     5,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      27,
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      112,
+      2,
+      [
+       0,
+       0,
+       0,
+       3
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      23,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      24,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       0,
+       80
+      ]
+     ],
+     [
+      25,
+      4,
+      [
+       2
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      26,
+      4,
+      [
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      29,
+      4,
+      [
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      101,
+      1,
+      [
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      104,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      105,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      110,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      108,
+      3,
+      [
+       49,
+       50,
+       51,
+       52
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      105,
+      4,
+      [
+       3
+      ]
+     ]
+    ]
+   },
+   {
+    "do": "set",
+    "key": "armed",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "tamper",
+    "value": false
+   },
+   {
+    "do": "set",
+    "key": "quick_home_enabled",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "quick_sos_enabled",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "beep_sound_enabled",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "arm_delay_time",
+    "value": 30
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   }
+  ]
+ },
+ {
+  "model": "HALO",
+  "model_id": "halo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     1280
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1280
+    ]
+   },
+   "4": {
+    "clusters": [
+     64768,
+     64769,
+     64770
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 389
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 1
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 8,
+     "extendedstatus": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "haloDeviceStatus",
+    "type": "attributeReport",
+    "data": {
+     "deviceStatus": 5,
+     "room": 12
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "receive",
+    "cluster": "haloDeviceStatus",
+    "type": "attributeReport",
+    "data": {
+     "deviceStatus": 3,
+     "room": 99
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "receive",
+    "cluster": "haloControl",
+    "type": "attributeReport",
+    "data": {
+     "testStatus": 7,
+     "hushStatus": 0
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "receive",
+    "cluster": "haloControl",
+    "type": "attributeReport",
+    "data": {
+     "testStatus": 9,
+     "hushStatus": 9
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "receive",
+    "cluster": "haloSensors",
+    "type": "attributeReport",
+    "data": {
+     "coPpm": 12
+    },
+    "endpoint": 4
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "  Living   Room "
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "garage"
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": null
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "START"
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "pause"
+   },
+   {
+    "do": "set",
+    "key": "test_cycle",
+    "value": "cancel"
+   }
+  ]
+ },
+ {
+  "model": "HALO",
+  "model_id": "halo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1280
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "den"
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "stop"
+   }
+  ]
+ },
+ {
+  "model": "HALO+",
+  "model_id": "halo+",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     1280
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1280
+    ]
+   },
+   "4": {
+    "clusters": [
+     64768,
+     64769,
+     64770
+    ]
+   },
+   "5": {
+    "clusters": [
+     64771
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherAlertStatus": 27,
+     "weatherMute": 1,
+     "weatherLocation": 1234,
+     "weatherStation": 3
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherAlertStatus": 200,
+     "weatherMute": 0,
+     "weatherStation": 9
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherEvent1": 2147483649,
+     "weatherEvent2": 3
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherEvent3": 262145
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": "STOP"
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": "pause"
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": "4"
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": 2.5
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": 8
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": 42
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": " 012345 "
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": "1234567"
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": 1.5
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": [
+     "tor",
+     "SVR",
+     "TOR",
+     "NONE",
+     "SSW"
+    ]
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "[\"ffw\", \"bhw\"]"
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "eqw, avw  ??s"
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "XYZ"
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": 5
+   }
+  ]
  }
 ]

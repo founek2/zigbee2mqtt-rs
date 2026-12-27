@@ -111,16 +111,16 @@ it agreed before writing them.
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 0 | L | B6, B8, B9 | done |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 16 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (13), Yandex (4), Third Reality (3) done; Livolo (10), Yokis (6) left |
 | **D4** | DIY and small makers | 83 | 29 | L | B5, B7 | partly: 54 done (Bituo Technik, ShinaSystem, SmartThings, Centralite, DIYRuZ, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
-| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 21 | XL | | partly: about 80 done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2, Control4 C4-SR260, Lidl HG06467, MiBoxer FUT089Z, Tuya T000R_ZG, ORVIBO T40W4Z, Siglis zigfred, Meazon, KMPCIL, Plugwise 170-01, Profalux MOT-C1ZxxC/F among them); EDF Lab ZIGBEE_ERL new |
+| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 5 | XL | | partly: about 95 done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2, Control4 C4-SR260, Lidl HG06467, MiBoxer FUT089Z, Tuya T000R_ZG, ORVIBO T40W4Z, Siglis zigfred, Meazon, KMPCIL, Plugwise 170-01, Profalux MOT-C1ZxxC/F, Halo HALO / HALO+, LinknLink eMotion Air, DAEWOO WKE502Z, Gledopto GL-SPI-206P among them); HPZERAD-V1, STHZB, TICMeter, ZLinky_TIC and the new EDF Lab ZIGBEE_ERL left |
 
 Totals per phase (the effort is the estimate when the plan was made):
 
-| Phase | Sized | Effort, roughly | Left (2026-12-25) |
+| Phase | Sized | Effort, roughly | Left (2026-12-26) |
 |---|---:|---|---:|
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 66 |
+| D | 452 | 14 weeks | 50 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:

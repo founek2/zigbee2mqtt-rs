@@ -73,7 +73,11 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     });
     FuncRegistration::new("date_local_iso")
         .with_volatility(true)
-        .register_into_engine(engine, || utils::local_iso_string(chrono::Local::now()));
+        .register_into_engine(engine, || {
+            #[expect(clippy::cast_precision_loss, reason = "milliseconds fit in 2^53")]
+            let now = utils::date_now() as f64;
+            utils::date_local_iso(now).unwrap_or_default()
+        });
     // `value ? "ON" : "OFF"` (JavaScript truthiness)
     engine.register_fn("on_off", |value: Dynamic| -> String {
         OnOff::from(js::truthy(&to_json(&value)))
@@ -213,18 +217,22 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     // `rgb.gammaCorrected().toXY().toHSV()`; a missing part is herdsman's `null`
     engine.register_fn("color_to_hsv", |value: Dynamic| -> RhaiResult<Map> {
         use crate::light::Color;
-        let hsv = match Color::from_converter_arg(&to_json(&value)).map_err(|e| e.to_string())? {
+        Ok(hsv_map(match color_arg(&value)? {
             Color::Hsv(hsv) => hsv,
             Color::Rgb(rgb) => rgb.gamma_corrected().to_xy().to_hsv(),
             // herdsman's `color.hsv` is null for a color given as x and y
             Color::Xy(_) => return Err("Cannot read properties of null (reading 'hue')".into()),
-        };
-        let part = |v: Option<f64>| v.map_or(Dynamic::UNIT, Dynamic::from_float);
-        Ok(Map::from_iter([
-            ("hue".into(), part(hsv.hue)),
-            ("saturation".into(), part(hsv.saturation)),
-            ("value".into(), part(hsv.value)),
-        ]))
+        }))
+    });
+    // `c.isRGB() ? c.rgb.toHSV() : c.isXY() ? c.xy.toHSV() : c.hsv` of
+    // `libColor.Color.fromConverterArg(value)`: RGB without gamma correction
+    engine.register_fn("color_hsv", |value: Dynamic| -> RhaiResult<Map> {
+        use crate::light::Color;
+        Ok(hsv_map(match color_arg(&value)? {
+            Color::Hsv(hsv) => hsv,
+            Color::Rgb(rgb) => rgb.to_hsv(),
+            Color::Xy(xy) => xy.to_hsv(),
+        }))
     });
     engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {
         if let Some(g) = msg
@@ -275,3 +283,17 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
 
 #[cfg(test)]
 mod tests;
+
+fn color_arg(value: &Dynamic) -> RhaiResult<crate::light::Color> {
+    crate::light::Color::from_converter_arg(&to_json(value)).map_err(|e| e.to_string().into())
+}
+
+/// An HSV color as a script map; a missing part is `()`, herdsman's `null`.
+fn hsv_map(hsv: crate::light::Hsv) -> Map {
+    let part = |v: Option<f64>| v.map_or(Dynamic::UNIT, Dynamic::from_float);
+    Map::from_iter([
+        ("hue".into(), part(hsv.hue)),
+        ("saturation".into(), part(hsv.saturation)),
+        ("value".into(), part(hsv.value)),
+    ])
+}

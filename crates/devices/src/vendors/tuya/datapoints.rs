@@ -151,6 +151,14 @@ pub fn send_datapoint_with(
     cmd: SendCommand,
     seq: Option<u16>,
 ) -> Result<Action> {
+    let v = datapoint_value(dp, datatype, value)?;
+    Ok(send_bytes(dp, datatype, &v.data, cmd, seq))
+}
+
+/// `dpValueFromBool` / `FromNumberValue` / `FromEnum` / `FromString` / `FromRaw` /
+/// `FromBitmap`: a datapoint's value encoded as its datatype (a `dpValues` entry of
+/// `sendDataPoints`).
+pub fn datapoint_value(dp: u8, datatype: u8, value: &Json) -> Result<TuyaDatapointValue> {
     let data = match datatype {
         // `value ? 1 : 0`
         dp_type::BOOL => vec![u8::from(js::truthy(value))],
@@ -183,7 +191,7 @@ pub fn send_datapoint_with(
             .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
         other => bail!("datapoint {dp}: unknown datatype {other}"),
     };
-    Ok(send_bytes(dp, datatype, &data, cmd, seq))
+    Ok(TuyaDatapointValue { dp, datatype, data })
 }
 
 /// A datapoint of encoded `data`, with transaction number `seq`, else the next one.

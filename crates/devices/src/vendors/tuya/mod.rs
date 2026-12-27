@@ -59,8 +59,8 @@ pub use cover::{
     tz_ts130f_cover_position,
 };
 pub use datapoints::{
-    Datapoint, SendCommand, Skip, data_value, datapoints, datapoints_with, dual_rail_datapoints,
-    parse_datapoints, send_datapoint_with,
+    Datapoint, SendCommand, Skip, data_value, datapoint_value, datapoints, datapoints_with,
+    dual_rail_datapoints, parse_datapoints, send_datapoint_with, send_datapoints,
 };
 pub use dp_extends::{
     DpConvert, DpHandler, DpLight, LightDp, NumericExpose, combine_actions, dp_binary,

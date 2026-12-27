@@ -21,10 +21,17 @@ use serde_json::{Map, Value as Json, json};
 use super::*;
 use crate::{Answer, CommandKey, CommandPayload, ConvertError, ZclCommand, ZclOptions};
 
-/// A message of the fixture: a manuSpecificTuya report of `dps`, or `data` of a cluster.
-fn message_of(m: &Json) -> ZclMessage {
+/// A message of the fixture: a manuSpecificTuya report of `dps` (a `commandDataReport` unless it
+/// names another type), or `data` of a cluster, a message of `default_type` unless it names one
+/// (`commandDataReport` in `converter-fixture.js`, `attributeReport` in its steps).
+pub(super) fn message_of(m: &Json, default_type: &str) -> ZclMessage {
     let cluster = m["cluster"].as_str().unwrap_or("manuSpecificTuya");
-    let msg_type = m["type"].as_str().unwrap_or("commandDataReport");
+    let default_type = if m["dps"].is_array() {
+        "commandDataReport"
+    } else {
+        default_type
+    };
+    let msg_type = m["type"].as_str().unwrap_or(default_type);
     let data = match m["dps"].as_array() {
         Some(dps) => {
             let dps: Vec<Json> = (dps.iter())
@@ -67,6 +74,11 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
                 0x00 => "dataRequest",
                 0x03 => "dataQuery",
                 0x04 => "sendData",
+                // `tuyaFirmwareId`: its parameter is the sequence number
+                0x10 if payload.len() == 2 => {
+                    let seq = u16::from_le_bytes([payload[0], payload[1]]);
+                    return json!({"command": c.cluster, "name": "mcuVersionRequest", "payload": {"seq": seq}});
+                }
                 other => return json!({"unexpected": format!("Tuya command {other}")}),
             };
             let mut out = json!({"command": c.cluster, "name": name});
@@ -142,6 +154,10 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             ..
         }) => json!({"response": cluster, "name": command, "payload": payload}),
         Action::Zcl(ZclAction::Bind { cluster, to, .. }) => {
+            // a cluster herdsman's converter gave by ID is a number there
+            let cluster = cluster
+                .parse::<u16>()
+                .map_or_else(|_| json!(cluster), |id| json!(id));
             let mut out = json!({"bind": cluster});
             match to {
                 Some(BindTarget::Endpoint { endpoint, .. }) if *endpoint != 1 => {
@@ -598,7 +614,7 @@ fn replay(fixture: &str) {
         for m in device["messages"].as_array().into_iter().flatten() {
             let state = data(m.get("state").cloned().unwrap_or_else(|| json!({})));
             let options = data(m.get("options").cloned().unwrap_or_else(|| json!({})));
-            let msg = message_of(m);
+            let msg = message_of(m, "commandDataReport");
             let mut dev = device_of(&dev, m);
             if matches!(m["type"].as_str(), Some("attributeReport" | "readResponse")) {
                 dev.endpoint_mut(msg.endpoint)

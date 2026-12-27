@@ -39,7 +39,8 @@
 // an endpoint name, `state_l1`, routed to that endpoint as zigbee2mqtt does; `message` instead
 // of `value` for a whole `/set` payload), `{"do": "get", "key"}`,
 // `{"do": "receive", "cluster", "type", "data", "endpoint"}` (with `frame`, the bytes of the ZCL
-// frame, for a `raw` message, and the `group_id` it was sent to), `{"do": "event", "event":
+// frame, for a `raw` message, and the `group_id` it was sent to; `dps` instead of `data`, a
+// manuSpecificTuya `commandDataReport` unless it names another cluster or type), `{"do": "event", "event":
 // "start" | "announce" | "joined" | "network_address" | "interviewed"}`, `{"do": "options", "options"}`
 // (the user changes them), `{"do": "poll", "index"}`, `{"do": "timer",
 // "index"}` (a pending timer, when its time comes) and `{"do": "exposes"}`, each with the time

@@ -290,6 +290,8 @@ pub(in crate::script) fn tuya_module() -> Module {
             map
         },
     );
+    // `sendDataPoints(entity, [dpValueFrom*(dp, value), ..])`: several datapoints in one command
+    FuncRegistration::new("send_dps").set_into_module(&mut m, send_dps);
     // `sendDataPoint*(entity, dp, value, "sendData")`: #{ send_command: "sendData" }
     FuncRegistration::new("send_dp").set_into_module(
         &mut m,
@@ -330,6 +332,34 @@ fn send_dp(dp: i64, datatype: i64, value: &Dynamic, options: &Map) -> RhaiResult
         vendors::tuya::send_datapoint_with
     };
     send(dp, datatype, &to_json(value), cmd, seq).map_err(|e| e.to_string().into())
+}
+
+/// `tuya::send_dps([[dp, datatype, value], ..])`: herdsman `sendDataPoints` with `dataRequest`.
+fn send_dps(values: rhai::Array) -> RhaiResult<Action> {
+    let mut dp_values = Vec::with_capacity(values.len());
+    for entry in values {
+        let entry = entry
+            .into_array()
+            .map_err(|_| "send_dps: each datapoint is [dp, datatype, value]")?;
+        let [dp, datatype, value] = entry.as_slice() else {
+            return Err("send_dps: each datapoint is [dp, datatype, value]".into());
+        };
+        let byte = |v: &Dynamic, what: &str| {
+            v.as_int()
+                .ok()
+                .and_then(|v| u8::try_from(v).ok())
+                .ok_or_else(|| format!("send_dps: {what} out of range"))
+        };
+        let (dp, datatype) = (byte(dp, "dp")?, byte(datatype, "datatype")?);
+        dp_values.push(
+            vendors::tuya::datapoint_value(dp, datatype, &to_json(value))
+                .map_err(|e| e.to_string())?,
+        );
+    }
+    Ok(vendors::tuya::send_datapoints(
+        dp_values,
+        vendors::tuya::SendCommand::DataRequest,
+    ))
 }
 
 /// `tuya::datapoints([[dp, key, converter, #{ optimistic }], ...])` (herdsman
@@ -420,9 +450,24 @@ fn datapoint(e: rhai::Array) -> RhaiResult<vendors::tuya::Datapoint> {
 }
 
 /// The entries of a `lookup` table: bools, numbers or `tuya::enum_(n)`.
-fn lookup_table(table: Map) -> RhaiResult<Vec<(String, vendors::tuya::LookupValue)>> {
+/// A lookup table: a map, or `[[key, value], ..]` for herdsman's key order (a map's keys are
+/// sorted; the order names the first key of a value and the keys of an error).
+fn lookup_table(table: Dynamic) -> RhaiResult<Vec<(String, vendors::tuya::LookupValue)>> {
     use vendors::tuya::LookupValue;
-    table
+    const SHAPE: &str = "tuya::datapoints: a lookup is a map or [[key, value], ..]";
+    let entries: Vec<(String, Dynamic)> = if table.is_map() {
+        let map = table.cast::<Map>();
+        map.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+    } else {
+        let list = table.into_array().map_err(|_| SHAPE)?;
+        list.into_iter()
+            .map(|pair| match &pair.into_array().map_err(|_| SHAPE)?[..] {
+                [k, v] if k.is_string() => Ok((k.to_string(), v.clone())),
+                _ => Err(SHAPE.into()),
+            })
+            .collect::<RhaiResult<_>>()?
+    };
+    entries
         .into_iter()
         .map(|(k, v)| {
             let value = if let Ok(b) = v.as_bool() {
@@ -436,7 +481,7 @@ fn lookup_table(table: Map) -> RhaiResult<Vec<(String, vendors::tuya::LookupValu
                     "tuya::datapoints: lookup value must be a bool, number, string or tuya::enum_",
                 )?)
             };
-            Ok((k.to_string(), value))
+            Ok((k, value))
         })
         .collect()
 }
@@ -467,7 +512,7 @@ fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
         .collect::<RhaiResult<_>>()?;
     Ok(ModeMap {
         from,
-        to: lookup_table(map_of("to"))?,
+        to: lookup_table(Dynamic::from_map(map_of("to")))?,
     })
 }
 
@@ -477,7 +522,7 @@ fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
 fn conditional_lookup(map: &Map, cases: &Dynamic) -> RhaiResult<vendors::tuya::ConditionalLookup> {
     use vendors::tuya::LookupCase;
     let table = |m: &Map| -> RhaiResult<vendors::tuya::LookupTable> {
-        let t = m.get("lookup").and_then(|t| t.clone().try_cast::<Map>());
+        let t = m.get("lookup").cloned();
         lookup_table(t.ok_or("tuya::datapoints: lookup `when` needs a `lookup` table")?)
     };
     let cases = cases
@@ -552,7 +597,7 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     if let Some(cases) = map.get("when") {
         return conditional_lookup(&map, cases).map(|l| ValueConverter::LookupWhen(Box::new(l)));
     }
-    if let Some(table) = map.get("lookup").and_then(|t| t.clone().try_cast::<Map>()) {
+    if let Some(table) = map.get("lookup").cloned() {
         return Ok(ValueConverter::Lookup {
             table: lookup_table(table)?,
             fallback: map.get("fallback").map(to_json),

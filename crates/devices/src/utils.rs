@@ -195,9 +195,13 @@ pub fn assert_object<'a>(
     })
 }
 
-/// JavaScript `Date.now()`: milliseconds since the Unix epoch (in tests, plus what
-/// [`advance_clock`] added on this thread).
+/// JavaScript `Date.now()`: milliseconds since the Unix epoch (in tests, the time
+/// [`freeze_clock`] set, if any, plus what [`advance_clock`] added on this thread).
 pub fn date_now() -> u64 {
+    #[cfg(test)]
+    if let Some(frozen) = FROZEN_MS.get() {
+        return frozen + CLOCK_OFFSET_MS.get();
+    }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
@@ -210,6 +214,15 @@ pub fn date_now() -> u64 {
 thread_local! {
     /// How far tests moved [`date_now`] on (libtest runs each test on a thread of its own).
     static CLOCK_OFFSET_MS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The time [`date_now`] stands still at, for a test that compares times to the millisecond.
+    static FROZEN_MS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Stops [`date_now`] at `ms` for this test; [`advance_clock`] still moves it on.
+#[cfg(test)]
+pub(crate) fn freeze_clock(ms: u64) {
+    FROZEN_MS.set(Some(ms));
+    CLOCK_OFFSET_MS.set(0);
 }
 
 /// Moves [`date_now`] `ms` on for this test (scripts that compare stored times with it).
@@ -218,10 +231,11 @@ pub(crate) fn advance_clock(ms: u64) {
     CLOCK_OFFSET_MS.set(CLOCK_OFFSET_MS.get() + ms);
 }
 
-/// Undoes [`advance_clock`].
+/// Undoes [`advance_clock`] and [`freeze_clock`].
 #[cfg(test)]
 pub(crate) fn rewind_clock() {
     CLOCK_OFFSET_MS.set(0);
+    FROZEN_MS.set(None);
 }
 
 /// `Date.toISOString()` of a UTC time: `2026-12-15T08:30:00.000Z`, a year outside 0..=9999

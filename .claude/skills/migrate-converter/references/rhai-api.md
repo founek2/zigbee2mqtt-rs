@@ -269,6 +269,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `"batteryState"`, `"threshold"` .. `"threshold_8"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
   `ValueConverter::named` in `crates/devices/src/vendors/tuya/value_converters.rs`),
   `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`
+  (a Rhai map sorts its keys: `#{ lookup: [["b", true], ["a", tuya::enum_(0)]] }` keeps herdsman's
+  order, which names the first key of a value and the keys of herdsman's "not allowed" error)
   (`lookup(map, "unknown")` → `#{ lookup: #{..}, fallback: "unknown" }`; a lookup that is a function
   picks its table by `when` cases, tried in order, `lookup` when none matches, in both directions:
   `lookup((options) => options.invert_cover ? {a} : {b})` → `#{ lookup: b, when: [#{ option:
@@ -443,7 +445,9 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
   (= `tuya.getDataValue`), `tuya::send_dp(dp, tuya::DP_BOOL | DP_VALUE | DP_ENUM | DP_STRING | DP_RAW | DP_BITMAP, value)`
   (= `tuya.sendDataPoint*`), with a fourth argument `#{ send_command: "sendData" }` for herdsman's
-  `cmd` argument (`"dataRequest"` is the default) and `seq: n` for its `seq`. `tuya::sync_time()`: a device's own `mcuSyncTime` answer (UTC and
+  `cmd` argument (`"dataRequest"` is the default) and `seq: n` for its `seq`.
+  `tuya.sendDataPoints(entity, [dpValue..], "dataRequest")` (several datapoints in one frame) →
+  `tuya::send_dps([[dp, datatype, value], ..])` (with `dataRequest`). `tuya::sync_time()`: a device's own `mcuSyncTime` answer (UTC and
   local time since 1970, `disableDefaultResponse`). A local converter repacking several settings into
   one raw datapoint reads the others from `meta.state`, like `crates/devices/definitions/tuya/ts0601_rcbo.rhai`.
   **Datapoint extends** (`getHandlersForDP`: fromZigbee on `manuSpecificTuya` per datapoint, the key
@@ -788,6 +792,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   give the converter its context, and a call through `Fn("convert")` isn't found.
 * `libColor.Color.fromConverterArg(value)` as HSV (RGB through `gammaCorrected().toXY().toHSV()`) →
   `color_to_hsv(value)`: `#{ hue, saturation, value }`, `()` for a part the value leaves out.
+  `c.isRGB() ? c.rgb.toHSV() : c.isXY() ? c.xy.toHSV() : c.hsv` (RGB without gamma) →
+  `color_hsv(value)`, the same map.
 * `utils.mapNumberRange(value, 0, 254, 0, 100)` → `map_number_range(value, 0, 254, 0, 100)`.
 * `utils.getFromLookup(value, {..}, fallback)` → `get_from_lookup(value, lookup, fallback)` (a value
   that is no string or number still throws).
@@ -820,7 +826,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   ("undefined" for `()`, where `js_string` writes "null" and a Rhai template ""). A bit operand
   (`v & 0xff`, `v >> 8`, `v | 0`) of a value that may be NaN, a string or missing → `js_int(v)`
   (ToInt32: NaN and `()` are 0, wrapping at 32 bits). `Math.max(...values)` →
-  `math_max(values)` (NaN when one is no number, -Infinity for none).
+  `math_max(values)` (NaN when one is no number, -Infinity for none), `Math.min(...values)` →
+  `math_min(values)` (Infinity for none).
   A NaN stays NaN through these, but Rhai's float `==` holds `NaN == 0` true (it compares
   with a relative epsilon): test `v.is_nan()` before comparing a value that may be NaN with 0.
 * Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:

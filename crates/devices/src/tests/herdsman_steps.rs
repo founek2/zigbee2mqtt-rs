@@ -7,10 +7,10 @@ use model::database::{BindRecord, BindTarget, ReportingRecord};
 use protocol::types::Ieee;
 use serde_json::{Value as Json, json};
 
-use super::herdsman_fixtures::{action_json, big_ints, same};
+use super::herdsman_fixtures::{action_json, big_ints, message_of, same};
 use super::live::{Answer, Failed, Live};
 use super::*;
-use crate::utils::{advance_clock, date_now, rewind_clock};
+use crate::utils::{advance_clock, freeze_clock, rewind_clock};
 
 /// The time of the first step of a device (`START` of the recorder's lib/steps.js).
 const STEPS_START: u64 = 2_000_000_000_000;
@@ -99,14 +99,7 @@ fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
             let tsn = live.next_tsn();
             live.receive(&ZclMessage {
                 tsn,
-                endpoint: serde_json::from_value(step["endpoint"].clone()).unwrap_or(1),
-                raw: serde_json::from_value(step["frame"].clone()).unwrap_or_default(),
-                group_id: serde_json::from_value(step["group_id"].clone()).unwrap_or(0),
-                ..msg(
-                    step["cluster"].as_str().expect("cluster"),
-                    step["type"].as_str().unwrap_or("attributeReport"),
-                    step["data"].clone(),
-                )
+                ..message_of(step, "attributeReport")
             })
         }),
         "event" => {
@@ -253,7 +246,7 @@ fn replay_steps(fixture: &str) {
         let mut live = Live::new(device_of_steps(&device));
         let endpoints = live.dev.ep_list.clone();
         assert_eq!(live.def.model, device["model"]);
-        advance_clock(STEPS_START - date_now());
+        freeze_clock(STEPS_START);
         for (i, step) in (device["steps"].as_array().expect("steps").iter()).enumerate() {
             let got = settled(&run_step(&mut live, step, &endpoints));
             if !same(&live.def, &got, &settled(&step["expected"])) {

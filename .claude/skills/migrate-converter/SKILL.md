@@ -259,6 +259,10 @@ what `configure` sends (the header of `converter-fixture.js` lists them). A rece
 transaction number of its own, counted over the run, and its state is post-processed as
 zigbee2mqtt does (each expose's precision); cached attributes an exposes function or configure
 reads are an endpoint's `attributes` in the spec (a read's answer doesn't go into the cache).
+As in zigbee2mqtt, what a converter changes in `meta.state` is published with the message, a
+converter without `key` (`tuya.tz.datapoints`) takes any `/set` key, and a poll started at
+`start` is a `poll` step, not a `timer`. The replay's clock stands still at the recorder's
+(`freeze_clock`), so times compare to the millisecond.
 
 Then run:
 

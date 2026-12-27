@@ -66,6 +66,18 @@ fn math_max(values: &Array) -> Dynamic {
     number_dyn(max)
 }
 
+/// `Math.min(...values)`: NaN when one is no number, Infinity for none.
+fn math_min(values: &Array) -> Dynamic {
+    let min = values.iter().map(js_number).fold(f64::INFINITY, |min, v| {
+        if min.is_nan() || v.is_nan() {
+            f64::NAN
+        } else {
+            min.min(v)
+        }
+    });
+    number_dyn(min)
+}
+
 pub(super) fn register(engine: &mut Engine) {
     // JavaScript's `Number(value)` (NaN when it isn't a number) and `Math.round(value)`
     engine.register_fn("js_number", |value: Dynamic| -> f64 { js_number(&value) });
@@ -154,4 +166,5 @@ pub(super) fn register(engine: &mut Engine) {
     });
     // `Math.max(...values)`
     engine.register_fn("math_max", |values: Array| math_max(&values));
+    engine.register_fn("math_min", |values: Array| math_min(&values));
 }

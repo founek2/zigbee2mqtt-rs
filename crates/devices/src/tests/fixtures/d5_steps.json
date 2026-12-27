@@ -10761,5 +10761,7380 @@
   ],
   "messages": [],
   "sets": []
+ },
+ {
+  "model": "KN-Z-WH1-B04",
+  "model_id": "KONOZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3
+    ]
+   },
+   "3": {
+    "clusters": [
+     513,
+     514,
+     516,
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genTime"
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacUserInterfaceCfg"
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningState",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacFanCtrl",
+       "items": [
+        [
+         "fanMode",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Zen-01-W",
+  "model_id": "Zen-01",
+  "endpoints": {
+   "3": {
+    "clusters": [
+     0,
+     1,
+     513,
+     514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genTime"
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacUserInterfaceCfg"
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningState",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacFanCtrl",
+       "items": [
+        [
+         "fanMode",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Zen-01-W",
+  "model_id": "Zen-01",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     513,
+     514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genTime"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacUserInterfaceCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningState",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacFanCtrl",
+       "items": [
+        [
+         "fanMode",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZC0101",
+  "model_id": "ZeeFan",
+  "endpoints": {
+   "8": {
+    "clusters": [
+     0,
+     16,
+     514
+    ]
+   },
+   "9": {
+    "clusters": [
+     16
+    ]
+   },
+   "10": {
+    "clusters": [
+     16
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 8,
+       "bind": "genBinaryOutput"
+      },
+      {
+       "endpoint": 8,
+       "bind": "hvacFanCtrl"
+      },
+      {
+       "endpoint": 9,
+       "bind": "genBinaryOutput"
+      },
+      {
+       "endpoint": 10,
+       "bind": "genBinaryOutput"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1,
+     "activeText": "active",
+     "inactiveText": "inactive"
+    },
+    "endpoint": 8,
+    "expected": {
+     "state": {
+      "state": "active"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0,
+     "activeText": "on",
+     "inactiveText": "off"
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "state": "off"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacFanCtrl",
+    "type": "attributeReport",
+    "data": {
+     "fanMode": 2
+    },
+    "endpoint": 8,
+    "expected": {
+     "state": {
+      "fan_mode": "medium",
+      "fan_state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "on",
+    "expected": {
+     "state": {
+      "fan_mode": "high",
+      "fan_state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "hvacFanCtrl",
+       "attributes": {
+        "fanMode": 3
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "low",
+    "expected": {
+     "state": {
+      "fan_mode": "low",
+      "fan_state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "hvacFanCtrl",
+       "attributes": {
+        "fanMode": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_state",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "fan_mode": "off",
+      "fan_state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "hvacFanCtrl",
+       "attributes": {
+        "fanMode": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "silent_mode",
+    "value": "active",
+    "expected": {
+     "state": {
+      "silent_mode": "active"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "85": {
+         "value": 1,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "heating_cooling",
+    "value": "cooling",
+    "expected": {
+     "state": {
+      "heating_cooling": "cooling"
+     },
+     "actions": [
+      {
+       "endpoint": 9,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "85": {
+         "value": 1,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "electric_valve",
+    "value": "x",
+    "expected": {
+     "state": {
+      "electric_valve": "x"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "85": {
+         "value": -1,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "heating_cooling",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 9,
+       "read": "genBinaryOutput",
+       "attributes": [
+        "presentValue",
+        "activeText",
+        "inactiveText",
+        "description"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "fan_mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 8,
+       "read": "hvacFanCtrl",
+       "attributes": [
+        "fanMode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "33952",
+  "model_id": "ERCU_Zm",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4
+    ],
+    "outputs": [
+     5,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     48,
+     0,
+     255,
+     8,
+     0
+    ],
+    "group_id": 32772,
+    "expected": {
+     "state": {
+      "action": "red",
+      "action_group": 32772
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     48,
+     0,
+     85,
+     8,
+     0
+    ],
+    "group_id": 0,
+    "expected": {
+     "state": {
+      "action": "green",
+      "action_group": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     71,
+     0,
+     212
+    ],
+    "expected": {
+     "state": {
+      "action": "color_green"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     16,
+     1,
+     1
+    ],
+    "group_id": 12,
+    "expected": {
+     "state": {
+      "action": "refresh",
+      "action_group": 12
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     5,
+     16,
+     1,
+     2
+    ],
+    "expected": {
+     "state": {
+      "action": "refresh_long",
+      "action_group": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     17,
+     223,
+     5
+    ],
+    "expected": {
+     "state": {
+      "action": "refresh"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandMoveHue",
+    "data": {
+     "movemode": 1,
+     "rate": 12
+    },
+    "endpoint": 1,
+    "group_id": 7,
+    "expected": {
+     "state": {
+      "action": "refresh_colored",
+      "action_group": 7
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandEnhancedMoveHue",
+    "data": {
+     "movemode": 1,
+     "rate": 10
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "light_movement"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     1,
+     2,
+     5,
+     0,
+     0,
+     3
+    ],
+    "expected": {
+     "state": {
+      "action": "recall_3"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "on"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 32,
+     "transtime": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "brightness_step_up",
+      "action_step_size": 32,
+      "action_transition_time": 0.3
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "manufacturer": "AwoX",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "07504L",
+  "model_id": "TS0219",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1282
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 1,
+       "bind": "ssIasWd"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "ssIasZone",
+       "items": [
+        [
+         "zoneStatus",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "powerSource"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneState",
+        "iasCieAddr",
+        "zoneId",
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasWd",
+       "attributes": [
+        "maxDuration",
+        2,
+        1
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasWd",
+    "type": "attributeReport",
+    "data": {
+     "maxDuration": 30
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "duration": 30
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasWd",
+    "type": "attributeReport",
+    "data": {
+     "1": 1,
+     "2": 25
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "light": 1,
+      "volume": 75
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "powerSource": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_source": "mains"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "powerSource": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_source": "battery"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 17
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "alarm": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 16
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "alarm": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "alarm",
+    "value": true,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "ssIasWd",
+       "name": "startWarning",
+       "payload": {
+        "startwarninginfo": 16,
+        "warningduration": 0,
+        "strobedutycycle": 0,
+        "strobelevel": 0
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "alarm",
+    "value": false,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "ssIasWd",
+       "name": "startWarning",
+       "payload": {
+        "startwarninginfo": 0,
+        "warningduration": 0,
+        "strobedutycycle": 0,
+        "strobelevel": 0
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "duration",
+    "value": 60,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasWd",
+       "attributes": {
+        "maxDuration": 60
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": 25,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasWd",
+       "attributes": {
+        "2": {
+         "value": 75,
+         "type": 32
+        }
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "volume",
+    "value": "x",
+    "expected": {
+     "error": "Value is not a number, got string (x)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "light",
+    "value": 1,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasWd",
+       "attributes": {
+        "1": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "volume",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "ssIasWd",
+       "attributes": [
+        2
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "alarm",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "power_source",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "powerSource"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "PEHPL0X",
+  "model_id": "PEHPL0X",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     1794,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "perenioSpecific"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         1,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "perenioSpecific",
+       "items": [
+        [
+         "activePower",
+         5,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "perenioSpecific",
+       "items": [
+        [
+         "consumedEnergy",
+         5,
+         60,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "perenioSpecific",
+       "items": [
+        [
+         "rmsVoltage",
+         5,
+         5,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "perenioSpecific",
+       "attributes": [
+        "defaultOnOffState",
+        "alarms",
+        "rmsCurrent",
+        "rmsVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "perenioSpecific",
+       "attributes": [
+        "voltageMin",
+        "voltageMax",
+        "powerMax",
+        "consumedEnergyLimit"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "perenioSpecific",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 230,
+     "defaultOnOffState": 2,
+     "alarms": 5,
+     "activePower": 100
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "rms_voltage": 230,
+      "active_power": 100,
+      "default_on_off_state": "previous",
+      "alarm_voltage_min": true,
+      "alarm_power_max": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "perenioSpecific",
+    "type": "attributeReport",
+    "data": {
+     "alarms": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "alarm_voltage_min": false,
+      "alarm_voltage_max": false,
+      "alarm_power_max": false,
+      "alarm_consumed_energy": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "maybe",
+    "expected": {
+     "error": "'maybe' not allowed, choose between: toggle,off,on",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": 2
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 20,
+        "offwaittime": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": "x"
+    },
+    "expected": {
+     "error": "The on_time value must be a number!",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "default_on_off_state",
+    "value": "previous",
+    "expected": {
+     "state": {
+      "default_on_off_state": "previous"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "perenioSpecific",
+       "attributes": {
+        "0": {
+         "value": 2,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 123
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "alarm_power_max",
+    "value": true,
+    "expected": {
+     "state": {
+      "alarm_voltage_min": false,
+      "alarm_voltage_max": false,
+      "alarm_power_max": false,
+      "alarm_consumed_energy": false
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "perenioSpecific",
+       "attributes": {
+        "1": {
+         "value": 0,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 123
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "voltage_min",
+    "value": 180,
+    "expected": {
+     "state": {
+      "voltage_min": 180
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "perenioSpecific",
+       "attributes": {
+        "4": {
+         "value": 180,
+         "type": 33
+        }
+       },
+       "options": {
+        "manufacturerCode": 123
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_max",
+    "value": 3000,
+    "expected": {
+     "state": {
+      "power_max": 3000
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "perenioSpecific",
+       "attributes": {
+        "11": {
+         "value": 3000,
+         "type": 33
+        }
+       },
+       "options": {
+        "manufacturerCode": 123
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "default_on_off_state",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "perenioSpecific",
+       "attributes": [
+        "defaultOnOffState"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "voltage_min",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "perenioSpecific",
+       "attributes": [
+        "voltageMin"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Cigol Connect",
+  "model_id": "CIGOL_CONNECT",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "2": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "11": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "21": {
+    "clusters": [
+     6
+    ]
+   },
+   "22": {
+    "clusters": [
+     6
+    ]
+   },
+   "31": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "48": {
+    "clusters": [
+     18,
+     7
+    ]
+   },
+   "51": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 1,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 2,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 11,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 31,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 31,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 31,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 31,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 48,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 48,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 48,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 48,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 21,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 21,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 21,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 22,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 22,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 22,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 51,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 51,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 51,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Bind failed",
+      "status": 134
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 1,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 2,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 11,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 31,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 31,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 31,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 31,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 48,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 48,
+       "report": "genMultistateInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         0,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 48,
+       "read": "genMultistateInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 48,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      },
+      {
+       "endpoint": 21,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 21,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 21,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 22,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 22,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 22,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 51,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 51,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         5,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 51,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "input_2": "single"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 48,
+    "expected": {
+     "state": {
+      "input_48": "double"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 21,
+    "expected": {
+     "state": {
+      "state_21": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOffSwitchCfg",
+    "type": "attributeReport",
+    "data": {
+     "switchActions": 1
+    },
+    "endpoint": 11,
+    "expected": {
+     "state": {
+      "switch_action_11": "off"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_21",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 21,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_51",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "state": "TOGGLE"
+     },
+     "actions": [
+      {
+       "endpoint": 51,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "switch_action_1",
+    "value": "toggle",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOffSwitchCfg",
+       "attributes": {
+        "switchActions": 2
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "switch_action_31",
+    "value": "x",
+    "expected": {
+     "error": "Key 'x' not found in: [on, off, toggle]",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_22",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 22,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "switch_action_2",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "genOnOffSwitchCfg",
+       "attributes": [
+        "switchActions"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Leleka",
+  "model_id": "Leleka",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     10,
+     1024,
+     1026,
+     1027,
+     1029,
+     1037
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "Device 0x54ef441000654321 has no input cluster genOnOff",
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        512
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        576
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        577
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        578
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        544
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        545
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        546
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        547
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        560
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        561
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        562
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        544
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        545
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        546
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        547
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        528
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        528
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        529
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        528
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msPressureMeasurement",
+       "attributes": [
+        528
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msPressureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msPressureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msPressureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msCO2"
+      },
+      {
+       "endpoint": 1,
+       "report": "msCO2",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         0.00005
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genTime",
+    "type": "readResponse",
+    "data": {
+     "lastSetTime": 1700000000
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "last_boot": "2053-11-13T22:13:20.000Z"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "locationDesc": "home-wifi"
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "ip_address": "home-wifi",
+      "wifi": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "wifi",
+    "value": {
+     "ssid": "net",
+     "password": "secret"
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "locationDesc": "0"
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "wifi",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "locationDesc"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "last_boot",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genTime",
+       "attributes": [
+        "lastSetTime"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "GL-SPI-206P",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE204_8fffc3kb",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "manufacturerName",
+        "zclVersion",
+        "appVersion",
+        "modelId",
+        "powerSource",
+        65534
+       ]
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "mcuVersionRequest",
+       "payload": {
+        "seq": 2
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      2,
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       1,
+       244
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "white",
+      "color_mode": "color_temp"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      2,
+      4,
+      [
+       2
+      ]
+     ],
+     [
+      51,
+      0,
+      [
+       1,
+       2,
+       3
+      ]
+     ],
+     [
+      52,
+      0,
+      [
+       0,
+       1
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "work_mode": "scene",
+      "scene": null,
+      "music_mode": null
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      61,
+      0,
+      [
+       0,
+       100,
+       50,
+       25
+      ]
+     ],
+     [
+      101,
+      4,
+      [
+       1
+      ]
+     ],
+     [
+      102,
+      4,
+      [
+       2
+      ]
+     ],
+     [
+      103,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      7,
+      2,
+      [
+       0,
+       0,
+       0,
+       30
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "light_bead_sequence": "RBG",
+      "chip_type": "LPD8803",
+      "do_not_disturb": "OFF",
+      "countdown": 30
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "brightness": 128
+    },
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "colour",
+      "color_mode": "hs",
+      "brightness": 128,
+      "color": {
+       "hue": 0,
+       "saturation": 100
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          1
+         ]
+        ],
+        [
+         2,
+         4,
+         [
+          1
+         ]
+        ],
+        [
+         61,
+         0,
+         [
+          0,
+          1,
+          1,
+          20,
+          0,
+          0,
+          0,
+          3,
+          232,
+          1,
+          251
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color",
+    "message": {
+     "color": {
+      "r": 255,
+      "g": 0,
+      "b": 0
+     }
+    },
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "colour",
+      "color_mode": "hs",
+      "brightness": 128,
+      "color": {
+       "hue": 0,
+       "saturation": 100
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          1
+         ]
+        ],
+        [
+         61,
+         0,
+         [
+          0,
+          1,
+          1,
+          20,
+          0,
+          0,
+          0,
+          3,
+          232,
+          1,
+          251
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color",
+    "message": {
+     "color": {
+      "x": 0.3,
+      "y": 0.6
+     },
+     "brightness": 200
+    },
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "colour",
+      "color_mode": "hs",
+      "brightness": 200,
+      "color": {
+       "hue": 103,
+       "saturation": 94
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          1
+         ]
+        ],
+        [
+         61,
+         0,
+         [
+          0,
+          1,
+          1,
+          20,
+          0,
+          0,
+          103,
+          3,
+          172,
+          3,
+          21
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color_temp",
+    "message": {
+     "color_temp": 300
+    },
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "white",
+      "color_mode": "color_temp",
+      "brightness": 200,
+      "color_temp": 300
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          1
+         ]
+        ],
+        [
+         2,
+         4,
+         [
+          0
+         ]
+        ],
+        [
+         4,
+         2,
+         [
+          0,
+          0,
+          1,
+          67
+         ]
+        ],
+        [
+         3,
+         2,
+         [
+          0,
+          0,
+          3,
+          21
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "scene",
+    "value": "fireworks_at_sea",
+    "expected": {
+     "state": {
+      "scene": "fireworks_at_sea"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         51,
+         0,
+         [
+          1,
+          24,
+          2,
+          100,
+          100,
+          224,
+          0,
+          0,
+          100,
+          0,
+          178,
+          57,
+          1,
+          10,
+          100,
+          1,
+          45,
+          100,
+          1,
+          63,
+          100
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "music_mode",
+    "value": "jazz",
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "music",
+      "music_mode": "jazz",
+      "music_sensitivity": 50
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          3
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         52,
+         0,
+         [
+          1,
+          1,
+          0,
+          2,
+          100,
+          50,
+          1,
+          0,
+          0,
+          100,
+          0,
+          0,
+          80,
+          0,
+          120,
+          80,
+          0,
+          240,
+          80,
+          0,
+          60,
+          80,
+          0,
+          180,
+          80,
+          1,
+          44,
+          80,
+          0,
+          0,
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "music_mode",
+    "message": {
+     "music_mode": "rock",
+     "music_sensitivity": 80
+    },
+    "expected": {
+     "state": {
+      "state": "ON",
+      "work_mode": "music",
+      "music_mode": "rock",
+      "music_sensitivity": 50
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         52,
+         0,
+         [
+          1,
+          1,
+          0,
+          3,
+          100,
+          50,
+          1,
+          0,
+          0,
+          100,
+          0,
+          0,
+          100,
+          0,
+          120,
+          100,
+          0,
+          240,
+          100,
+          0,
+          60,
+          100,
+          0,
+          180,
+          100,
+          1,
+          44,
+          100,
+          0,
+          0,
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "chip_type",
+    "value": 3,
+    "expected": {
+     "error": "Key '3' not found in: [WS2801, LPD6803, LPD8803, WS2811, TM1814B, TM1934A, SK6812, SK9822, UCS8904B, WS2805]",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "do_not_disturb",
+    "value": true,
+    "expected": {
+     "error": "Expected string or number, got: boolean",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "countdown",
+    "value": 60,
+    "expected": {
+     "state": {
+      "countdown": 60
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         7,
+         2,
+         [
+          0,
+          0,
+          0,
+          60
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "amina S",
+  "model_id": "amina S",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     6,
+     8,
+     1794,
+     2820,
+     65255
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 10,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 10,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 10,
+       "bind": "aminaControlCluster"
+      },
+      {
+       "endpoint": 10,
+       "report": "aminaControlCluster",
+       "items": [
+        [
+         "evStatus",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "aminaControlCluster",
+       "items": [
+        [
+         "alarms",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "alarms",
+        "evStatus",
+        "connectStatus",
+        "singlePhase",
+        "offlineCurrent",
+        "offlineSinglePhase",
+        "timeToOffline",
+        "enableOffline",
+        "totalActiveEnergy",
+        "lastSessionEnergy"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 10,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 10,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "maxLevel"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "haElectricalMeasurement"
+      },
+      {
+       "endpoint": 10,
+       "report": "haElectricalMeasurement",
+       "items": [
+        [
+         "totalActivePower",
+         10,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "totalActivePower"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "totalActiveEnergy"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "lastSessionEnergy"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "aminaControlCluster",
+    "type": "attributeReport",
+    "data": {
+     "evStatus": 3,
+     "alarms": 5
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "ev_connected": true,
+      "charging": false,
+      "derated": false,
+      "ev_status": "Ready to charge",
+      "alarm_active": true,
+      "alarms": [
+       "welded_relay",
+       "rdc_dd_dc_leakage"
+      ]
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "totalActiveEnergy",
+        "lastSessionEnergy"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "aminaControlCluster",
+    "type": "attributeReport",
+    "data": {
+     "evStatus": 7
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "ev_connected": true,
+      "charging": true,
+      "derated": false,
+      "ev_status": "Charging"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "totalActivePower": 2000
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "total_active_power": 2
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "totalActiveEnergy"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltage": 230
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "voltage": 230
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 16
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "charge_limit": 16
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "charge_limit",
+    "value": 10,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "command": "genLevelCtrl",
+       "name": "moveToLevel",
+       "payload": {
+        "level": 10,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "charge_limit_with_on_off",
+    "value": 12,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 12,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "ev_status",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "evStatus"
+       ],
+       "options": {
+        "manufacturerCode": 5179
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "alarms",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "read": "aminaControlCluster",
+       "attributes": [
+        "alarms"
+       ],
+       "options": {
+        "manufacturerCode": 5179
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZB-MIDEA-AC",
+  "model_id": "ZB-MIDEA-AC",
+  "manufacturer": "PirogovX",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     12,
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genAnalogInput"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "61440": 1,
+     "61441": 2,
+     "61442": 9,
+     "61443": 3,
+     "61444": 1,
+     "61445": 0,
+     "61446": 24,
+     "61447": 31,
+     "61448": 22,
+     "61449": 7
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "state": "ON",
+      "system_mode": "cool",
+      "fan_mode": "auto",
+      "swing_mode": "both",
+      "preset": "sleep",
+      "display": "OFF",
+      "local_temperature": 24,
+      "outdoor_temperature": 31,
+      "occupied_heating_setpoint": 22,
+      "firmware_version": 7
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON",
+      "system_mode": "cool"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61440": {
+         "value": true,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF",
+      "system_mode": "off"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61440": {
+         "value": false,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "high",
+    "expected": {
+     "state": {
+      "fan_mode": "high"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61442": {
+         "value": 3,
+         "type": 32
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "fan_mode",
+    "value": "max",
+    "expected": {
+     "error": "Unsupported fan_mode max",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "swing_mode",
+    "value": "both",
+    "expected": {
+     "state": {
+      "swing_mode": "both"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61443": {
+         "value": 3,
+         "type": 32
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "preset",
+    "value": "turbo",
+    "expected": {
+     "state": {
+      "preset": "turbo"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61444": {
+         "value": 2,
+         "type": 32
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "display",
+    "value": true,
+    "expected": {
+     "state": {
+      "display": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genAnalogInput",
+       "attributes": {
+        "61445": {
+         "value": true,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "display",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genAnalogInput",
+       "attributes": [
+        61445
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "fan_mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genAnalogInput",
+       "attributes": [
+        61442
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "WB-MSW-ZIGBEE v.3",
+  "model_id": "WBMSW3",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1026,
+     1029,
+     1037,
+     1024,
+     1030,
+     1280,
+     1282,
+     26367
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msOccupancySensing"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msCO2"
+      },
+      {
+       "endpoint": 1,
+       "bind": "sprutVoc"
+      },
+      {
+       "endpoint": 1,
+       "bind": "sprutNoise"
+      },
+      {
+       "endpoint": 1,
+       "bind": "sprutIrBlaster"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOta"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "sprutOccupancyLevel",
+         10,
+         60,
+         5
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 26214
+       }
+      },
+      {
+       "endpoint": 1,
+       "report": "sprutNoise",
+       "items": [
+        [
+         "noise",
+         10,
+         60,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 4,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 1,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 1,
+       "type": "numeric",
+       "property": "humidity",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "occupancy",
+       "label": "Occupancy",
+       "access": 1,
+       "type": "binary",
+       "property": "occupancy",
+       "description": "Indicates whether the device detected occupancy",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "occupancy_level",
+       "label": "Occupancy level",
+       "access": 1,
+       "type": "numeric",
+       "property": "occupancy_level",
+       "description": "The measured occupancy value"
+      },
+      {
+       "name": "co2",
+       "label": "CO2",
+       "access": 1,
+       "type": "numeric",
+       "property": "co2",
+       "description": "The measured CO2 (carbon dioxide) value",
+       "unit": "ppm"
+      },
+      {
+       "name": "voc",
+       "label": "VOC",
+       "access": 1,
+       "type": "numeric",
+       "property": "voc",
+       "description": "Measured VOC value",
+       "unit": "µg/m³"
+      },
+      {
+       "name": "noise",
+       "label": "Noise",
+       "access": 1,
+       "type": "numeric",
+       "property": "noise",
+       "description": "The measured noise value",
+       "unit": "dBA"
+      },
+      {
+       "name": "noise_detected",
+       "label": "Noise detected",
+       "access": 1,
+       "type": "binary",
+       "property": "noise_detected",
+       "description": "Indicates whether the device detected noise",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "type": "switch",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l3",
+         "property": "state_l3",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "name": "noise_timeout",
+       "label": "Noise timeout",
+       "access": 7,
+       "type": "numeric",
+       "property": "noise_timeout",
+       "description": "Time in seconds after which noise is cleared after detecting it (default: 60)",
+       "category": "config",
+       "unit": "s",
+       "value_max": 2000,
+       "value_min": 0
+      },
+      {
+       "name": "occupancy_timeout",
+       "label": "Occupancy timeout",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupancy_timeout",
+       "description": "Time in seconds after which occupancy is cleared after detecting it (default: 60)",
+       "category": "config",
+       "unit": "s",
+       "value_max": 2000,
+       "value_min": 0
+      },
+      {
+       "name": "temperature_offset",
+       "label": "Temperature offset",
+       "access": 2,
+       "type": "numeric",
+       "property": "temperature_offset",
+       "description": "Self-heating compensation. The compensation value is subtracted from the measured temperature",
+       "category": "config",
+       "unit": "°C",
+       "value_max": 10,
+       "value_min": -10
+      },
+      {
+       "name": "occupancy_sensitivity",
+       "label": "Occupancy sensitivity",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupancy_sensitivity",
+       "description": "If the sensor is triggered by the slightest movement, reduce the sensitivity, otherwise increase it (default: 50)",
+       "category": "config",
+       "value_max": 2000,
+       "value_min": 0
+      },
+      {
+       "name": "noise_detect_level",
+       "label": "Noise detect level",
+       "access": 7,
+       "type": "numeric",
+       "property": "noise_detect_level",
+       "description": "The minimum noise level at which the detector will work (default: 50)",
+       "category": "config",
+       "unit": "dBA",
+       "value_max": 150,
+       "value_min": 0
+      },
+      {
+       "name": "co2_autocalibration",
+       "label": "Co2 autocalibration",
+       "access": 7,
+       "type": "enum",
+       "property": "co2_autocalibration",
+       "description": "Automatic calibration of the CO2 sensor. If ON, the CO2 sensor will automatically calibrate every 7 days. (MH-Z19B sensor)",
+       "category": "config",
+       "values": [
+        "OFF",
+        "ON"
+       ]
+      },
+      {
+       "name": "co2_manual_calibration",
+       "label": "Co2 manual calibration",
+       "access": 7,
+       "type": "enum",
+       "property": "co2_manual_calibration",
+       "description": "Ventilate the room for 20 minutes, turn on manual calibration, and turn it off after one second. After about 5 minutes the CO2 sensor will show 400ppm. Calibration completed. (MH-Z19B sensor)",
+       "category": "config",
+       "values": [
+        "OFF",
+        "ON"
+       ]
+      },
+      {
+       "name": "th_heater",
+       "label": "Th heater",
+       "access": 7,
+       "type": "enum",
+       "property": "th_heater",
+       "description": "Turn on when working in conditions of high humidity (more than 70 %, RH) or condensation, if the sensor shows 0 or 100 %.",
+       "category": "config",
+       "values": [
+        "OFF",
+        "ON"
+       ]
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 5,
+       "type": "numeric",
+       "property": "illuminance",
+       "description": "Measured illuminance. 0 = too low to be measured",
+       "unit": "lx"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "eMotion Air",
+  "model_id": "eMotion Air",
+  "manufacturer": "LinknLink",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1024,
+     1026,
+     1029,
+     1030,
+     64512,
+     64513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msOccupancySensing"
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msOccupancySensing",
+       "attributes": [
+        "occupancy"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "linknlinkAirConfig",
+       "attributes": [
+        "freq",
+        "trith",
+        "absenceTimeout",
+        "radarEnable",
+        "lxInterval",
+        "shtInterval",
+        "lxThread1",
+        "lxThread2"
+       ],
+       "options": {
+        "manufacturerCode": 16945
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msOccupancySensing"
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msOccupancySensing",
+       "attributes": [
+        "occupancy"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "start",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "single"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 10
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "hold"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 1,
+     "rate": 10
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "commandButtonAction",
+    "data": {
+     "action_id": 2,
+     "action_str": "double"
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "double"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "commandButtonAction",
+    "data": {
+     "action_id": 9,
+     "action_str": "hold"
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "hold"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     49,
+     66,
+     1,
+     0,
+     3,
+     0
+    ],
+    "expected": {
+     "state": {
+      "action": "triple"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkButtonAction",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     1,
+     7,
+     0,
+     9,
+     4,
+     104,
+     111,
+     108,
+     100
+    ],
+    "expected": {
+     "state": {
+      "action": "single"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "commandGetConfigRsp",
+    "data": {
+     "status": 0,
+     "format_version": 1,
+     "mask": 255,
+     "freq": 2,
+     "trith": 5,
+     "absence_timeout": 60,
+     "radar_enable": 1,
+     "lx_interval": 20,
+     "sht_interval": 60,
+     "lx_thread1": 10,
+     "lx_thread2": 100
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "config_status": 0,
+      "protocol_version": 1,
+      "freq": 2,
+      "trith": 5,
+      "absence_timeout": 60,
+      "radar_enable": true,
+      "lx_interval": 20,
+      "sht_interval": 60,
+      "lx_thread1": 10,
+      "lx_thread2": 100
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "attributeReport",
+    "data": {
+     "freq": 1,
+     "radarEnable": 0,
+     "lxThread2": 300
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "freq": 1,
+      "radar_enable": false,
+      "lx_thread2": 300
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "linknlinkAirConfig",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     13,
+     49,
+     66,
+     2,
+     129,
+     0,
+     1,
+     255,
+     0,
+     3,
+     4,
+     30,
+     0,
+     0,
+     10,
+     0,
+     30,
+     0,
+     5,
+     0,
+     80,
+     0
+    ],
+    "expected": {
+     "state": {
+      "config_status": 0,
+      "protocol_version": 1,
+      "freq": 3,
+      "trith": 4,
+      "absence_timeout": 30,
+      "radar_enable": false,
+      "lx_interval": 10,
+      "sht_interval": 30,
+      "lx_thread1": 5,
+      "lx_thread2": 80
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "freq",
+    "value": 3,
+    "expected": {
+     "state": {
+      "freq": 3
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "setConfig",
+       "payload": {
+        "format_version": 1,
+        "mask": 1,
+        "freq": 3,
+        "trith": 4,
+        "absence_timeout": 30,
+        "radar_enable": 0,
+        "lx_interval": 10,
+        "sht_interval": 30,
+        "lx_thread1": 5,
+        "lx_thread2": 80
+       },
+       "options": {
+        "manufacturerCode": 16945,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "timeout": 40000
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "radar_enable",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "radar_enable": true
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "setConfig",
+       "payload": {
+        "format_version": 1,
+        "mask": 8,
+        "freq": 3,
+        "trith": 4,
+        "absence_timeout": 30,
+        "radar_enable": 1,
+        "lx_interval": 10,
+        "sht_interval": 30,
+        "lx_thread1": 5,
+        "lx_thread2": 80
+       },
+       "options": {
+        "manufacturerCode": 16945,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "timeout": 40000
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "lx_thread1",
+    "value": 400,
+    "expected": {
+     "error": "lx_thread2 must be > lx_thread1",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "lx_thread1",
+    "value": 50,
+    "expected": {
+     "state": {
+      "lx_thread1": 50
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "setConfig",
+       "payload": {
+        "format_version": 1,
+        "mask": 192,
+        "freq": 3,
+        "trith": 4,
+        "absence_timeout": 30,
+        "radar_enable": 1,
+        "lx_interval": 10,
+        "sht_interval": 30,
+        "lx_thread1": 50,
+        "lx_thread2": 80
+       },
+       "options": {
+        "manufacturerCode": 16945,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "timeout": 40000
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "trith",
+    "value": 11,
+    "expected": {
+     "error": "trith must be 1..10",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "absence_timeout",
+    "value": 600,
+    "expected": {
+     "error": "absence_timeout must be 0..510",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "freq",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "eMotion Air",
+  "model_id": "eMotion Air",
+  "manufacturer": "LinknLink",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     64512,
+     64513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "error": "Device 0x54ef441000654321 has no input cluster msTemperatureMeasurement",
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "linknlinkAirConfig",
+       "name": "getConfig",
+       "payload": {},
+       "options": {
+        "manufacturerCode": 16945
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "linknlinkAirConfig",
+       "attributes": [
+        "freq",
+        "trith",
+        "absenceTimeout",
+        "radarEnable",
+        "lxInterval",
+        "shtInterval",
+        "lxThread1",
+        "lxThread2"
+       ],
+       "options": {
+        "manufacturerCode": 16945
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "WKE502Z",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE200_rt5dklro",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     4,
+     5,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "manufacturerName",
+        "zclVersion",
+        "appVersion",
+        "modelId",
+        "powerSource",
+        65534
+       ]
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         101,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "manufacturerName",
+        "zclVersion",
+        "appVersion",
+        "modelId",
+        "powerSource",
+        65534
+       ]
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "mcuVersionRequest",
+       "payload": {
+        "seq": 2
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      27,
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      112,
+      2,
+      [
+       0,
+       0,
+       0,
+       3
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "action": "arm_away",
+      "armed": true,
+      "user_last_seen": "2033-05-18T05:33:20.000+02:00",
+      "user_id": "3"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         23,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      23,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      24,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       0,
+       80
+      ]
+     ],
+     [
+      25,
+      4,
+      [
+       2
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "armed": true,
+      "tamper": false,
+      "battery": 80,
+      "arm_mode": 2
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      26,
+      4,
+      [
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "action": "disarm",
+      "sos_alarm": false,
+      "user_last_seen": "2033-05-18T05:33:20.000+02:00"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      29,
+      4,
+      [
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "action": "sos",
+      "sos_alarm": true,
+      "user_last_seen": "2033-05-18T05:33:20.000+02:00"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      101,
+      1,
+      [
+       1
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      104,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      105,
+      1,
+      [
+       0
+      ]
+     ],
+     [
+      110,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      108,
+      3,
+      [
+       49,
+       50,
+       51,
+       52
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {
+      "beep_sound_enabled": "ON",
+      "quick_home_enabled": "OFF",
+      "quick_sos_enabled": "ON",
+      "admin_code": "1234"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "dps": [
+     [
+      105,
+      4,
+      [
+       3
+      ]
+     ]
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "armed",
+    "value": true,
+    "expected": {
+     "state": {
+      "armed": true
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         23,
+         2,
+         [
+          0,
+          0,
+          0,
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "tamper",
+    "value": false,
+    "expected": {
+     "state": {
+      "tamper": false
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         24,
+         2,
+         [
+          0,
+          0,
+          0,
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "quick_home_enabled",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "quick_home_enabled": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         105,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "quick_sos_enabled",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "quick_sos_enabled": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         110,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "beep_sound_enabled",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "beep_sound_enabled": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         104,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "arm_delay_time",
+    "value": 30,
+    "expected": {
+     "state": {
+      "arm_delay_time": 30
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         103,
+         2,
+         [
+          0,
+          0,
+          0,
+          30
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         101,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         104,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         105,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         110,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "HALO",
+  "model_id": "halo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     1280
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1280
+    ]
+   },
+   "4": {
+    "clusters": [
+     64768,
+     64769,
+     64770
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 3,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 4,
+       "bind": 64768
+      },
+      {
+       "endpoint": 4,
+       "read": "haloDeviceStatus",
+       "attributes": [
+        "deviceStatus",
+        "room"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": 64769
+      },
+      {
+       "endpoint": 4,
+       "read": "haloControl",
+       "attributes": [
+        "testStatus",
+        "hushStatus"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": 64770
+      },
+      {
+       "endpoint": 4,
+       "read": "haloSensors",
+       "attributes": [
+        "coPpm"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": "haloSensors"
+      },
+      {
+       "endpoint": 4,
+       "report": "haloSensors",
+       "items": [
+        [
+         "2",
+         10,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "read": "haloSensors",
+       "attributes": [
+        2
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 2,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         5,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "lightingColorCtrl"
+      },
+      {
+       "endpoint": 2,
+       "report": "lightingColorCtrl",
+       "items": [
+        [
+         "currentHue",
+         10,
+         65000,
+         1
+        ],
+        [
+         "currentSaturation",
+         10,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "currentHue",
+        "currentSaturation"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msPressureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msPressureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msPressureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 2,
+       "cluster": "lightingColorCtrl",
+       "attributes": {
+        "colorCapabilities": 9,
+        "colorTempPhysicalMin": 153,
+        "colorTempPhysicalMax": 500
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 389
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "enrolled": true,
+      "smoke": true,
+      "tamper": true,
+      "battery_low": false,
+      "test": true,
+      "mains_power_connected": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 1
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "enrolled": true,
+      "carbon_monoxide": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 8,
+     "extendedstatus": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "smoke": false,
+      "tamper": false,
+      "battery_low": true,
+      "test": false,
+      "mains_power_connected": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloDeviceStatus",
+    "type": "attributeReport",
+    "data": {
+     "deviceStatus": 5,
+     "room": 12
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "halo_alert_state": "weather",
+      "weather_alert": true,
+      "room": "master_bedroom"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloDeviceStatus",
+    "type": "attributeReport",
+    "data": {
+     "deviceStatus": 3,
+     "room": 99
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "halo_alert_state": "other",
+      "weather_alert": false,
+      "room": "none"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloControl",
+    "type": "attributeReport",
+    "data": {
+     "testStatus": 7,
+     "hushStatus": 0
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "halo_test_result": "running",
+      "test_in_progress": true,
+      "halo_hush_state": "success",
+      "hush_active": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloControl",
+    "type": "attributeReport",
+    "data": {
+     "testStatus": 9,
+     "hushStatus": 9
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "halo_test_result": "idle",
+      "test_in_progress": false,
+      "halo_hush_state": "ready",
+      "hush_active": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloSensors",
+    "type": "attributeReport",
+    "data": {
+     "coPpm": 12
+    },
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "co_ppm": 12
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "  Living   Room ",
+    "expected": {
+     "state": {
+      "room": "living_room"
+     },
+     "actions": [
+      {
+       "endpoint": 4,
+       "write": "haloDeviceStatus",
+       "attributes": {
+        "room": 11
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "garage",
+    "expected": {
+     "error": "Unsupported room value 'garage'",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": null,
+    "expected": {
+     "error": "room value is required",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "START",
+    "expected": {
+     "state": {
+      "hush": "start"
+     },
+     "actions": [
+      {
+       "endpoint": 4,
+       "command": "haloControl",
+       "name": "haloHush",
+       "payload": {
+        "value": 0
+       },
+       "options": {
+        "manufacturerCode": 4609,
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "pause",
+    "expected": {
+     "error": "Value must be one of 'start' or 'stop'",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "test_cycle",
+    "value": "cancel",
+    "expected": {
+     "state": {
+      "test_cycle": "cancel"
+     },
+     "actions": [
+      {
+       "endpoint": 4,
+       "command": "haloControl",
+       "name": "haloTest",
+       "payload": {
+        "value": 0
+       },
+       "options": {
+        "manufacturerCode": 4609,
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "HALO",
+  "model_id": "halo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1280
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "Device 0x54ef441000654321 has no input cluster genOnOff",
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "room",
+    "value": "den",
+    "expected": {
+     "error": "Failed to find endpoint 4 on Halo device 0x54ef441000654321",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "hush",
+    "value": "stop",
+    "expected": {
+     "error": "Failed to find endpoint 4 on Halo device 0x54ef441000654321",
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "HALO+",
+  "model_id": "halo+",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     1280
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1280
+    ]
+   },
+   "4": {
+    "clusters": [
+     64768,
+     64769,
+     64770
+    ]
+   },
+   "5": {
+    "clusters": [
+     64771
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 3,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 4,
+       "bind": 64768
+      },
+      {
+       "endpoint": 4,
+       "read": "haloDeviceStatus",
+       "attributes": [
+        "deviceStatus",
+        "room"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": 64769
+      },
+      {
+       "endpoint": 4,
+       "read": "haloControl",
+       "attributes": [
+        "testStatus",
+        "hushStatus"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": 64770
+      },
+      {
+       "endpoint": 4,
+       "read": "haloSensors",
+       "attributes": [
+        "coPpm"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      },
+      {
+       "endpoint": 4,
+       "bind": "haloSensors"
+      },
+      {
+       "endpoint": 4,
+       "report": "haloSensors",
+       "items": [
+        [
+         "2",
+         10,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "read": "haloSensors",
+       "attributes": [
+        2
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 2,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         5,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "lightingColorCtrl"
+      },
+      {
+       "endpoint": 2,
+       "report": "lightingColorCtrl",
+       "items": [
+        [
+         "currentHue",
+         10,
+         65000,
+         1
+        ],
+        [
+         "currentSaturation",
+         10,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "currentHue",
+        "currentSaturation"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msPressureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msPressureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msPressureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "bind": 64771
+      },
+      {
+       "endpoint": 5,
+       "read": "haloWeather",
+       "attributes": [
+        "weatherAlertStatus",
+        "weatherMute",
+        "weatherLocation",
+        "weatherEvent1",
+        "weatherEvent2",
+        "weatherEvent3",
+        "weatherStation"
+       ],
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 2,
+       "cluster": "lightingColorCtrl",
+       "attributes": {
+        "colorCapabilities": 9,
+        "colorTempPhysicalMin": 153,
+        "colorTempPhysicalMax": 500
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherAlertStatus": 27,
+     "weatherMute": 1,
+     "weatherLocation": 1234,
+     "weatherStation": 3
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "current_weather_alert": "TOR",
+      "weather_alert": true,
+      "weather_playing_state": "playing",
+      "weather_location": "001234",
+      "weather_station": 3,
+      "weather_frequency": "162.450 MHz",
+      "haloWeather": {}
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherAlertStatus": 200,
+     "weatherMute": 0,
+     "weatherStation": 9
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "current_weather_alert": "UNKNOWN",
+      "weather_alert": true,
+      "weather_playing_state": "quiet"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherEvent1": 2147483649,
+     "weatherEvent2": 3
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "weather_alerts_interest": [
+       "AVA",
+       "VOW",
+       "WSA",
+       "WSW"
+      ],
+      "haloWeather": {
+       "event1": 2147483649,
+       "event2": 3
+      }
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "haloWeather",
+    "type": "attributeReport",
+    "data": {
+     "weatherEvent3": 262145
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "weather_alerts_interest": [
+       "AVA",
+       "VOW",
+       "WSA",
+       "WSW",
+       "BHW"
+      ],
+      "haloWeather": {
+       "event1": 2147483649,
+       "event2": 3,
+       "event3": 262145
+      }
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": true,
+    "expected": {
+     "state": {
+      "weather_playback": "play",
+      "weather_playing_state": "playing"
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "command": "haloWeather",
+       "name": "weatherRadioPlay",
+       "payload": {
+        "value": 1
+       },
+       "options": {
+        "manufacturerCode": 4609,
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": "STOP",
+    "expected": {
+     "state": {
+      "weather_playback": "stop",
+      "weather_playing_state": "quiet"
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "command": "haloWeather",
+       "name": "weatherRadioPlay",
+       "payload": {
+        "value": 0
+       },
+       "options": {
+        "manufacturerCode": 4609,
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_playback",
+    "value": "pause",
+    "expected": {
+     "error": "Value must be 'play' or 'stop'",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": "4",
+    "expected": {
+     "state": {
+      "weather_station": 4,
+      "weather_frequency": "162.475 MHz"
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherStation": 4
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": 2.5,
+    "expected": {
+     "error": "weather_station must be an integer between 1 and 7",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_station",
+    "value": 8,
+    "expected": {
+     "error": "weather_station must be between 1 and 7",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": 42,
+    "expected": {
+     "state": {
+      "weather_location": "000042"
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherLocation": 42
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": " 012345 ",
+    "expected": {
+     "state": {
+      "weather_location": "012345"
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherLocation": 12345
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": "1234567",
+    "expected": {
+     "error": "weather_location must be a numeric SAME code up to 6 digits",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_location",
+    "value": 1.5,
+    "expected": {
+     "error": "weather_location must be a numeric SAME code up to 6 digits",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": [
+     "tor",
+     "SVR",
+     "TOR",
+     "NONE",
+     "SSW"
+    ],
+    "expected": {
+     "state": {
+      "weather_alerts_interest": [
+       "TOR",
+       "SVR",
+       "NONE",
+       "SSW"
+      ]
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherEvent1": 75497472,
+        "weatherEvent2": 0,
+        "weatherEvent3": 131072
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "[\"ffw\", \"bhw\"]",
+    "expected": {
+     "state": {
+      "weather_alerts_interest": [
+       "FFW",
+       "BHW"
+      ]
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherEvent1": 512,
+        "weatherEvent2": 0,
+        "weatherEvent3": 1
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "eqw, avw  ??s",
+    "expected": {
+     "state": {
+      "weather_alerts_interest": [
+       "EQW",
+       "AVW",
+       "??S"
+      ]
+     },
+     "actions": [
+      {
+       "endpoint": 5,
+       "write": "haloWeather",
+       "attributes": {
+        "weatherEvent1": 66,
+        "weatherEvent2": 33554432,
+        "weatherEvent3": 0
+       },
+       "options": {
+        "manufacturerCode": 4609
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": "XYZ",
+    "expected": {
+     "error": "Unsupported weather alert code: XYZ",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "weather_alerts_interest",
+    "value": 5,
+    "expected": {
+     "error": "Unsupported weather alert code: 5",
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
  }
 ]
