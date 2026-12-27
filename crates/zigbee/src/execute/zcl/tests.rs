@@ -613,3 +613,26 @@ async fn livolo_frames_are_sent_as_herdsman_builds_them() {
     read_response.extend([0x02, 0x20, 0, 0x0e, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(frames, [write, structured, read_response]);
 }
+
+/// herdsman `tuya.configureMagicPacket` ignores only unsupported attributes: a device that
+/// doesn't answer the read fails configure (it used to pass, any error ignored).
+#[tokio::test(start_paused = true)]
+async fn the_tuya_magic_packet_fails_without_an_answer() {
+    const IEEE: Ieee = Ieee(0xa4c1_38ff_fe00_0001);
+    let record = json!({
+        "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+        "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F",
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6], "outClusterList": []}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let sleepy = Sleepy::default();
+    let (c, _host) = test_core_on("magic-packet", &[record], Some(sleepy.link()));
+    sleepy.wake(true);
+    // the device never answers
+    let e = (c.execute(IEEE, &devices::tuya::configure_magic_packet()))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("timeout"), "{e:#}");
+    let frames = sleepy.take_delivered_to();
+    assert_eq!(frames.first().map(|f| (f.0, f.1[2])), Some((1, cmd::READ)));
+}

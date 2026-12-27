@@ -58,7 +58,7 @@ device(#{
     ],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::if_device(#{ any: [#{ manufacturer_name: ["_TZ3000_x3ewpzyr", "_TZ3000_xkap8wtb"], app_version: [162, 100], all: true }, #{ manufacturer_name: ["_TZ3000_mkhkxx1p", "_TZ3000_kqvb5akv"], app_version: [74], all: true }, #{ manufacturer_name: ["_TZ3000_tgddllx4"] }] }, [
             zcl::bind("genOnOff", #{ endpoint: 1 }),
         ], [

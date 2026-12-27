@@ -80,7 +80,7 @@ device(#{
 
     configure: [
         zcl::if_device(#{ manufacturer_name: ["_TZE204_gxbdnfrh", "_TZE28C1000000_gxbdnfrh", "_TZE284_znkkcauq"] }, [
-            zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+            tuya::configure_magic_packet(),
         ], [
             zcl::bind("genOnOff", #{ endpoint: 1 }),
         ]),

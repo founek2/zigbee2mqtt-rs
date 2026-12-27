@@ -23,7 +23,7 @@ device(#{
     to_zigbee: [tz::on_off()],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("haElectricalMeasurement", #{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 1 }),

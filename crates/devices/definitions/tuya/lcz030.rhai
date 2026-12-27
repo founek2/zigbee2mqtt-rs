@@ -68,7 +68,7 @@ device(#{
     ],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::bind("genBasic", #{ endpoint: 1 }),
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),

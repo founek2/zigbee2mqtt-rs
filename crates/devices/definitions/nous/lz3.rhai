@@ -10,7 +10,7 @@ device(#{
     extend: [tuya::base(), tuya::on_off(#{ backlight_mode_off_normal_inverted: true })],
     configure: [
         // tuya.configureMagicPacket
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         // reports itself as battery powered (Koenkk/zigbee2mqtt#6190)
         zcl::set_power_source("Mains (single phase)"),

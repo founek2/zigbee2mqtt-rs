@@ -28,7 +28,7 @@ DATA_TYPES = {
     0x39: "single",
     0x42: "char_str",
 }
-MAGIC = 'zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe]))'
+MAGIC = "tuya::configure_magic_packet()"
 
 
 def cluster_table(cluster):

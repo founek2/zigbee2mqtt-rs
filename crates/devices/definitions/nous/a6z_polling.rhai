@@ -25,7 +25,7 @@ device(#{
     ],
     configure: [
         // tuya.configureMagicPacket
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::save_attributes("haElectricalMeasurement", #{ acCurrentDivisor: 1000, acCurrentMultiplier: 1 }, #{ endpoint: 1 }),
         zcl::save_attributes("seMetering", #{ divisor: 100, multiplier: 1 }, #{ endpoint: 1 }),
         zcl::attach_output_cluster("genOta", #{ endpoint: 1 }),

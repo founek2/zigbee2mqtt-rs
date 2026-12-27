@@ -360,3 +360,31 @@ fn tuya_weather_forecast_request_sequence() {
         3, 0, 0, 0, 0];
     assert_eq!(set(&reg).actions, [sync(payload)]);
 }
+
+/// herdsman `tuya.configureMagicPacket`: the genBasic read in `utils.ignoreUnsupportedAttribute`,
+/// which ignores only `UNSUPPORTED_ATTRIBUTE` and `UNREPORTABLE_ATTRIBUTE` (a timeout fails
+/// configure); `tuyaBase`'s configure has it, as do the scripts.
+#[test]
+fn the_magic_packet_ignores_only_unsupported_attributes() {
+    let magic = crate::tuya::configure_magic_packet();
+    let Action::OnStatus { actions, on_status } = &magic else {
+        panic!("{magic:?}");
+    };
+    let statuses: Vec<(u8, usize)> = on_status.iter().map(|(s, a)| (*s, a.len())).collect();
+    assert_eq!(statuses, [(0x86, 0), (0x8c, 0)]);
+    let read = ZclAction::read(
+        "genBasic",
+        [
+            "manufacturerName",
+            "zclVersion",
+            "appVersion",
+            "modelId",
+            "powerSource",
+            "65534",
+        ],
+    );
+    assert_eq!(actions, &[Action::Zcl(read)]);
+    let reg = registry();
+    let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    assert!(def.configure.contains(&magic), "{:?}", def.configure);
+}

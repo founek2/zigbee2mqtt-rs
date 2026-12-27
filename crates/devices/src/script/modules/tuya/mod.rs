@@ -191,6 +191,9 @@ pub(in crate::script) fn tuya_module() -> Module {
         FuncRegistration::new(name).set_into_module(&mut m, f);
     }
     FuncRegistration::new("magic_packet").set_into_module(&mut m, vendors::tuya::magic_packet);
+    // `tuya.configureMagicPacket(device, coordinatorEndpoint)` in a configure
+    FuncRegistration::new("configure_magic_packet")
+        .set_into_module(&mut m, vendors::tuya::configure_magic_packet);
     FuncRegistration::new("common_private_cluster")
         .set_into_module(&mut m, vendors::tuya::common_private_cluster);
     FuncRegistration::new("light").set_into_module(&mut m, tuya_light);

@@ -21,7 +21,7 @@ device(#{
     // tuya.configureMagicPacket (also run by tuyaBase), no battery reporting: it made devices
     // drop off the network every hour (Koenkk/zigbee2mqtt#8072)
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
     ],
     exposes: [
         e::numeric("battery", access::STATE).with_unit("%").with_value_min(0).with_value_max(100).with_description("Remaining battery in %, can take up to 24 hours before reported").with_category("diagnostic"),

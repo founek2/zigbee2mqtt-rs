@@ -25,7 +25,7 @@ device(#{
     to_zigbee: [tuya::tz_legacy_switch_state()],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         // Some units (e.g. _TZE204_wvovwe9h) are DP only and don't support genOnOff, binding
         // fails with INVALID_EP
         zcl::if_device(#{ input_cluster: [[1, 6]] }, [zcl::bind("genOnOff", #{ endpoint: 1 })], []),

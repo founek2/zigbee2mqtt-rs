@@ -118,6 +118,7 @@ device(#{
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::report("closuresDoorLock", "lockState", 0, 3600, 0, #{ endpoint: 1 }),
         zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
+        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
         zcl::report("closuresDoorLock",
                     ["masterPinMode", "rfidEnable", "serviceMode", "lockMode", "relockEnabled"].map(report_item),
                     #{ manufacturer_code: DATEK.manufacturer_code, endpoint: 1 }),

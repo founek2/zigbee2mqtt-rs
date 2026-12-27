@@ -30,6 +30,6 @@ device(#{
     from_zigbee: [local::fz_ts0201_battery(), fz::temperature(), fz::humidity()],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
     ],
 });

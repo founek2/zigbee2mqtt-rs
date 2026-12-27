@@ -330,25 +330,37 @@ pub fn magic_packet() -> Extend {
     }
 }
 
-/// `configureMagicPacket` (unsupported attributes are ignored), `configureQuery`,
+/// [`configure_magic_packet`], `configureQuery`,
 /// `configureBindBasic`. (`tuyaFirmwareId`, the MCU version as firmware, isn't ported.)
 /// `dataQuery` to the first endpoint: the device reports all its datapoints.
 fn data_query() -> Action {
     tuya_command(manu_specific_tuya::DataQuery, CommandOptions::default()).with_default_endpoint(1)
 }
 
-fn base_configure(o: &BaseOptions) -> Vec<Action> {
-    let mut configure = vec![Action::Optional(Box::new(read(
-        "genBasic",
-        &[
-            "manufacturerName",
-            "zclVersion",
-            "appVersion",
-            "modelId",
-            "powerSource",
-            "65534",
+/// `tuya.configureMagicPacket`: the genBasic read that makes a Tuya device talk, on its first
+/// endpoint. As herdsman's `utils.ignoreUnsupportedAttribute`, an unsupported or unreportable
+/// attribute is no error; any other failure (no answer) fails configure.
+pub fn configure_magic_packet() -> Action {
+    use protocol::zcl::status::{UNREPORTABLE_ATTRIBUTE, UNSUPPORTED_ATTRIBUTE};
+    let attributes = [
+        "manufacturerName",
+        "zclVersion",
+        "appVersion",
+        "modelId",
+        "powerSource",
+        "65534",
+    ];
+    Action::OnStatus {
+        actions: vec![read("genBasic", &attributes)],
+        on_status: vec![
+            (UNSUPPORTED_ATTRIBUTE, vec![]),
+            (UNREPORTABLE_ATTRIBUTE, vec![]),
         ],
-    )))];
+    }
+}
+
+fn base_configure(o: &BaseOptions) -> Vec<Action> {
+    let mut configure = vec![configure_magic_packet()];
     if o.query_on_configure {
         configure.push(data_query());
     }

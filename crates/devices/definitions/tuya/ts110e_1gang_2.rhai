@@ -50,7 +50,7 @@ device(#{
     ],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::bind("genOnOff", #{ endpoint: 1 }),
         zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
         zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),

@@ -91,7 +91,7 @@ device(#{
 
     configure: [
         zcl::if_device(#{ manufacturer_name: ["_TZE200_ykgar0ow", "_TZE200_4mh6tyyo"] }, [
-            zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+            tuya::configure_magic_packet(),
             zcl::bind("genOnOff", #{ endpoint: 1 }),
             zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
             zcl::report("genOnOff", "onOff", 0, 0, 0, #{ endpoint: 1 }),

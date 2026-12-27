@@ -63,6 +63,6 @@ device(#{
     configure: [
         zcl::bind("closuresWindowCovering", #{ endpoint: 1 }),
         zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 1 }),
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
     ],
 });

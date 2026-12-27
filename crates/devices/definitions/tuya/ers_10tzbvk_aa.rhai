@@ -37,7 +37,7 @@ device(#{
     ],
 
     configure: [
-        zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
+        tuya::configure_magic_packet(),
         zcl::optional(zcl::write("genOnOff", "tuyaOperationMode", "enum8", 1, #{ endpoint: 1 })),
         zcl::read("genOnOff", ["tuyaOperationMode"], #{ endpoint: 1 }),
         zcl::optional(zcl::read("manuSpecificTuya3", [0xd011], #{ endpoint: 1 })),
