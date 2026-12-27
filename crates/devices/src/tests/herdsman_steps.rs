@@ -332,6 +332,14 @@ fn d4c_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4c_steps.json"));
 }
 
+/// D4, Sber: the wall switches' cover mode chosen at configure from endpoint 3's
+/// `deviceEnabled` (and the exposes following `device.meta`), their LED, relay and cover
+/// converters, the socket's emergency bits and meter, and the thermostat's weekly schedule.
+#[test]
+fn d4d_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4d_steps.json"));
+}
+
 /// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames
 /// and controller identity, MiBoxer's zone-aware actions and their zone setup, the NYCE IAS
 /// enrollment, the NodOn pilot wire of ADEO and VAV, Ariston's ignored `runningMode`, ...

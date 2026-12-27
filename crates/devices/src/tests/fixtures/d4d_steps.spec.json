@@ -1,0 +1,1113 @@
+[
+ {
+  "model": "SBDV-00196",
+  "model_id": "SBDV-00196",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     18,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "ledIndicatorOnEnable": 1,
+     "ledIndicatorOnH": 120,
+     "ledIndicatorOffB": 50,
+     "buttonEnableMultiClick": 0,
+     "childLock": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "serialNumber": "SB0123456"
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "haDiagnostic",
+    "type": "attributeReport",
+    "data": {
+     "numberOfResets": 4,
+     "sdevicesUptimeS": 3600,
+     "sdevicesButton1Clicks": 10,
+     "sdevicesButton2Clicks": 3,
+     "sdevicesRelay1Switches": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "sdevicesRelayDecouple": 1,
+     "onOff": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_on_enable",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_on_h",
+    "value": 200
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_off_enable",
+    "value": 1
+   },
+   {
+    "do": "get",
+    "key": "led_indicator_off_b"
+   },
+   {
+    "do": "get",
+    "key": "serial_number"
+   },
+   {
+    "do": "set",
+    "key": "relay_mode",
+    "value": "decoupled"
+   },
+   {
+    "do": "set",
+    "key": "allow_double_click",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "ON"
+   },
+   {
+    "do": "get",
+    "key": "uptime"
+   },
+   {
+    "do": "get",
+    "key": "resets_count"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00197",
+  "model_id": "SBDV-00197",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     18,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "neutralPresence": 1,
+     "powerProfile": 254,
+     "ledIndicationType": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "power_profile",
+    "value": "af_500"
+   },
+   {
+    "do": "set",
+    "key": "led_indication_type",
+    "value": "continuous"
+   },
+   {
+    "do": "get",
+    "key": "neutral_presence"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00199",
+  "model_id": "SBDV-00199",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     18,
+     2821,
+     64719
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     18,
+     64719
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     3,
+     258,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 0
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "sdevicesRelayDecouple": 0,
+     "onOff": 0,
+     "startUpOnOff": 2
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "ledIndicatorOnEnable": 0,
+     "ledIndicatorOffS": 254,
+     "buttonEnableMultiClick": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "set",
+    "key": "state_switch_1",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state_switch_1",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "state_switch_2",
+    "message": {
+     "state_switch_2": "TOGGLE"
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_switch_1",
+    "value": 5
+   },
+   {
+    "do": "get",
+    "key": "state_switch_1"
+   },
+   {
+    "do": "get",
+    "key": "state"
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_on_h_switch_2",
+    "value": 100
+   },
+   {
+    "do": "get",
+    "key": "led_indicator_off_enable_switch_1"
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_on_enable",
+    "value": "ON"
+   },
+   {
+    "do": "get",
+    "key": "led_indicator_on_b"
+   },
+   {
+    "do": "set",
+    "key": "relay_mode_switch_1",
+    "value": "Decoupled"
+   },
+   {
+    "do": "set",
+    "key": "relay_mode_switch_1",
+    "value": "bad"
+   },
+   {
+    "do": "set",
+    "key": "relay_mode_switch_1",
+    "value": 5
+   },
+   {
+    "do": "get",
+    "key": "relay_mode_switch_2"
+   },
+   {
+    "do": "set",
+    "key": "allow_double_click_switch_2",
+    "value": "off"
+   },
+   {
+    "do": "set",
+    "key": "allow_double_click_switch_2",
+    "value": true
+   },
+   {
+    "do": "get",
+    "key": "allow_double_click"
+   },
+   {
+    "do": "set",
+    "key": "identify_switch_1",
+    "value": "identify"
+   },
+   {
+    "do": "options",
+    "options": {
+     "identify_timeout": 10
+    }
+   },
+   {
+    "do": "set",
+    "key": "identify_switch_1",
+    "value": "identify"
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior_switch_1",
+    "value": "previous"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 1
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 30,
+     "windowCoveringMode": 1
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 120
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "sdevicesCalibrationTime": 123,
+     "sdevicesMotorTimeout": 60
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "options",
+    "options": {
+     "invert_cover": true
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 30
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "set",
+    "key": "current_state_cover",
+    "value": "open"
+   },
+   {
+    "do": "set",
+    "key": "current_state_cover",
+    "value": "Stop"
+   },
+   {
+    "do": "set",
+    "key": "current_state_cover",
+    "value": 5
+   },
+   {
+    "do": "set",
+    "key": "position_cover",
+    "value": 40
+   },
+   {
+    "do": "set",
+    "key": "cover_mode_cover",
+    "value": {
+     "reversed": false
+    }
+   },
+   {
+    "do": "set",
+    "key": "calibration_time_cover",
+    "value": 12.5
+   },
+   {
+    "do": "set",
+    "key": "motor_timeout_cover",
+    "value": 30
+   },
+   {
+    "do": "set",
+    "key": "calibration_time_cover",
+    "value": "x"
+   },
+   {
+    "do": "get",
+    "key": "calibration_time_cover"
+   },
+   {
+    "do": "get",
+    "key": "motor_timeout_cover"
+   },
+   {
+    "do": "get",
+    "key": "cover_mode_cover"
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_off_h_cover",
+    "value": 30
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00199",
+  "model_id": "SBDV-00199",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     18,
+     2821,
+     64719
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     18,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "cover_mode",
+    "value": {
+     "reversed": true
+    }
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00200",
+  "model_id": "SBDV-00200",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     18,
+     2821,
+     64719
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     18,
+     64719
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     3,
+     258,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "set",
+    "key": "power_profile",
+    "value": "quick"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 0
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00202",
+  "model_id": "SBDV-00202",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     2,
+     3,
+     6,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "emergencyShutoffState": 11
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "rmsVoltageMv": 230123,
+     "rmsCurrentMa": 1500,
+     "activePowerMw": 345000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "upperVoltageThreshold": 250000,
+     "upperTempThreshold": 70,
+     "emergencyShutoffRecovery": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genDeviceTempCfg",
+    "type": "attributeReport",
+    "data": {
+     "currentTemperature": 45
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "get",
+    "key": "voltage"
+   },
+   {
+    "do": "get",
+    "key": "power"
+   },
+   {
+    "do": "set",
+    "key": "upper_voltage_threshold",
+    "value": 240000
+   },
+   {
+    "do": "set",
+    "key": "emergency_shutoff_recovery",
+    "value": "voltage_is_good"
+   },
+   {
+    "do": "set",
+    "key": "temperature_threshold",
+    "value": 80
+   },
+   {
+    "do": "set",
+    "key": "led_indicator_off_s",
+    "value": 100
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "SBDV-00205",
+  "model_id": "SBDV-00205",
+  "manufacturer": "SDevices",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     2,
+     3,
+     513,
+     516,
+     1026,
+     2821,
+     64719
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "sdevicesSensorError": 5,
+     "sdevicesEventStatus": 11,
+     "localTemp": 2150,
+     "occupiedHeatingSetpoint": 2200,
+     "sdevicesRemoteTemperature": 2050,
+     "sdevicesHeatingHysteresis": 15,
+     "sdevicesSensorMode": 2,
+     "sdevicesLocalSensorType": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSDevices",
+    "type": "attributeReport",
+    "data": {
+     "emergencyShutoffState": 28,
+     "rtcStatus": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 2234
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacUserInterfaceCfg",
+    "type": "attributeReport",
+    "data": {
+     "keypadLockout": 1,
+     "sdevicesBrightnessSteadyMode": 300
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "numoftrans": 2,
+     "dayofweek": 2,
+     "mode": 1,
+     "transitions": [
+      {
+       "transitionTime": 450,
+       "heatSetpoint": 2150
+      },
+      {
+       "transitionTime": 61,
+       "heatSetpoint": 1800
+      }
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "numoftrans": 1,
+     "dayofweek": 65,
+     "mode": 1,
+     "transitions": [
+      {
+       "transitionTime": 1380,
+       "heatSetpoint": 1650
+      }
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "numoftrans": 0,
+     "dayofweek": 128,
+     "mode": 1,
+     "transitions": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "numoftrans": 0,
+     "dayofweek": 0,
+     "mode": 1,
+     "transitions": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": "06:00/21 22:30/18.5",
+     "tuesday": "22:30/18.5 06:00/21"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "friday": "07:00/20",
+     "monday": "",
+     "saturday": "08:15/22.5"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "Monday": "10:00/19"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "funday": "06:00/21"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": "25:00/20"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": "06:00/51"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": "06:00/0.5"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": 5
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": {
+     "monday": "00:00/20 01:00/20 02:00/20 03:00/20 04:00/20 05:00/20 06:00/20 07:00/20 08:00/20 09:00/20 10:00/20"
+    }
+   },
+   {
+    "do": "set",
+    "key": "weekly_schedule",
+    "value": "x"
+   },
+   {
+    "do": "get",
+    "key": "weekly_schedule"
+   },
+   {
+    "do": "set",
+    "key": "remote_temperature",
+    "value": 21.5
+   },
+   {
+    "do": "set",
+    "key": "sensor_mode",
+    "value": "both"
+   },
+   {
+    "do": "set",
+    "key": "sensor_type",
+    "value": "10K"
+   },
+   {
+    "do": "set",
+    "key": "heating_hysteresis",
+    "value": 1.5
+   },
+   {
+    "do": "get",
+    "key": "abs_min_heat_setpoint_limit"
+   },
+   {
+    "do": "get",
+    "key": "abs_max_heat_setpoint_limit"
+   },
+   {
+    "do": "get",
+    "key": "rtc_status"
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_setpoint",
+    "value": 22.5
+   },
+   {
+    "do": "set",
+    "key": "keypad_lockout",
+    "value": "lock1"
+   },
+   {
+    "do": "set",
+    "key": "clear_weekly_schedule",
+    "value": "Clear"
+   },
+   {
+    "do": "set",
+    "key": "programming_operation_mode",
+    "value": "schedule"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ }
+]
