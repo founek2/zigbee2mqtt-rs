@@ -164,6 +164,28 @@ pub fn fz_soil_moisture() -> FromZigbee {
     )
 }
 
+/// `fz.meter_identification`: the read `softwareRevision`, `availablePower` and
+/// `powerThreshold` in snake case, each only when truthy.
+pub fn fz_meter_identification() -> FromZigbee {
+    fz(
+        "seMeterIdentification",
+        [MessageType::ReadResponse],
+        vec![],
+        Arc::new(|msg, _| {
+            let attributes = [
+                ("softwareRevision", "software_revision"),
+                ("availablePower", "available_power"),
+                ("powerThreshold", "power_threshold"),
+            ];
+            let found = attributes.into_iter().filter_map(|(attribute, key)| {
+                let v = msg.data.get(attribute).filter(|v| js::truthy(v))?;
+                Some((key.to_string(), v.clone()))
+            });
+            Some(found.collect())
+        }),
+    )
+}
+
 /// `fz.occupancy_timeout`: `pirOToUDelay` as `occupancy_timeout`.
 pub fn fz_occupancy_timeout() -> FromZigbee {
     fz(

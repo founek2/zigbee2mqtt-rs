@@ -238,8 +238,15 @@ fn settled(step: &Json) -> Json {
     step
 }
 
-/// Every step of the fixture's devices gives what it gave with herdsman.
+/// Every step of the fixture's devices gives what it gave with herdsman. The fixtures are
+/// recorded with `TZ=UTC`, so the local time is UTC's here too.
 fn replay_steps(fixture: &str) {
+    let failures = model::util::with_utc_offset(0, || replay_devices(fixture));
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// What differs from the fixture, step by step.
+fn replay_devices(fixture: &str) -> Vec<String> {
     let fixture: Vec<Json> = serde_json::from_str(fixture).expect("fixture");
     let mut failures = vec![];
     for device in fixture.into_iter().map(big_ints) {
@@ -249,13 +256,23 @@ fn replay_steps(fixture: &str) {
         freeze_clock(STEPS_START);
         for (i, step) in (device["steps"].as_array().expect("steps").iter()).enumerate() {
             let got = settled(&run_step(&mut live, step, &endpoints));
-            if !same(&live.def, &got, &settled(&step["expected"])) {
-                failures.push(format!("{} step {i} {step}\n  got {got}", live.def.model));
+            // what failed without failing the step (a responder, a hook), to tell why
+            let warnings = live.warnings();
+            let mut expected = settled(&step["expected"]);
+            // a deliberate difference the spec gives, field by field (`{"exposes_changed": 1}`)
+            for (k, v) in step["differs"].as_object().into_iter().flatten() {
+                expected[k] = v.clone();
+            }
+            if !same(&live.def, &got, &expected) {
+                let model = &live.def.model;
+                failures.push(format!(
+                    "{model} step {i} {step}\n  got {got}\n  logged {warnings:?}"
+                ));
             }
         }
         rewind_clock();
     }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    failures
 }
 
 #[test]

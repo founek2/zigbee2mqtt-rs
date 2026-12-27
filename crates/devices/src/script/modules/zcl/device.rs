@@ -53,6 +53,26 @@ pub(super) fn register(m: &mut Module) {
                 .map_err(|_| format!("invalid endpoint {endpoint}").into())
         },
     );
+    // `endpoint.readReportingConfig(cluster, [{attribute}, ..])`: recorded as the device answers
+    let read_reporting = |cluster: &str, attributes: rhai::Array, o: &Map| -> RhaiResult<Action> {
+        let o = Options::new("read_reporting_config", o, &[&["endpoint"]])?;
+        Ok(Action::Zcl(crate::ZclAction::ReadReportingConfig {
+            endpoint: o.endpoint()?,
+            cluster: cluster.into(),
+            attributes: attributes
+                .iter()
+                .map(crate::script::convert::attr_name)
+                .collect(),
+        }))
+    };
+    FuncRegistration::new("read_reporting_config")
+        .set_into_module(m, move |c: &str, a: rhai::Array| {
+            read_reporting(c, a, &Map::new())
+        });
+    FuncRegistration::new("read_reporting_config")
+        .set_into_module(m, move |c: &str, a: rhai::Array, o: Map| {
+            read_reporting(c, a, &o)
+        });
     FuncRegistration::new("set_power_source").set_into_module(m, |p: &str| {
         Action::set_device_field(DeviceField::PowerSource, p)
     });

@@ -108,6 +108,7 @@ impl Zigbee {
                 Action::Try { actions, fallback } => {
                     self.execute_try(target, actions, fallback).await
                 }
+                Action::AllSettled(actions) => self.execute_all_settled(target, actions).await,
                 Action::Retry {
                     attempts,
                     pause_ms,
@@ -275,6 +276,7 @@ impl Zigbee {
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }
             | Action::Try { .. }
+            | Action::AllSettled(_)
             | Action::Retry { .. }
             | Action::OnStatus { .. }
             | Action::Serialized { .. } => self.execute_boxed(target, action).await.map(drop),

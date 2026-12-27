@@ -20,6 +20,7 @@ test-support = []
 zigbee2mqtt-rs-derive = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
+chrono-tz = { workspace = true }
 indexmap = { workspace = true }
 model = { workspace = true }
 parking_lot = { workspace = true }

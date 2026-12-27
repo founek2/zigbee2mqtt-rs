@@ -3,7 +3,8 @@
 //! `postfix_with_endpoint_name`; `logger.warning(text)` as `log_warning(text)`; `semver.valid` /
 //! `semver.compare` as `semver_valid`, `semver_compare`; `Date.now()` /
 //! `new Date().getTimezoneOffset()` as `date_now`, `timezone_offset`; `new Date(ms).toISOString()`
-//! as `date_iso(ms)` (`date_iso()` for now), `utils.toLocalISOString` as `date_local_iso`; a color
+//! as `date_iso(ms)` (`date_iso()` for now), `utils.toLocalISOString` as `date_local_iso` (also in
+//! a named time zone, `date_local_iso(ms, "Europe/Paris")`); a color
 //! as HSV as `color_to_hsv`. The lookups (`get_from_lookup`, `get_key`, ..) are in [`lookup`],
 //! JavaScript's semantics (`js_number`, `js_text`, `js_int`, `math_max`, ..) in [`js_values`],
 //! regular expressions in [`regex`].
@@ -58,7 +59,7 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
         });
     // `new Date(ms).toISOString()`, `new Date().toISOString()`
     engine.register_fn("date_iso", |ms: Dynamic| -> RhaiResult<String> {
-        utils::date_iso(js::number(&to_json(&ms))).map_err(|e| e.to_string().into())
+        utils::date_iso(js_number(&ms)).map_err(|e| e.to_string().into())
     });
     FuncRegistration::new("date_iso")
         .with_volatility(true)
@@ -69,8 +70,15 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
         });
     // `utils.toLocalISOString(new Date(ms))`, `utils.toLocalISOString(new Date())`
     engine.register_fn("date_local_iso", |ms: Dynamic| -> RhaiResult<String> {
-        utils::date_local_iso(js::number(&to_json(&ms))).map_err(|e| e.to_string().into())
+        utils::date_local_iso(js_number(&ms)).map_err(|e| e.to_string().into())
     });
+    // the same in an IANA time zone: `date_local_iso(ms, "Europe/Paris")`
+    engine.register_fn(
+        "date_local_iso",
+        |ms: Dynamic, zone: &str| -> RhaiResult<String> {
+            utils::date_zone_iso(js_number(&ms), zone).map_err(|e| e.to_string().into())
+        },
+    );
     FuncRegistration::new("date_local_iso")
         .with_volatility(true)
         .register_into_engine(engine, || {

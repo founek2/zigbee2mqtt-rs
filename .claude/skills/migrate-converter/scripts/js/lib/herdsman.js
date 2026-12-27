@@ -116,9 +116,12 @@ function findByModel(model) {
  * `applicationVersion`, `softwareBuildID`), no endpoints; zigbee2mqtt's dummy device
  * (`{isDummyDevice: true}`, as in `bridge/definitions`) as it is.
  */
+/** A class named as zigbee-herdsman's, which `utils.isDevice` (the globalStore's key) checks. */
+class Device {}
+
 function stubDevice(fields) {
   if (fields.isDummyDevice) return fields;
-  return {
+  return Object.assign(new Device(), {
     ieeeAddr: '0x00158d0001234567',
     ...fields,
     endpoints: [],
@@ -127,7 +130,7 @@ function stubDevice(fields) {
     getEndpoint: () => undefined,
     isDeviceType: () => true,
     customClusters: {},
-  };
+  });
 }
 
 /**

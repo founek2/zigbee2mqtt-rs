@@ -137,6 +137,16 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("attempt")
         .set_into_module(m, |actions: Array| attempt(actions, Array::new()));
     FuncRegistration::new("attempt").set_into_module(m, attempt);
+    // `(await Promise.allSettled(requests)).filter(rejected).forEach((e) => { throw e.reason })`:
+    // every step, then the first failure
+    FuncRegistration::new("all_settled").set_into_module(
+        m,
+        |actions: Array| -> RhaiResult<Action> {
+            Ok(Action::AllSettled(
+                cast_all(actions, "Action").map_err(|e| e.to_string())?,
+            ))
+        },
+    );
     // `throw error` in a `catch`: in a fallback of `attempt`, fails with the error caught
     FuncRegistration::new("rethrow").set_into_module(m, Action::rethrow);
     FuncRegistration::new("retry").set_into_module(m, |n: i64, ms: i64, actions: Array| {

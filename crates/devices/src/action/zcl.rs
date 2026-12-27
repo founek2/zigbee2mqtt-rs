@@ -121,6 +121,14 @@ pub enum ZclAction {
         items: Vec<ReportingItem>,
         manufacturer_code: Option<u16>,
     },
+    /// herdsman `endpoint.readReportingConfig(cluster, [{attribute}, ..])`: reads how the
+    /// device reports the attributes; what it answers is recorded in the database, as the
+    /// `device/reporting/read` request does. Groups skip it.
+    ReadReportingConfig {
+        endpoint: Option<u8>,
+        cluster: String,
+        attributes: Vec<String>,
+    },
     /// herdsman `endpoint.saveClusterAttributeKeyValue`: stores attribute values in the
     /// database cache without talking to the device (e.g. fixed divisors).
     SaveAttributes {
@@ -319,6 +327,7 @@ impl ZclAction {
             | Self::Bind { endpoint, .. }
             | Self::Unbind { endpoint, .. }
             | Self::ConfigureReporting { endpoint, .. }
+            | Self::ReadReportingConfig { endpoint, .. }
             | Self::SaveAttributes { endpoint, .. }
             | Self::Response { endpoint, .. } => endpoint,
         }
@@ -417,6 +426,9 @@ impl ZclAction {
                 cluster, endpoint, ..
             }
             | Self::Report {
+                cluster, endpoint, ..
+            }
+            | Self::ReadReportingConfig {
                 cluster, endpoint, ..
             }
             | Self::Bind {

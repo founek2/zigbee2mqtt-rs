@@ -264,11 +264,15 @@ pub(crate) fn local_to_utc(naive: chrono::NaiveDateTime) -> chrono::DateTime<chr
 
 /// herdsman `utils.toLocalISOString(date)`: the local time with its offset,
 /// `2026-12-15T09:30:00+01:00`.
-pub fn local_iso_string(t: chrono::DateTime<chrono::Local>) -> String {
+pub fn local_iso_string<Tz: chrono::TimeZone>(t: chrono::DateTime<Tz>) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
     t.format("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
-/// `utils.toLocalISOString(new Date(ms))`, with JavaScript's range as [`date_iso`].
+/// `utils.toLocalISOString(new Date(ms))`, with JavaScript's range as [`date_iso`]; the local
+/// offset is [`model::util::local_utc_offset_at`]'s, which tests can fix.
 pub fn date_local_iso(ms: f64) -> Result<String> {
     date_iso(ms)?;
     #[expect(
@@ -276,8 +280,29 @@ pub fn date_local_iso(ms: f64) -> Result<String> {
         reason = "checked against JavaScript's range by date_iso"
     )]
     let ms = ms.trunc() as i64;
+    let t =
+        chrono::DateTime::from_timestamp_millis(ms).ok_or_else(|| anyhow!("Invalid time value"))?;
+    let offset = i32::try_from(model::util::local_utc_offset_at(t.timestamp()))
+        .ok()
+        .and_then(chrono::FixedOffset::east_opt)
+        .ok_or_else(|| anyhow!("Invalid time value"))?;
+    Ok(local_iso_string(t.with_timezone(&offset)))
+}
+
+/// [`date_local_iso`] in the IANA time zone `zone` (`Europe/Paris`), what JavaScript's
+/// `{timeZone}` option of `toLocaleString` takes; an unknown zone is its `RangeError`.
+pub fn date_zone_iso(ms: f64, zone: &str) -> Result<String> {
+    date_iso(ms)?;
+    let tz: chrono_tz::Tz = zone
+        .parse()
+        .map_err(|_| anyhow!("Invalid time zone specified: {zone}"))?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "checked against JavaScript's range by date_iso"
+    )]
+    let ms = ms.trunc() as i64;
     chrono::DateTime::from_timestamp_millis(ms)
-        .map(|t| local_iso_string(t.with_timezone(&chrono::Local)))
+        .map(|t| local_iso_string(t.with_timezone(&tz)))
         .ok_or_else(|| anyhow!("Invalid time value"))
 }
 

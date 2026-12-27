@@ -20,6 +20,7 @@ zigbee2mqtt-rs-znp = { version = "0.5.1", path = "crates/znp" }
 
 anyhow = "1.0.105"
 chrono = "0.4.45"
+chrono-tz = "0.10"
 futures = "0.3.34"
 hex = "0.4.3"
 indexmap = { version = "2.14.2", features = ["serde"] }

@@ -81,6 +81,10 @@ class Endpoint {
       [cluster]: { ...this.attributes[cluster], ...values },
     };
   }
+  /** herdsman's attribute cache, `endpoint.clusters[name].attributes` */
+  get clusters() {
+    return Object.fromEntries(Object.entries(this.attributes).map(([c, attributes]) => [c, { attributes }]));
+  }
   getClusterAttributeValue(cluster, attribute) {
     return this.attributes[cluster]?.[attribute];
   }
@@ -126,6 +130,10 @@ class Endpoint {
   addBinding(cluster, target) {
     this.send({ record_binding: cluster, target: target.ID });
   }
+  readReportingConfig(cluster, items, options) {
+    const attributes = items.map((i) => (typeof i.attribute === 'object' ? String(i.attribute.ID) : i.attribute));
+    return this.send({ read_reporting_config: cluster, attributes }, options);
+  }
   configureReporting(cluster, items, options) {
     const name = typeof cluster === 'number' ? this.cluster(cluster).name : cluster;
     const attributes = Object.entries(Zcl.Clusters[name]?.attributes ?? {});
@@ -157,6 +165,30 @@ function clusterName(device, id) {
   const clusters = { ...Zcl.Clusters, ...device.customClusters };
   const found = Object.entries(clusters).find(([, c]) => c.ID === id);
   return found?.[0] ?? String(id);
+}
+
+/**
+ * Waits for a step, firing the timers it starts while it is pending, the clock advancing by
+ * each: a converter's `await new Promise((r) => setTimeout(r, ms))` (as `utils.sleep`, over at
+ * once). Timers that were there before the step (polls), or that the step leaves behind once it
+ * is done, aren't fired.
+ */
+async function settle(promise, timers, clock) {
+  const before = new Set(timers());
+  let done = false;
+  const result = promise.finally(() => {
+    done = true;
+  });
+  result.catch(() => {});
+  for (;;) {
+    for (let i = 0; i < 20 && !done; i++) await new Promise(setImmediate);
+    if (done) return result;
+    const timer = timers().find((t) => !before.has(t));
+    if (!timer) return result;
+    global.clearTimeout(timer);
+    clock.now += timer.ms ?? 0;
+    timer.run();
+  }
 }
 
 /**
@@ -294,6 +326,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
         mapped: def,
         options,
         publish() {},
+        // zigbee2mqtt's `publish.ts` gives a `/set` and a `/get` this too
+        deviceExposesChanged,
         ...(name === undefined ? {} : { endpoint_name: name }),
       };
       // zigbee2mqtt's endpoint of a `/set` without one: the definition's `default`, else the first
@@ -312,6 +346,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
         device,
         mapped: def,
         options,
+        deviceExposesChanged,
         ...(name === undefined ? {} : { endpoint_name: name }),
       };
       const id = name === undefined ? names.default : names[name];
@@ -395,7 +430,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
     saved.length = 0;
     const expected = {};
     try {
-      const result = json((await steps[step.do](step)) ?? {});
+      const result = json((await settle(steps[step.do](step), polls, clock)) ?? {});
       Object.assign(expected, step.do === 'exposes' ? result : { state: result });
       // a copy: a converter may change `meta.state`'s values in place
       if (step.do !== 'exposes') state = { ...state, ...json(result) };

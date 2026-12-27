@@ -4843,5 +4843,1884 @@
     "value": 5
    }
   ]
+ },
+ {
+  "model": "HPZERAD-V1",
+  "model_id": "Thermostat_RF_Model_00000000000",
+  "manufacturer": "Eurevia",
+  "endpoints": {
+   "25": {
+    "clusters": [
+     0,
+     1,
+     3,
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "1056": 215,
+     "1058": 48,
+     "1060": 650,
+     "1039": 595
+    },
+    "endpoint": 25
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "1130": 205,
+     "1140": 3,
+     "1141": 1,
+     "1142": 0
+    },
+    "endpoint": 25
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "1140": 0,
+     "1141": 0,
+     "1142": 0,
+     "1039": 560
+    },
+    "endpoint": 25
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "1140": 9,
+     "1142": 1
+    },
+    "endpoint": 25
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 2150,
+     "occupiedHeatingSetpoint": 2200,
+     "systemMode": 4,
+     "runningState": 1
+    },
+    "endpoint": 25
+   },
+   {
+    "do": "set",
+    "key": "current_heating_setpoint",
+    "value": 21.5,
+    "answers": [
+     {},
+     {
+      "1130": 215
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "current_heating_setpoint",
+    "value": 22,
+    "answers": [
+     {},
+     {
+      "1130": 210
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "current_heating_setpoint",
+    "value": 30
+   },
+   {
+    "do": "set",
+    "key": "current_heating_setpoint",
+    "value": 20.3
+   },
+   {
+    "do": "set",
+    "key": "current_heating_setpoint",
+    "value": "x"
+   },
+   {
+    "do": "set",
+    "key": "profile",
+    "value": "eco",
+    "answers": [
+     {},
+     {
+      "1140": 1
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "profile",
+    "value": "comfort",
+    "answers": [
+     {},
+     {
+      "1140": 1
+     },
+     {
+      "1140": 1
+     },
+     {
+      "1140": 3
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "profile",
+    "value": "off",
+    "answers": [
+     {},
+     {
+      "1140": 3
+     },
+     {
+      "1140": 3
+     },
+     {
+      "1140": 3
+     },
+     {
+      "1140": 3
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "profile",
+    "value": "boost"
+   },
+   {
+    "do": "set",
+    "key": "zone_demand_icon",
+    "value": "heating",
+    "answers": [
+     {},
+     {},
+     {
+      "1141": 1,
+      "1142": 0
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "zone_demand_icon",
+    "value": "cooling",
+    "answers": [
+     {},
+     {},
+     {
+      "1141": 1,
+      "1142": 0
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "zone_demand_icon",
+    "value": "none",
+    "answers": [
+     {},
+     {},
+     {
+      "1141": 0,
+      "1142": 0
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "zone_demand_icon",
+    "value": "hot"
+   },
+   {
+    "do": "set",
+    "key": "temperature_offset",
+    "value": 1.5
+   },
+   {
+    "do": "set",
+    "key": "temperature_offset",
+    "value": 6
+   },
+   {
+    "do": "set",
+    "key": "temperature_offset",
+    "value": 0.15
+   },
+   {
+    "do": "set",
+    "key": "temperature_offset",
+    "value": "a"
+   },
+   {
+    "do": "set",
+    "key": "display_brightness",
+    "value": 4
+   },
+   {
+    "do": "set",
+    "key": "co2_offset",
+    "value": -100
+   },
+   {
+    "do": "set",
+    "key": "humidity_offset",
+    "value": 2.5
+   },
+   {
+    "do": "set",
+    "key": "setpoint_central",
+    "value": 20.5
+   },
+   {
+    "do": "set",
+    "key": "setpoint_minimum",
+    "value": 17.5
+   },
+   {
+    "do": "set",
+    "key": "setpoint_maximum",
+    "value": 26
+   },
+   {
+    "do": "set",
+    "key": "setpoint_step",
+    "value": 0.5
+   },
+   {
+    "do": "set",
+    "key": "setpoint_step",
+    "value": 1
+   },
+   {
+    "do": "set",
+    "key": "setpoint_step",
+    "value": 0.7
+   },
+   {
+    "do": "set",
+    "key": "room_name",
+    "value": "Salon"
+   },
+   {
+    "do": "set",
+    "key": "room_name",
+    "value": "A very long room name"
+   },
+   {
+    "do": "set",
+    "key": "language",
+    "value": "english"
+   },
+   {
+    "do": "set",
+    "key": "setpoint_only_ui",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "refresh",
+    "value": "press"
+   },
+   {
+    "do": "set",
+    "key": "refresh",
+    "value": "x"
+   },
+   {
+    "do": "get",
+    "key": "current_heating_setpoint"
+   },
+   {
+    "do": "get",
+    "key": "profile"
+   },
+   {
+    "do": "get",
+    "key": "battery_voltage"
+   }
+  ]
+ },
+ {
+  "model": "STHZB",
+  "model_id": "STHZB",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     32,
+     1026,
+     1029,
+     64802
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "productName": " sth1z "
+     },
+     {},
+     {
+      "error": "Timeout"
+     },
+     {},
+     {
+      "error": "Timeout"
+     },
+     {},
+     {},
+     {},
+     {}
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     },
+     {},
+     {},
+     {},
+     {
+      "error": "Timeout"
+     },
+     {},
+     {},
+     {
+      "error": "Timeout"
+     },
+     {
+      "productName": "  "
+     },
+     {
+      "error": "Timeout"
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "productName": "STH2Z"
+     },
+     {},
+     {},
+     {},
+     {
+      "error": "Timeout"
+     },
+     {},
+     {
+      "error": "Timeout"
+     },
+     {},
+     {},
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 2150
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4520
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 7000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "rtiTekFd22",
+    "type": "attributeReport",
+    "data": {
+     "temperatureUnit": 1,
+     "internalTemperatureCalibration": 15,
+     "temperatureAlarmUpper": 3000,
+     "temperatureAlarmLower": -550,
+     "humidityAlarmUpper": 8000,
+     "faultCode": 37
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 1890
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "rtiTekFd22",
+    "type": "attributeReport",
+    "data": {
+     "productName": "sth2z "
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "rtiTekFd22",
+    "type": "attributeReport",
+    "data": {
+     "sth2zHumidityComfortLower": 3500,
+     "sth2zHumidityComfortUpper": 6550,
+     "sth2zHumidityComfortTemperatureLower": 1850
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "rtiTekFd22",
+    "type": "attributeReport",
+    "data": {
+     "temperatureAlarmStatus": 2,
+     "humidityAlarmStatus": 7,
+     "faultCode": 2147483649,
+     "sampleInterval": 60
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "comfort_temperature_lower_limit",
+    "value": 66.2
+   },
+   {
+    "do": "set",
+    "key": "comfort_temperature_lower_limit",
+    "value": 66.3
+   },
+   {
+    "do": "set",
+    "key": "comfort_temperature_upper_limit",
+    "value": 80
+   },
+   {
+    "do": "set",
+    "key": "comfort_humidity_upper_limit",
+    "value": 20
+   },
+   {
+    "do": "set",
+    "key": "comfort_humidity_lower_limit",
+    "value": 41.3
+   },
+   {
+    "do": "set",
+    "key": "internal_temperature_calibration",
+    "value": 1.2
+   },
+   {
+    "do": "set",
+    "key": "internal_temperature_calibration",
+    "value": 2.7
+   },
+   {
+    "do": "set",
+    "key": "sample_interval",
+    "value": "30"
+   },
+   {
+    "do": "set",
+    "key": "sample_interval",
+    "value": 0
+   },
+   {
+    "do": "set",
+    "key": "temperature_alarm_upper",
+    "value": 86
+   },
+   {
+    "do": "set",
+    "key": "temperature_alarm_lower",
+    "value": 85.9
+   },
+   {
+    "do": "set",
+    "key": "humidity_alarm_lower",
+    "value": "x"
+   },
+   {
+    "do": "set",
+    "key": "humidity_alarm_lower",
+    "value": 79
+   },
+   {
+    "do": "set",
+    "key": "temperature_unit",
+    "value": "celsius"
+   },
+   {
+    "do": "set",
+    "key": "temperature_unit",
+    "value": "kelvin"
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "get",
+    "key": "comfort_humidity_lower_limit"
+   },
+   {
+    "do": "get",
+    "key": "product_name"
+   },
+   {
+    "do": "get",
+    "key": "fault_status"
+   },
+   {
+    "do": "get",
+    "key": "temperature_alarm_lower"
+   }
+  ]
+ },
+ {
+  "model": "STHZB",
+  "model_id": "STHZB",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     64802
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "comfort_humidity_lower_limit",
+    "value": 25
+   },
+   {
+    "do": "set",
+    "key": "comfort_temperature_lower_limit",
+    "value": 15
+   },
+   {
+    "do": "get",
+    "key": "comfort_temperature_upper_limit"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "productName": "x"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     },
+     {
+      "error": "Timeout"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "ZLinky_TIC",
+  "model_id": "ZLinky_TIC",
+  "app_version": 14,
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1794,
+     2817,
+     2820,
+     65382
+    ],
+    "attributes": {
+     "liXeePrivate": {
+      "linkyMode": 0,
+      "currentTarif": "BASE"
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "event",
+    "event": "start",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "liXeePrivate",
+    "type": "attributeReport",
+    "data": {
+     "currentTarif": "  HC..\u0000 ",
+     "relais": 5,
+     "activeEnergyOutD01": 1234567,
+     "tariffPeriod": " HP  BLEU ",
+     "statusRegister": [
+      48,
+      69,
+      51,
+      65,
+      52,
+      68,
+      51,
+      53
+     ],
+     "daysProfileCurrentCalendar": [
+      48,
+      48,
+      48,
+      48,
+      32,
+      52,
+      48,
+      48,
+      49
+     ],
+     "warnDPS": 3
+    },
+    "endpoint": 1,
+    "differs": {
+     "exposes_changed": 1
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "liXeePrivate",
+    "type": "readResponse",
+    "data": {
+     "currentTarif": "HC.."
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 0,
+     "currentTier1SummDelivered": 1234567,
+     "currentTier2SummDelivered": 765,
+     "siteId": [
+      50,
+      49,
+      52,
+      52,
+      55,
+      56,
+      50,
+      54,
+      53,
+      51,
+      57,
+      52,
+      55,
+      56
+     ],
+     "meterSerialNumber": [
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      32
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 0,
+     "currentTier1SummDelivered": 1234567
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 4567891,
+     "activeRegisterTierDelivered": "HP"
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsCurrent": 5,
+     "activePower": 1200,
+     "averageRmsVoltageMeasurePeriodPhB": 231,
+     "rmsVoltage": 230
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMeterIdentification",
+    "type": "attributeReport",
+    "data": {
+     "softwareRevision": 2,
+     "availablePower": 9,
+     "powerThreshold": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "options",
+    "options": {
+     "kWh_precision": 3,
+     "tarif": "Historique - EJP",
+     "tic_command_whitelist": " ejphn, ejphpm ,iinst"
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 4567891
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "options",
+    "options": {
+     "tic_command_whitelist": "all",
+     "linky_mode": "standard",
+     "energy_phase": "three_phase",
+     "production": "true"
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "poll",
+    "index": 0,
+    "answers": [
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "liXeePrivate",
+    "type": "attributeReport",
+    "data": {
+     "linkyMode": 0
+    },
+    "endpoint": 1,
+    "differs": {
+     "exposes_changed": 1
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "liXeePrivate",
+    "type": "attributeReport",
+    "data": {
+     "linkyMode": 0
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "ZLinky_TIC",
+  "model_id": "ZLinky_TIC",
+  "app_version": 20,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1794,
+     2817,
+     2820,
+     65382
+    ],
+    "attributes": {
+     "liXeePrivate": {
+      "linkyMode": 7,
+      "currentTarif": "H PLEINE/CREUSE"
+     }
+    },
+    "reportings": [
+     {
+      "cluster": 1794,
+      "attribute": 32,
+      "type": 66,
+      "min": 60,
+      "max": 900,
+      "change": 1
+     },
+     {
+      "cluster": 1794,
+      "attribute": 0,
+      "type": 37,
+      "min": 60,
+      "max": 900,
+      "change": 100
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "options",
+    "options": {
+     "measurement_poll_chunk": 3
+    }
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Configure reporting failed",
+      "status": 134
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "ZLinky_TIC",
+  "model_id": "ZLinky_TIC",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1794,
+     2817,
+     2820,
+     65382
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "options",
+    "options": {
+     "tarif": "Standard - TEMPO",
+     "linky_mode": "standard"
+    }
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "ZIGBEE_ERL",
+  "model_id": "ZIGBEE_ERL",
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     10,
+     1794,
+     1795,
+     1805,
+     2817,
+     2820
+    ],
+    "attributes": {
+     "seMetering": {
+      "linkyModeOfOperation": 0
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "linkyModeOfOperation": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "receive",
+    "cluster": "seMeterIdentification",
+    "type": "attributeReport",
+    "data": {
+     "pod": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      48,
+      49,
+      50,
+      51,
+      52,
+      0,
+      0,
+      32,
+      32
+     ],
+     "companyName": [
+      69,
+      68,
+      70,
+      32,
+      9
+     ],
+     "meterTypeId": 1,
+     "availablePower": 9000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "attributeReport",
+    "data": {
+     "linkyPeakPeriodStatus": 155,
+     "peakStartTime": 820000000,
+     "peakEndTime": 0,
+     "auxSwitch1Label": [
+      67,
+      104,
+      97,
+      117,
+      102,
+      102,
+      101,
+      45,
+      101,
+      97,
+      117,
+      0
+     ],
+     "currentTierLabel": [
+      72,
+      67,
+      32,
+      66,
+      76,
+      69,
+      85
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genTime",
+    "type": "attributeReport",
+    "data": {
+     "time": 851700000,
+     "dstStart": 4294967295,
+     "timeZone": 3600
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "extendedStatus": {
+      "bigint": "81985529216486895"
+     },
+     "currentSummDelivered": 12345,
+     "siteId": [
+      83,
+      73,
+      84,
+      69,
+      32,
+      49,
+      32,
+      32
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "extendedStatus": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "get_profile",
+    "value": {
+     "interval_channel": 1,
+     "number_of_periods": 4,
+     "end_time": 851700000
+    }
+   },
+   {
+    "do": "set",
+    "key": "get_snapshot",
+    "value": {
+     "cause": 4294967295,
+     "latest_end_time": 851700000
+    }
+   },
+   {
+    "do": "set",
+    "key": "get_sampled_data",
+    "value": {
+     "sample_id": 2
+    }
+   },
+   {
+    "do": "set",
+    "key": "get_schedule",
+    "value": {
+     "number_of_schedules": 2
+    }
+   },
+   {
+    "do": "set",
+    "key": "get_day_profile",
+    "value": {
+     "day_id": 3
+    }
+   },
+   {
+    "do": "set",
+    "key": "get_schedule_cancellation",
+    "value": "send"
+   },
+   {
+    "do": "set",
+    "key": "get_last_message",
+    "value": "send"
+   },
+   {
+    "do": "set",
+    "key": "confirm_message",
+    "value": {
+     "message_id": 7,
+     "confirmation_time": 851700100
+    }
+   },
+   {
+    "do": "get",
+    "key": "extended_status"
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 4,
+     "time": 851700000,
+     "totalSnapshotsFound": 1,
+     "commandIndex": 1,
+     "totalNumberOfCommands": 2,
+     "cause": 65536,
+     "payloadType": 0,
+     "subPayload": [
+      13,
+      12,
+      11,
+      10,
+      0,
+      0,
+      44,
+      1,
+      0,
+      0,
+      32,
+      198,
+      195,
+      50,
+      88,
+      2,
+      0,
+      0,
+      32,
+      198,
+      195,
+      50,
+      53,
+      2,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      255,
+      255,
+      255,
+      255,
+      255,
+      255
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 4,
+     "time": 851700000,
+     "totalSnapshotsFound": 1,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 2,
+     "cause": 65536,
+     "payloadType": 0,
+     "subPayload": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 4,
+     "time": 851700000,
+     "totalSnapshotsFound": 1,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 1,
+     "cause": 16,
+     "payloadType": 5,
+     "subPayload": [
+      255,
+      255,
+      255,
+      255,
+      255,
+      255,
+      2,
+      16,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 4,
+     "time": 851700000,
+     "totalSnapshotsFound": 1,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 3,
+     "cause": 2147483648,
+     "payloadType": 0,
+     "subPayload": [
+      1
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 5,
+     "time": 0,
+     "totalSnapshotsFound": 2,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 1,
+     "cause": 2147483648,
+     "payloadType": 4,
+     "subPayload": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 5,
+     "time": 0,
+     "totalSnapshotsFound": 2,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 1,
+     "cause": 0,
+     "payloadType": 128
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandPublishSnapshot",
+    "data": {
+     "id": 6,
+     "time": 4294967295,
+     "totalSnapshotsFound": 1,
+     "cause": 1048576,
+     "payloadType": 3,
+     "subPayload": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandPublishSchedule",
+    "data": {
+     "providerId": 0,
+     "issuerEventId": 5,
+     "scheduleId": 7,
+     "dayId": 3,
+     "startTime": 851700000,
+     "scheduleType": 0,
+     "scheduleTimeReference": 2,
+     "scheduleName": [
+      84,
+      69,
+      77,
+      80,
+      79
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandPublishSchedule",
+    "data": {
+     "providerId": 0,
+     "issuerEventId": 5,
+     "scheduleId": 7,
+     "dayId": 3,
+     "startTime": 0,
+     "scheduleType": 9,
+     "scheduleTimeReference": 7,
+     "scheduleName": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandPublishDayProfile",
+    "data": {
+     "providerId": 0,
+     "issuerEventId": 5,
+     "dayId": 3,
+     "totalNumberOfScheduleEntries": 3,
+     "commandIndex": 1,
+     "totalNumberOfCommands": 2,
+     "scheduleType": 0,
+     "dayScheduleEntries": [
+      40,
+      5,
+      1,
+      0,
+      0
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandPublishDayProfile",
+    "data": {
+     "providerId": 0,
+     "issuerEventId": 5,
+     "dayId": 3,
+     "totalNumberOfScheduleEntries": 3,
+     "commandIndex": 0,
+     "totalNumberOfCommands": 2,
+     "scheduleType": 255,
+     "dayScheduleEntries": [
+      0,
+      0,
+      1,
+      128,
+      104,
+      1,
+      2,
+      5
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandCancelSchedule",
+    "data": {
+     "providerId": 0,
+     "scheduleId": 7,
+     "scheduleType": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "dailySchedule",
+    "type": "commandCancelAllSchedules",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMessaging",
+    "type": "commandDisplayMessage",
+    "data": {
+     "messageId": 9,
+     "messageControl": 0,
+     "startTime": 0,
+     "message": [
+      67,
+      111,
+      117,
+      112,
+      117,
+      114,
+      101,
+      32,
+      233,
+      0,
+      32
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMessaging",
+    "type": "commandDisplayMessage",
+    "data": {
+     "messageId": 10,
+     "messageControl": 1,
+     "startTime": 851700000,
+     "durationInMinutes": 30,
+     "message": [
+      79,
+      75
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMessaging",
+    "type": "commandCancelMessage",
+    "data": {
+     "messageId": 10,
+     "messageControl": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "ZIGBEE_ERL",
+  "model_id": "ZIGBEE_ERL",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     10,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "set",
+    "key": "get_profile",
+    "value": "now"
+   },
+   {
+    "do": "set",
+    "key": "get_snapshot",
+    "value": [
+     1,
+     2
+    ]
+   },
+   {
+    "do": "set",
+    "key": "confirm_message",
+    "value": {}
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandGetProfileRsp",
+    "data": {
+     "endTime": 851700000,
+     "status": 0,
+     "profileIntervalPeriod": 2,
+     "numberOfPeriodsDelivered": 3,
+     "intervals": [
+      1,
+      2,
+      3
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandGetProfileRsp",
+    "data": {
+     "endTime": 0,
+     "status": 9,
+     "profileIntervalPeriod": 8,
+     "numberOfPeriodsDelivered": 0,
+     "intervals": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "commandGetSampledDataRsp",
+    "data": {
+     "id": 1,
+     "startTime": 851700000,
+     "type": 4,
+     "requestInterval": 60,
+     "numberOfSamples": 2,
+     "samples": [
+      100,
+      200
+     ]
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "TICMeter",
+  "model_id": "TICMeter",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1794,
+     2817,
+     2820,
+     65346
+    ],
+    "attributes": {
+     "manuSpecificGmmts": {
+      "ticMode": 1,
+      "elecMode": 0,
+      "contractType": "HCHP"
+     }
+    },
+    "reportings": [
+     {
+      "cluster": 65346,
+      "attribute": 4,
+      "type": 33,
+      "min": 10,
+      "max": 600,
+      "change": 1
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll",
+    "index": 0
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificGmmts",
+    "type": "attributeReport",
+    "data": {
+     "ticMode": 0,
+     "contractType": "BASE",
+     "uptime": 123456,
+     "date": 1798380000,
+     "startEJP1": 0,
+     "refreshRate": 120
+    },
+    "endpoint": 1,
+    "differs": {
+     "exposes_changed": 1
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsCurrent": 5,
+     "apparentPower": 1200,
+     "65280": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 123456,
+     "currentTier1SummDelivered": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificGmmts",
+    "type": "attributeReport",
+    "data": {
+     "ticMode": 0,
+     "date": "x",
+     "elecMode": 7,
+     "stopEJP2": 1751358600
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "options",
+    "options": {
+     "contract_type": "TEMPO",
+     "translation": "ENGLISH",
+     "producer": "ON",
+     "linky_elec": "TRIPHASE"
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "poll",
+    "index": 0,
+    "answers": [
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     },
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "refresh_rate",
+    "value": 300
+   },
+   {
+    "do": "set",
+    "key": "refresh_rate",
+    "value": 70000
+   },
+   {
+    "do": "get",
+    "key": "uptime"
+   },
+   {
+    "do": "get",
+    "key": "refresh_rate"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificGmmts",
+    "type": "attributeReport",
+    "data": {
+     "powerInjected": 500
+    },
+    "endpoint": 1,
+    "differs": {
+     "exposes_changed": 1
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "tic_mode": "STANDARD",
+     "contract_type": "AUTO",
+     "producer": "OFF"
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Status 'UNSUPPORTED_ATTRIBUTE'",
+      "status": 134
+     },
+     {
+      "error": "Status 'INVALID_DATA_TYPE'",
+      "status": 141
+     }
+    ]
+   }
+  ]
  }
 ]

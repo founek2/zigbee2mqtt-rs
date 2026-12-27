@@ -631,7 +631,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 `delete msg.data.<attr>` in a converter listed before the others → `fz::remove_attributes(cluster,
 types, ["attr", ..])`: the converters after it see the message without those attributes.
 
-Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()` (power, energy, produced energy and the tier sums),
+Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()` (power, energy, produced energy and the tier sums), `fz::meter_identification()`,
 `fz::device_temperature()`, `fz::temperature()`, `fz::humidity()` (`tz::temperature()`, `tz::humidity()`: get only), `tz::occupancy_timeout()`, `fz::battery()` /
 `fz::battery(#{ voltage_to_percentage, dont_divide_percentage })` (`voltage_to_percentage`: `#{ min, max }`
 or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz::ias_contact_alarm_1()`,
@@ -760,7 +760,11 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   sent. `new Date(ms).toISOString()` → `date_iso(ms)` (`2026-12-15T08:30:00.000Z`; NaN or a
   time beyond JavaScript's range throws `Invalid time value`), `new Date().toISOString()` →
   `date_iso()`. `utils.toLocalISOString(new Date(ms))` → `date_local_iso(ms)`
-  (`2026-12-15T09:30:00+01:00`, the local zone), `date_local_iso()` for now. A time kept for later (`globalStore.putValue(ep, "start", Date.now())`) is
+  (`2026-12-15T09:30:00+01:00`, the local zone), `date_local_iso()` for now; a time in a named zone
+  (`new Date(ms).toLocaleString("fr-FR", {timeZone: "Europe/Paris"})` and the like) →
+  `date_local_iso(ms, "Europe/Paris")` (an IANA name, daylight saving included; an unknown name
+  throws `Invalid time zone specified: <zone>`), the fields then picked from the text
+  (`crates/devices/definitions/gammatroniques/ticmeter.rhai`). A time kept for later (`globalStore.putValue(ep, "start", Date.now())`) is
   `store_put(meta, "start_" + msg.endpoint, date_now())`; a herdsman timer that only counts
   or forgets something is a stored time compared with `date_now()` on the next message
   (`crates/devices/definitions/echostar/sage206612.rhai`).
@@ -893,7 +897,8 @@ becomes
   the closure runs after the read with the values (attribute name → value) and returns like
   `convert_set`; its state is published as the converter's. Options (third argument):
   `on_failure: "continue"` runs it without values when the read fails (`try { await read } catch
-  {}`; default `"fail"`, the error fails the `/set`), `group: "member"` reads the group's member
+  {}`; default `"fail"`, the error fails the `/set`; the closure then gets the error's text as
+  `meta.error`, `catch (e) {.. e.message ..}`), `group: "member"` reads the group's member
   device (`utils.getEntityOrFirstGroupMember`; default `"multicast"`: the group gets the read
   and the closure no values). Use it only where herdsman awaits a read; a read whose result
   nothing in the converter uses stays a plain `zcl::read`.
@@ -993,6 +998,9 @@ options counts from 1970. The data type `"utc"` is herdsman's `UTC`.
 | A loop retrying steps (`while (retryCount < 3) { try { ..; break } catch (error) { retryCount++; logger.warning(..); await utils.sleep(2000 * retryCount) } }`) | `zcl::retry(3, 2000, [actions], #{ growing_pause: true, warn: "Configure attempt {attempt} failed: {error}", exhausted: "Failed to configure device after {attempts} attempts" })`: all `actions` again after the pause (n times `2000` after the n-th failure with `growing_pause`), the last failure is the result; without options a fixed pause and no logs (`crates/devices/definitions/sunricher/sr_zg9093trv.rhai`) |
 | `await utils.sleep(ms)` in configure | `zcl::wait(ms)` |
 | A configure step whose values are taken when it runs (`ep.write("genTime", {time: Date.now() ..})`) | `zcl::computed(\|meta\| [actions])`: the closure runs when the step is reached, with the device's `meta` and the coordinator's IEEE address as `meta.coordinator` (`coordinatorEndpoint.deviceIeeeAddress`, `crates/devices/definitions/owon/slc631.rhai`) (`crates/devices/definitions/heiman/base/air_quality.rhai`) |
+| `for (const r of endpoint.configuredReportings) ..` (reportings recorded when the step runs) | inside `zcl::computed`: `meta.device.get_endpoint(1).configured_reportings`, records `#{ cluster, attribute, min, max, change }` by name (an unknown attribute by its ID) (`crates/devices/definitions/lixee/zlinky_tic.rhai`) |
+| `await Promise.allSettled([..requests])` and then throwing the first rejection | `zcl::all_settled([actions])`: every action runs, then the first failure (if any) is the result |
+| `await ep.readReportingConfig(cluster, [{attribute: "a"}, ..])` | `zcl::read_reporting_config(cluster, ["a", ..], #{ endpoint: 1 })`: Read Reporting Configuration; the answered configurations are recorded in the database like herdsman's |
 | `if ([..].includes(device.manufacturerName) \|\| [..].includes(device.applicationVersion)) {..} else {..}` | `zcl::if_device(#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }, [actions], [otherwise])` (any listed value matches; nest for "and") |
 | `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
 | `publish({...})` in a converter (several payloads from one message) | `zcl::publish_before(#{...})` from a responder: published right away, in order, before the converters' payload of the message, calibrated and rounded like it (`crates/devices/definitions/candeo/c_zb_sr5br.rhai`) |

@@ -123,6 +123,10 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             manufacturer_code,
             ..
         }) => {
+            // a cluster herdsman's converter gave by ID is a number there
+            let cluster = cluster
+                .parse::<u16>()
+                .map_or_else(|_| json!(cluster), |id| json!(id));
             let mut out = json!({"read": cluster, "attributes": attributes});
             if let Some(code) = manufacturer_code {
                 out["options"] = json!({"manufacturerCode": code});
@@ -242,6 +246,11 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             }
             out
         }
+        Action::Zcl(ZclAction::ReadReportingConfig {
+            cluster,
+            attributes,
+            ..
+        }) => json!({"read_reporting_config": cluster, "attributes": attributes}),
         Action::WithOptions { options, action } => with_options(
             action_json(def, &Action::Zcl((**action).clone()), with_seq),
             options,

@@ -11,7 +11,7 @@ use crate::{Action, Payload, ReadThen, SetResult, ZclAction, ZclOptions};
 /// `zcl::read_then(zcl::read(..), |values, meta| .., #{ on_failure, group })`: the closure gets
 /// the values read and returns like a `/set` converter (`#{ actions, state }`, actions or
 /// `()`). `on_failure: "continue"` runs it without values when the read fails (herdsman
-/// `try { await read } catch { }`); `group: "member"` reads a group's member (herdsman
+/// `try { await read } catch { }`), the error in `meta.error`; `group: "member"` reads a group's member (herdsman
 /// `getEntityOrFirstGroupMember`) instead of the group, which answers nothing.
 fn read_then(read: Action, then: FnPtr, opts: &Map) -> RhaiResult<Action> {
     let (read, options) = match read {
@@ -22,8 +22,10 @@ fn read_then(read: Action, then: FnPtr, opts: &Map) -> RhaiResult<Action> {
         _ => return err("read_then: the first argument must be zcl::read(..)"),
     };
     let closure = closure_of(then)?;
-    let mut r =
-        ReadThen::new(read, move |values, meta| closure.call_then(values, meta)).options(options);
+    let mut r = ReadThen::with_cx(Some(read), move |cx| {
+        closure.call_then(cx.values, cx.meta, cx.error)
+    })
+    .options(options);
     match opts.get("on_failure").map(ToString::to_string).as_deref() {
         None | Some("fail") => {}
         Some("continue") => r = r.optional(),

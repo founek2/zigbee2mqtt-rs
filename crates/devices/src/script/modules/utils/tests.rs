@@ -103,18 +103,34 @@ fn date_iso() {
     );
     assert_eq!(eval("date_iso(-1)"), Ok(json!("1969-12-31T23:59:59.999Z")));
     assert!(eval("date_iso(9e15)").is_err());
+    // `new Date(NaN).toISOString()`: NaN is no time, not 1970
+    assert!(eval(r#"date_iso(js_number("x"))"#).is_err());
     assert!(eval(r#"date_iso("x")"#).is_err());
     assert!(eval("date_iso()").unwrap().as_str().unwrap().ends_with('Z'));
 }
 
-/// `utils.toLocalISOString(new Date(ms))`: the local time and its offset.
+/// `utils.toLocalISOString(new Date(ms))`: the local time and its offset; with a zone, the time
+/// there (2025-12-15T08:30:00.123Z, 2025-07-01T08:30:00Z).
 #[test]
 fn date_local_iso() {
-    let t = chrono::DateTime::from_timestamp_millis(1_765_787_400_123).unwrap();
-    let local = t.with_timezone(&chrono::Local);
-    let expected = local.format("%Y-%m-%dT%H:%M:%S%:z").to_string();
-    assert_eq!(eval("date_local_iso(1765787400123)"), Ok(json!(expected)));
+    let local = model::util::with_utc_offset(-5400, || eval("date_local_iso(1765787400123)"));
+    assert_eq!(local, Ok(json!("2025-12-15T07:00:00-01:30")));
     assert!(eval("date_local_iso(9e15)").is_err());
+    assert!(eval(r#"date_local_iso(js_number("x"), "Europe/Paris")"#).is_err());
+    let paris = |ms: &str| eval(&format!(r#"date_local_iso({ms}, "Europe/Paris")"#));
+    assert_eq!(
+        paris("1765787400123"),
+        Ok(json!("2025-12-15T09:30:00+01:00"))
+    );
+    assert_eq!(
+        paris("1751358600000"),
+        Ok(json!("2025-07-01T10:30:00+02:00"))
+    );
+    let unknown = eval(r#"date_local_iso(0, "Europe/Nowhere")"#).unwrap_err();
+    assert!(
+        unknown.contains("Invalid time zone specified: Europe/Nowhere"),
+        "{unknown}"
+    );
     let now = eval("date_local_iso()").unwrap();
     assert_eq!(
         now.as_str().unwrap().len(),

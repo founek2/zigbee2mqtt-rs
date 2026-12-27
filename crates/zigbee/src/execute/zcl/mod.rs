@@ -173,6 +173,7 @@ impl Zigbee {
             | ZclAction::Unbind { .. }
             | ZclAction::WriteStructured { .. }
             | ZclAction::ConfigureReporting { .. }
+            | ZclAction::ReadReportingConfig { .. }
             | ZclAction::SaveAttributes { .. }
             | ZclAction::Report { .. }
             | ZclAction::Broadcast { .. }
@@ -301,6 +302,15 @@ impl Zigbee {
             } => {
                 self.zcl_configure_reporting(&t, items, *manufacturer_code)
                     .await?;
+            }
+            ZclAction::ReadReportingConfig { attributes, .. } => {
+                // herdsman's default direction, attributes the device reports
+                let attributes: Vec<_> = attributes.iter().map(|a| (a.clone(), 0)).collect();
+                let cluster = t.cluster.to_string();
+                let records =
+                    (self.read_reporting_config(ieee, t.endpoint, &cluster, &attributes, None))
+                        .await?;
+                tracing::debug!("{ieee}: reporting configuration of {cluster}: {records:?}");
             }
             ZclAction::Response { answer, .. } => self.zcl_respond(&t, answer).await?,
         }

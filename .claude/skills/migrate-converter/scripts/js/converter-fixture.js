@@ -43,9 +43,12 @@
 // manuSpecificTuya `commandDataReport` unless it names another cluster or type), `{"do": "event", "event":
 // "start" | "announce" | "joined" | "network_address" | "interviewed"}`, `{"do": "options", "options"}`
 // (the user changes them), `{"do": "poll", "index"}`, `{"do": "timer",
-// "index"}` (a pending timer, when its time comes) and `{"do": "exposes"}`, each with the time
+// "index"}` (a pending timer, when its time comes) and `{"do": "exposes"}`; a pause a step
+// awaits (`utils.sleep`, `new Promise((r) => setTimeout(r, ms))`) is over at once. Each step has the time
 // it comes `after` the step before (ms) and the `answers` to its requests (values read,
-// `{"error": "..", "status": 134}` for one that fails; without one a request succeeds). Such a
+// `{"error": "..", "status": 134}` for one that fails; without one a request succeeds), and
+// `differs`, fields of what it gives that differ from herdsman on purpose (`{"exposes_changed": 1}`:
+// the replay expects these instead; say why in the device's notes). Such a
 // device gives its `endpoints` by ID: `{"clusters": [0], "outputs": [6], "binds": [64704], "reportings":
 // [{"cluster", "attribute", "type", "min", "max", "change", "code"}], "attributes":
 // {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached), and
@@ -55,6 +58,8 @@
 // step after which the device has other endpoints (`device.endpoints.splice`) records them.
 // A 64-bit value is `{"bigint": "123"}`, in the spec and in what is recorded.
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
+// The local time is UTC's, whatever the machine's zone: the replays fix theirs to UTC too
+process.env.TZ = 'UTC';
 const fs = require('node:fs');
 const hc = require('zigbee-herdsman-converters');
 const { parse } = require('./lib/args');

@@ -241,6 +241,10 @@ pub enum Action {
         actions: Vec<Action>,
         fallback: Vec<Action>,
     },
+    /// Every one of `actions`, also after one failed; then the first failure, if any, is the
+    /// result (herdsman `(await Promise.allSettled(..)).filter(rejected).forEach((e) => { throw
+    /// e.reason })`, the requests sent one after another).
+    AllSettled(Vec<Action>),
     /// `actions` in order, all of them again after `pause_ms` when one fails, at most `attempts`
     /// times; the last failure is the result (herdsman loops like Shelly's `rpcSendWithRetry`).
     /// `options` grow the pause and log the failures ([`Action::retry`] has none).
@@ -454,6 +458,7 @@ impl Action {
                 actions: all(actions, &mut f),
                 fallback: all(fallback, &mut f),
             },
+            Action::AllSettled(actions) => Action::AllSettled(all(actions, &mut f)),
             Action::Retry {
                 attempts,
                 pause_ms,

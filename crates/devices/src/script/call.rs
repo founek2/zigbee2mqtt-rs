@@ -64,6 +64,30 @@ fn with_cached_attributes(json: &mut Json, device: &DeviceRecord) {
     }
 }
 
+/// herdsman `endpoint.configuredReportings` on each endpoint of a `device` map: `#{ cluster,
+/// attribute, min, max, change }`, the cluster and the attribute by name (an attribute neither
+/// herdsman nor the definition knows by its ID).
+fn with_reportings(json: &mut Json, device: &DeviceRecord, clusters: &protocol::zcl::Clusters) {
+    let endpoints = json["endpoints"].as_array_mut();
+    for (ep, id) in endpoints.into_iter().flatten().zip(&device.ep_list) {
+        let records = device
+            .endpoint(*id)
+            .map(|e| e.configured_reportings.as_slice());
+        let reportings = records.unwrap_or_default().iter().map(|r| {
+            let code = r.extra.get("manufacturerCode").and_then(Json::as_u64);
+            let code = code.and_then(|c| u16::try_from(c).ok());
+            serde_json::json!({
+                "cluster": clusters.cluster_name(r.cluster),
+                "attribute": clusters.attribute_name(r.cluster, r.attribute, code),
+                "min": r.min,
+                "max": r.max,
+                "change": r.change,
+            })
+        });
+        ep["configured_reportings"] = Json::Array(reportings.collect());
+    }
+}
+
 fn cached_attributes(device: &DeviceRecord, endpoint: u8) -> Json {
     let clusters = device.endpoint(endpoint).map(|e| &e.clusters);
     let attributes = clusters
@@ -457,10 +481,20 @@ impl ScriptClosure {
     }
 
     /// Calls the continuation of a `zcl::read_then`, `|values, meta|`, which returns like a
-    /// `/set` converter. Native converters can't be called from it either.
-    pub fn call_then(&self, values: &Payload, meta: &Meta) -> Result<SetResult> {
+    /// `/set` converter; `meta.error` is the error of a read that failed (`on_failure:
+    /// "continue"`). Native converters can't be called from it either.
+    pub fn call_then(
+        &self,
+        values: &Payload,
+        meta: &Meta,
+        error: Option<&str>,
+    ) -> Result<SetResult> {
         let values = to_dyn(&Json::Object(values.clone()));
-        set_result(self.call(vec![values, meta_dyn(meta)])?)
+        let mut meta = meta_map(meta);
+        if let Some(error) = error {
+            meta.set("error", error);
+        }
+        set_result(self.call(vec![values, to_dyn(&Json::Object(meta))])?)
     }
 
     /// Calls the closure of a `zcl::computed`, `|meta|` (with the coordinator's address), which
@@ -468,9 +502,11 @@ impl ScriptClosure {
     pub fn call_computed(&self, meta: &Meta, coordinator: Ieee) -> Result<Vec<Action>> {
         let mut map = meta_map(meta);
         map.set("coordinator", serde_json::json!(coordinator));
-        // `cluster_attribute_value(meta.device.get_endpoint(1), ..)`, as in an exposes function
+        // `cluster_attribute_value(meta.device.get_endpoint(1), ..)`, as in an exposes function,
+        // and each endpoint's `configured_reportings`
         if let Some(device) = map.get_mut("device") {
             with_cached_attributes(device, meta.device);
+            with_reportings(device, meta.device, &meta.clusters);
         }
         actions(self.call(vec![to_dyn(&Json::Object(map))])?)
     }

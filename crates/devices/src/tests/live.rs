@@ -230,6 +230,28 @@ impl Live {
                 }
             }
             Action::Optional(action) => drop(self.run(std::slice::from_ref(action))),
+            Action::AllSettled(actions) => {
+                let mut first = None;
+                for a in actions {
+                    if let Err(e) = self.run_one(a) {
+                        first.get_or_insert(e);
+                    }
+                }
+                if let Some(e) = first {
+                    return Err(e);
+                }
+            }
+            // a failure with a listed ZCL status runs its handler instead
+            Action::OnStatus { actions, on_status } => {
+                if let Err(e) = self.run(actions) {
+                    let status = e.downcast_ref::<Failed>().and_then(|f| f.1);
+                    let handler = on_status.iter().find(|(code, _)| Some(*code) == status);
+                    return match handler {
+                        Some((_, handler)) => self.run(handler),
+                        None => Err(e),
+                    };
+                }
+            }
             Action::Serialized { actions, .. } => return self.run(actions),
             Action::SetDeviceField { field, value, .. } => self.set_field(field, value),
             Action::CacheState(payload) => self.state.extend(payload.clone()),

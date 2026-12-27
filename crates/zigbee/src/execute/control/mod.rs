@@ -25,6 +25,26 @@ impl Zigbee {
         Ok(state)
     }
 
+    /// [`Action::AllSettled`]: every action runs; the first failure is the result.
+    pub(super) async fn execute_all_settled(
+        self: &Arc<Self>,
+        target: &Target,
+        actions: &[Action],
+    ) -> Result<Payload> {
+        let mut state = Payload::new();
+        let mut first = None;
+        for a in actions {
+            match self.execute_boxed(target, a).await {
+                Ok(s) => state.extend(s),
+                Err(e) => {
+                    tracing::debug!("{target}: step failed, the others go on: {e:#}");
+                    first.get_or_insert(e);
+                }
+            }
+        }
+        first.map_or(Ok(state), Err)
+    }
+
     /// [`Action::Try`]: when an action fails, the fallback runs instead of the rest. A
     /// fallback's [`Action::Fail`] ends it with that error (`{error}`: the one caught).
     pub(super) async fn execute_try(
