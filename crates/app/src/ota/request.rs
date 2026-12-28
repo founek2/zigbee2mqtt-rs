@@ -246,8 +246,9 @@ impl Worker {
         }
     }
 
-    /// herdsman `unscheduleOta`; an image uploaded for the schedule (below `<data>/ota`) is
-    /// deleted.
+    /// herdsman `unscheduleOta`; an image uploaded for the schedule (a file in `<data>/ota`) is
+    /// deleted. Stricter than zigbee2mqtt on purpose: it deletes any path that begins with
+    /// `<data>/ota`, so `<data>/ota/../database.db` too.
     pub(super) async fn unschedule(&self, ieee: Ieee) {
         let scheduled = self
             .cx
@@ -257,7 +258,7 @@ impl Worker {
             let uploaded = source
                 .url
                 .as_deref()
-                .filter(|url| Path::new(url).starts_with(self.data_dir.join("ota")));
+                .filter(|url| Path::new(url).parent() == Some(&self.data_dir.join("ota")));
             if let Some(path) = uploaded {
                 let _ = tokio::fs::remove_file(path).await;
             }
