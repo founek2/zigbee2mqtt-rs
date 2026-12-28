@@ -61,4 +61,6 @@ itself. Entries of your index win over the zigbee-OTA index. The index location 
 * Unlike zigbee2mqtt, zigbee2mqtt-rs doesn't check for new versions when a device asks for one
   (`disable_automatic_update_check` is `true` by default). Set it to `false` to see available updates without
   pressing **Check**.
+* The download of an index or an image is given up after five minutes, so a web server that doesn't answer can't
+  block further updates of the device.
 * OTA updates have been tested against a simulated device only so far.
