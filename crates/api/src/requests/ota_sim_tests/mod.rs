@@ -258,6 +258,18 @@ async fn ota_scheduled_update_end_to_end() {
     assert_eq!(scheduled(), None);
     assert_eq!(c.state(IEEE)["update"]["state"], "idle");
 
+    // only an uploaded image is deleted, not a file elsewhere whose path begins with <data>/ota
+    // (zigbee2mqtt deletes that one)
+    let other = s.dir.join("other.txt");
+    std::fs::write(&other, "stays").unwrap();
+    let path = s.dir.join("ota/../other.txt");
+    let schedule = json!({"id": IEEE, "url": path.to_str().unwrap()});
+    for (request, payload) in [("schedule", &schedule), ("unschedule", &json!(IEEE))] {
+        let topic = format!("device/ota_update/{request}");
+        (ota_test_request(ota, IEEE, &topic, payload).await).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "stays");
+
     // a scheduled downgrade without a url falls back to the definition's zigbee-OTA
     let r = ota_test_request(
         ota,
