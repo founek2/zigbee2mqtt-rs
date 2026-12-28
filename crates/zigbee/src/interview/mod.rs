@@ -210,10 +210,10 @@ impl Zigbee {
             let this = self.clone();
             let poll = poll.clone();
             let task = self.tasks.spawn(async move {
-                let mut tick = tokio::time::interval(Duration::from_secs(secs));
-                tick.tick().await; // first tick is immediate
                 loop {
-                    tick.tick().await;
+                    // from the end of a poll (herdsman-converters sets the next timer there), so one
+                    // that takes longer than the interval isn't followed by those it missed
+                    tokio::time::sleep(Duration::from_secs(secs)).await;
                     if this.device(ieee).is_none() {
                         break;
                     }
@@ -250,21 +250,24 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use devices::PayloadExt;
+    use devices::{Action, DefinitionBody, PayloadExt, Poll};
+
+    /// The record of a Nous DZ plug (TS011F `_TZ3000_2iiimqs9`), polled every 60 s by default.
+    fn plug(ieee: Ieee) -> serde_json::Value {
+        json!({
+            "id": 2, "type": "Router", "ieeeAddr": ieee, "nwkAddr": 0x1234,
+            "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F", "epList": [1],
+            "endpoints": {}, "interviewCompleted": true, "meta": {}
+        })
+    }
 
     /// herdsman-converters `poll`: a restart takes the device's current
     /// `measurement_poll_interval`, `-1` stops it, and so does disabling the device; a second
     /// start replaces the running poll.
     #[tokio::test]
     async fn poll_follows_the_poll_interval_option() {
-        // a Nous DZ plug (TS011F `_TZ3000_2iiimqs9`), polled every 60 s by default
         let ieee = Ieee(0xa4c1_3800_0000_0001);
-        let record = json!({
-            "id": 2, "type": "Router", "ieeeAddr": ieee, "nwkAddr": 0x1234,
-            "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F", "epList": [1],
-            "endpoints": {}, "interviewCompleted": true, "meta": {}
-        });
-        let (z, host) = crate::test_support::test_core("polls", &[record]);
+        let (z, host) = crate::test_support::test_core("polls", &[plug(ieee)]);
         let polls = || z.timers.pending(EntityId::Device(ieee));
         z.start_devices();
         assert_eq!(polls(), 1);
@@ -289,6 +292,56 @@ mod tests {
         assert_eq!(polls(), 0, "a disabled device isn't polled");
     }
 
+    /// herdsman-converters `poll` sets the next timer after `await args.poll(..)`: the interval
+    /// counts from the end of a poll, so one that takes longer isn't followed by those it missed.
+    #[tokio::test(start_paused = true)]
+    async fn the_poll_interval_counts_from_the_end_of_a_poll() {
+        let ieee = Ieee(0xa4c1_3800_0000_0001);
+        let (z, host) = crate::test_support::test_core("slow-poll", &[plug(ieee)]);
+        let publish = |at: &str| {
+            let mut state = Payload::new();
+            state.set("poll", json!(at));
+            Action::PublishState(state)
+        };
+        // every 10 s, and a poll takes 35 s
+        let poll = Poll {
+            interval_secs: 10,
+            option: None,
+            actions: vec![
+                publish("start"),
+                Action::Wait { ms: 35_000 },
+                publish("end"),
+            ],
+        };
+        let def = z.device(ieee).and_then(|d| z.definition_for(&d)).unwrap();
+        let body = DefinitionBody {
+            poll: vec![poll],
+            ..DefinitionBody::default()
+        };
+        let def = Definition {
+            body: Arc::new(body),
+            ..Definition::clone(&def)
+        };
+        z.start_polls(ieee, &def);
+        // looks between the seconds
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let mut seen = vec![];
+        for second in 0..105 {
+            for (_, state) in host.take_published() {
+                seen.push((second, state["poll"].clone()));
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        let expected = [
+            (10, "start"),
+            (45, "end"),
+            (55, "start"),
+            (90, "end"),
+            (100, "start"),
+        ];
+        assert_eq!(seen, expected.map(|(second, at)| (second, json!(at))));
+    }
+
     /// herdsman `device.interview()` from device code (Sunricher's `configureReadModelID`) is
     /// the interview alone: zigbee2mqtt sees no interview events, and it fails while another
     /// interview of the device runs.
@@ -302,7 +355,7 @@ mod tests {
             "interviewCompleted": false, "meta": {}
         });
         let (z, host) = crate::test_support::test_core("interview-action", &[record]);
-        let interview = devices::Action::Interview {
+        let interview = Action::Interview {
             ignore_cache: false,
         };
         let target = crate::Target::Device(ieee);
