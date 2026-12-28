@@ -8,9 +8,11 @@
 pub mod buffer;
 mod radix;
 mod stringify;
+mod text;
 
 pub use radix::{parse_int_radix, to_string_radix};
 pub use stringify::{stable_stringify, stable_stringify_str, stringify};
+pub use text::pad_start;
 
 use serde_json::Value as Json;
 

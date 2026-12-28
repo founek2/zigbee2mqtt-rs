@@ -100,6 +100,14 @@ pub(super) fn register(engine: &mut Engine) {
     engine.register_fn("js_string", |value: Dynamic| -> String {
         js_string(&value)
     });
+    // `text.padStart(width, fill)` (" " without `fill`), lengths in UTF-16 code units:
+    // `js_string(n).pad_start(2, "0")` is `String(n).padStart(2, "0")`
+    engine.register_fn("pad_start", |text: &str, width: i64, fill: &str| {
+        js::pad_start(text, usize::try_from(width).unwrap_or(0), fill)
+    });
+    engine.register_fn("pad_start", |text: &str, width: i64| {
+        js::pad_start(text, usize::try_from(width).unwrap_or(0), " ")
+    });
     // `list.join(separator)`
     engine.register_fn("join", |list: Array, separator: &str| -> String {
         let text = |v: &Dynamic| {

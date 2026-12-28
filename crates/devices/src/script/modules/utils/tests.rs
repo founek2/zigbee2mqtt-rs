@@ -397,3 +397,30 @@ fn regular_expressions_like_javascript() {
     let err = eval(r#"regex_test("a", "a", "g")"#).unwrap_err();
     assert!(err.contains("Invalid flags 'g'"), "{err}");
 }
+
+/// `String(v).padStart(2, "0")` and `v.toString(16).padStart(4, "0")` (values from Node): a
+/// negative or fractional value keeps its sign and decimals, and `padStart` without a fill pads
+/// with spaces
+#[test]
+fn pad_start() {
+    let script = r#"[
+        js_string(5).pad_start(2, "0"), js_string(-5).pad_start(2, "0"),
+        js_string(2.5).pad_start(2, "0"), js_string(10.0).pad_start(2, "0"),
+        js_string(255, 16).pad_start(4, "0"), "abc".pad_start(10, "foo"), "7".pad_start(3),
+        "abc".pad_start(-1, "0"), "abc".pad_start(5, "")
+    ]"#;
+    assert_eq!(
+        eval(script),
+        Ok(json!([
+            "05",
+            "-5",
+            "2.5",
+            "10",
+            "00ff",
+            "foofoofabc",
+            "  7",
+            "abc",
+            "abc"
+        ]))
+    );
+}

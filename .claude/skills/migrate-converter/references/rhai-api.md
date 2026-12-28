@@ -836,7 +836,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `js_parse_float(v)` (NaN when `v`
   doesn't start with an integer; Rhai's `parse_int` throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
   `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →
-  `js_string(v)` (`8`, not `8.0`). `${v}` of a value that may be missing → `js_text(v)`
+  `js_string(v)` (`8`, not `8.0`); `String(v).padStart(2, "0")` → `js_string(v).pad_start(2, "0")`, `v.toString(16).padStart(4, "0")` → `js_string(v, 16).pad_start(4, "0")` (lengths in UTF-16 units, `" "` without a fill; not ``if v < 10 { `0${v}` }``, which gives "0-5" for -5). `${v}` of a value that may be missing → `js_text(v)`
   ("undefined" for `()`, where `js_string` writes "null" and a Rhai template ""). A bit operand
   (`v & 0xff`, `v >> 8`, `v | 0`) of a value that may be NaN, a string or missing → `js_int(v)`
   (ToInt32: NaN and `()` are 0, wrapping at 32 bits). `Math.max(...values)` →

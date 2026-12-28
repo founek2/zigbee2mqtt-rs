@@ -156,6 +156,7 @@ min: 60, change: 50 })`. Each returns a list of actions, which goes into `config
 | `store_get(meta, key)`, `store_put(meta, key, value)`, `store_clear(meta, key)` | keep values per device between messages (cleared when it leaves or at a restart) |
 | `precision_round(value, digits)`, `to_number(value)` | numbers as herdsman rounds and parses them |
 | `battery_voltage_to_percentage(mv, "3V_2100")` | herdsman's battery curves |
+| `js_string(value)`, `text.pad_start(width, "0")` | a number as JavaScript writes it (`8`, not `8.0`); a text padded in front to a width |
 | `date_now()`, `date_iso()` | the current time |
 
 ## Rhai tips
