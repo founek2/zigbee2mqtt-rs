@@ -11,7 +11,7 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
+        tuya::exposes::self_test_result(),
         e::binary("preheat", access::STATE, true, false).with_description("Indicates sensor preheat is active"),
     ],
 

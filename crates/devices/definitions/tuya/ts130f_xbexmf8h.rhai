@@ -15,7 +15,7 @@ device(#{
         e::enum_("motor_direction", access::STATE_SET, ["normal", "reversed"]).with_description("Motor rotation direction").with_category("config"),
         e::binary("calibration", access::STATE_SET, "ON", "OFF").with_description("Calibration mode").with_category("config"),
         e::enum_("switch_type", access::STATE_SET, ["momentary", "toggle"]).with_description("Type of the installed switch").with_category("config"),
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Switch backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET).with_description("Switch backlight"),
     ],
 
     extend: [

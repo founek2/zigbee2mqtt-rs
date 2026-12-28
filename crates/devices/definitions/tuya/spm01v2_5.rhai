@@ -30,8 +30,8 @@ device(#{
         e::binary("device_locating", access::STATE_SET, "ON", "OFF").with_category("config"),
         e::numeric("high_power_threshold", access::STATE).with_unit("kW").with_category("diagnostic"),
         e::binary("high_power_alarm", access::STATE, "ON", "OFF").with_category("diagnostic"),
-        e::list("faults", access::STATE, e::enum_("fault", access::STATE, ["short_circuit", "surge", "overload", "leakage_current", "temperature", "fire", "high_power", "self_test", "over_current", "unbalance", "over_voltage", "under_voltage", "miss_phase", "outage", "magnetism", "credit", "no_balance"])).with_description("List of current faults").with_category("diagnostic"),
-        e::enum_("energy_reset", access::STATE_SET, ["RESET"]).with_description("Set the energy measurements to zero").with_category("config"),
+        tuya::exposes::circuit_breaker_faults(),
+        tuya::exposes::energy_reset(),
     ],
 
     extend: [

@@ -10,11 +10,11 @@ device(#{
     description: "1 gang smart dimmer",
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
-        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
+        tuya::exposes::light_brightness(),
+        tuya::exposes::countdown(),
+        tuya::exposes::light_type(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-        e::enum_("backlight_mode", access::STATE_SET, ["off", "normal", "inverted"]).with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_normal_inverted().with_access(access::STATE_SET),
     ],
 
     extend: [

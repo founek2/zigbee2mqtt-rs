@@ -21,7 +21,7 @@ device(#{
         e::numeric("eco_temperature", access::STATE_SET).with_unit("°C").with_description("Eco temperature").with_value_min(5).with_value_max(35).with_value_step(0.5),
         e::numeric("holiday_temperature", access::STATE_SET).with_unit("°C").with_description("Holiday temperature").with_value_min(5).with_value_max(35).with_value_step(0.5),
         e::climate().with_preset(["auto", "manual", "holiday", "comfort"], "Mode of this device (similar to system_mode)").with_local_temperature_calibration(-9, 9, 0.5, access::STATE_SET).with_local_temperature(access::STATE, "Current temperature measured on the device").with_setpoint("current_heating_setpoint", 5, 45, 0.5, access::STATE_SET).with_system_mode(["off", "heat"], access::STATE_SET, "Only for Homeassistant").with_running_state(["idle", "heat"], access::STATE_SET, "The current running state"),
-        e::binary("frost_protection", access::STATE_SET, "ON", "OFF").with_description("When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C.When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C, the device display \"AF\".press the pair button to cancel."),
+        tuya::exposes::frost_protection("When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C, the device display \"AF\".press the pair button to cancel."),
         e::numeric("boost_time", access::STATE_SET).with_unit("min").with_description("Boost running time. Minimum 0 - maximum 24 hours").with_category("config").with_value_min(0).with_value_max(1440).with_value_step(15),
         e::numeric("boost_timeset_countdown", access::STATE).with_unit("min").with_description("Boost time remaining"),
         e::text("schedule_monday", access::STATE_SET).with_description("Schedule for monday, example: \"06:00/21.5 17:20/26 20:00/21 24:00/18\"").with_category("config"),
@@ -33,7 +33,7 @@ device(#{
         e::text("schedule_sunday", access::STATE_SET).with_description("Schedule for sunday, example: \"06:00/21.5 17:20/26 20:00/21 24:00/18\"").with_category("config"),
         e::binary("valve", access::STATE, "CLOSED", "OPEN"),
         e::binary("factory_reset", access::STATE_SET, "ON", "OFF").with_description("Back to factory settings, USE WITH CAUTION"),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

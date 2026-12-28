@@ -12,10 +12,10 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
         e::enum_("power_on_behavior", access::ALL, ["off", "on", "previous"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l1"),
         e::enum_("power_on_behavior", access::ALL, ["off", "on", "previous"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l2"),
         e::enum_("power_on_behavior", access::ALL, ["off", "on", "previous"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l3"),

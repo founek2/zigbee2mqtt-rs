@@ -15,7 +15,7 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::power(),
         e::current(),
         e::voltage(),
@@ -23,7 +23,7 @@ device(#{
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::temperature().with_description("Current temperature"),
         e::numeric("leakage", access::STATE).with_unit("mA").with_description("Current leakage"),
-        e::list("faults", access::STATE, e::enum_("fault", access::STATE, ["short_circuit", "surge", "overload", "leakage_current", "temperature", "fire", "high_power", "self_test", "over_current", "unbalance", "over_voltage", "under_voltage", "miss_phase", "outage", "magnetism", "credit", "no_balance"])).with_description("List of current faults").with_category("diagnostic"),
+        tuya::exposes::circuit_breaker_faults(),
         e::numeric("reclosing_allowed_times", access::STATE_SET).with_description("Reclosing tries").with_value_min(0).with_value_max(30),
         e::binary("reclosing_enable", access::STATE_SET, "ON", "OFF").with_label("Auto reclosing"),
         e::numeric("timer", access::STATE_SET).with_unit("s").with_value_min(0).with_value_max(86400),

@@ -16,8 +16,8 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
-        e::list("faults", access::STATE, e::enum_("fault", access::STATE, ["short_circuit", "surge", "overload", "leakage_current", "temperature", "fire", "high_power", "self_test", "over_current", "unbalance", "over_voltage", "under_voltage", "miss_phase", "outage", "magnetism", "credit", "no_balance"])).with_description("List of current faults").with_category("diagnostic"),
+        tuya::exposes::switch_(),
+        tuya::exposes::circuit_breaker_faults(),
         e::ac_frequency(),
         e::energy(),
         e::power(),

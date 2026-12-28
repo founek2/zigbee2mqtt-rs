@@ -11,7 +11,7 @@ device(#{
     description: "1 gang touch panel switch with backlight and child lock",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Backlight"),
         e::binary("child_lock", access::STATE_SET, "ON", "OFF").with_description("Child Lock"),

@@ -12,11 +12,11 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_description("All switches"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
+        tuya::exposes::switch_().with_description("All switches"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
         e::binary("backlight_switch", access::STATE_SET, "ON", "OFF").with_description("Backlight master switch"),
         e::numeric("backlight", access::STATE_SET).with_unit("%").with_description("Backlight brightness percentage").with_value_min(0).with_value_max(100),
         e::enum_("indicator_mode", access::STATE_SET, ["off", "on_off_status", "switch_position"]).with_description("LED indicator mode"),

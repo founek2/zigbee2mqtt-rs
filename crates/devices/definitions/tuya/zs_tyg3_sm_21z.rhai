@@ -12,12 +12,12 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_description("All Switches"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l1"),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l2"),
+        tuya::exposes::switch_().with_description("All Switches"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET),
+        tuya::exposes::countdown().with_endpoint("l1"),
+        tuya::exposes::countdown().with_endpoint("l2"),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
     ],
 

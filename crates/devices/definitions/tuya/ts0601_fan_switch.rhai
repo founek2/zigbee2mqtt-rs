@@ -15,9 +15,9 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Max ON time in seconds").with_value_min(0).with_value_max(43200).with_value_step(1),
+        tuya::exposes::countdown().with_description("Max ON time in seconds"),
         e::numeric("fan_speed", access::STATE_SET).with_description("Speed off the fan").with_value_min(1).with_value_max(5).with_value_step(1),
     ],
 

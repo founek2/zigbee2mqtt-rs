@@ -59,9 +59,9 @@ device(#{
         e::enum_("switch5_off", access::STATE_SET, ["study", "registered", "unregistered"]).with_description("Switch 5 off IR code Study and Study status"),
         e::enum_("switch6_on", access::STATE_SET, ["study", "registered", "unregistered"]).with_description("Switch 6 on IR code Study and Study status"),
         e::enum_("switch6_off", access::STATE_SET, ["study", "registered", "unregistered"]).with_description("Switch 6 off IR code Study and Study status"),
-        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
-        e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature calibration").with_value_min(-2).with_value_max(2).with_value_step(0.1),
-        e::numeric("humidity_calibration", access::STATE_SET).with_unit("%").with_description("Humidity calibration").with_value_min(-30).with_value_max(30).with_value_step(1),
+        tuya::exposes::temperature_unit(),
+        tuya::exposes::temperature_calibration(),
+        tuya::exposes::humidity_calibration(),
         e::battery(),
     ],
 

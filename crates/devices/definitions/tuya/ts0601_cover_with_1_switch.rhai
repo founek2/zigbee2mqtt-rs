@@ -20,7 +20,7 @@ device(#{
 
     exposes: [
         e::cover().with_position().set_access("position", access::STATE_SET),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l1"),
         e::enum_("calibration", access::STATE_SET, ["START", "END"]).with_description("Calibration"),
         e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Backlight"),
         e::enum_("motor_direction", access::STATE_SET, ["normal", "reversed"]).with_description("Motor rotation direction").with_category("config"),

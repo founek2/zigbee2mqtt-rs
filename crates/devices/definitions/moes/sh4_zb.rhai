@@ -22,7 +22,7 @@ device(#{
         e::numeric("open_window_temperature", access::STATE_SET).with_unit("°C").with_value_min(5).with_value_max(30).with_value_step(0.5),
         e::numeric("window_detection_time", access::STATE_SET).with_unit("min").with_value_min(0).with_value_max(60),
         e::binary("online", access::STATE_SET, "ON", "OFF"),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

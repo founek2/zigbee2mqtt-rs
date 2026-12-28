@@ -20,7 +20,7 @@ device(#{
         e::co2(),
         e::enum_("alarm_ringtone", access::STATE_SET, ["melody_1", "melody_2", "OFF"]).with_description("Ringtone of the alarm"),
         e::numeric("backlight_mode", access::STATE_SET).with_description("Backlight").with_value_min(1).with_value_max(3).with_value_step(1),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
         e::enum_("air_quality", access::STATE_GET, ["excellent", "moderate", "poor"]),
     ],
 

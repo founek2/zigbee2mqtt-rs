@@ -24,7 +24,7 @@ device(#{
         e::binary("window_open", access::STATE, "OPEN", "CLOSE").with_description("Window status CLOSE or OPEN "),
         e::numeric("open_window_temperature", access::STATE_SET).with_unit("°C").with_description("Open window temperature").with_value_min(5).with_value_max(25),
         e::numeric("open_window_time", access::STATE_SET).with_unit("minutes").with_description("In the setting time, when the range of indoor temperature changes reaches the set range, the window opening reminder will be displayed").with_value_min(0).with_value_max(60).with_value_step(1),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

@@ -18,8 +18,8 @@ device(#{
     multi_endpoint_skip: ["power", "current", "voltage", "energy", "all_on_off", "backlight_mode", "backlight_color", "child_lock"],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::countdown().with_endpoint("l1"),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l1"),
         e::binary("all_on_off", access::STATE_SET, "ON", "OFF").with_description("Turn all channels on or off simultaneously"),
         e::power(),

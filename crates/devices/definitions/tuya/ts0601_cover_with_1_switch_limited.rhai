@@ -14,7 +14,7 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l1"),
         e::cover(),
         e::enum_("motor_direction", access::STATE_SET, ["normal", "reversed"]).with_description("Motor rotation direction").with_category("config"),
     ],

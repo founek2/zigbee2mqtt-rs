@@ -23,7 +23,7 @@ device(#{
 
     exposes: |device, options| {
         let exposes = [
-            e::switch_().set_access("state", access::STATE_SET),
+            tuya::exposes::switch_(),
             e::temperature(),
             e::current(),
             e::power(),

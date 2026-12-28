@@ -14,10 +14,10 @@ device(#{
 
     exposes: [
         e::binary("backlight_switch", access::STATE_SET, "ON", "OFF").with_description("Panel screen on/off"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
         e::text("switch_name", access::STATE_SET).with_description("Name for Switch 1").with_endpoint("l1"),
         e::text("switch_name", access::STATE_SET).with_description("Name for Switch 2").with_endpoint("l2"),
         e::text("switch_name", access::STATE_SET).with_description("Name for Switch 3").with_endpoint("l3"),

@@ -20,14 +20,14 @@ device(#{
 
     exposes: [
         e::numeric("soil_moisture", access::STATE).with_unit("%").with_description("Measured soil moisture value"),
-        e::numeric("soil_calibration", access::STATE_SET).with_label("Soil moisture calibration").with_unit("%").with_description("Offset for measured soil moisture").with_value_min(-30).with_value_max(30).with_value_step(1),
+        tuya::exposes::soil_calibration(),
         e::binary("soil_moisture_warning", access::STATE, true, false).with_description("True when soil moisture is below the configured warning threshold").with_category("diagnostic"),
         e::numeric("soil_moisture_warning_threshold", access::STATE_SET).with_unit("%").with_description("Soil moisture percentage below which the soil moisture warning activates").with_category("config").with_value_min(0).with_value_max(100).with_value_step(1),
-        e::numeric("soil_sampling", access::STATE_SET).with_label("Soil sampling interval").with_unit("s").with_description("Time interval between soil samplings").with_value_min(5).with_value_max(3600).with_value_step(1),
+        tuya::exposes::soil_sampling(),
         e::temperature(),
-        e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature calibration").with_value_min(-2).with_value_max(2).with_value_step(0.1),
+        tuya::exposes::temperature_calibration(),
         e::humidity(),
-        e::numeric("humidity_calibration", access::STATE_SET).with_unit("%").with_description("Humidity calibration").with_value_min(-30).with_value_max(30).with_value_step(1),
+        tuya::exposes::humidity_calibration(),
         e::illuminance(),
         e::numeric("illuminance_calibration", access::STATE_SET).with_unit("lx").with_description("Illuminance calibration").with_value_min(0).with_value_max(100).with_value_step(1),
         e::enum_("water_warning", access::STATE, ["none", "alarm"]).with_description("Water shortage warning").with_category("diagnostic"),

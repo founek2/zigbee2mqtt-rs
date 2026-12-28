@@ -15,8 +15,8 @@ device(#{
 
     exposes: [
         e::light().with_brightness().with_min_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET),
-        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
-        e::enum_("indicator_mode", access::ALL, ["none", "relay", "pos"]).with_description("Mode of the indicator light").with_category("config"),
+        tuya::exposes::light_type(),
+        tuya::exposes::indicator_mode_none_relay_pos(),
     ],
 
     extend: [

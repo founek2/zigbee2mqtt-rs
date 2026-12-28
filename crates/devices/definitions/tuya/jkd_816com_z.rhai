@@ -13,7 +13,7 @@ device(#{
         e::carbon_monoxide(),
         e::numeric("co", access::STATE).with_label("CO").with_unit("ppm").with_description("The measured CO (carbon monoxide) value"),
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_unit("LEL").with_description("Measured gas concentration"),
+        tuya::exposes::gas_value().with_unit("LEL"),
         e::binary("silence", access::STATE_SET, true, false).with_description("Mute the alarm buzzer"),
         e::enum_("self_test", access::STATE, ["checking", "check_success", "check_failure", "others"]),
         e::enum_("fault", access::STATE, ["none", "fault", "serious_fault", "sensor_fault", "probe_fault", "power_fault"]).with_description("Fault status of the device (none = no fault)"),

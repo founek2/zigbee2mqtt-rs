@@ -11,9 +11,9 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_description("Measured gas concentration"),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::gas_value(),
+        tuya::exposes::self_test_result(),
+        tuya::exposes::silence(),
     ],
 
     extend: [

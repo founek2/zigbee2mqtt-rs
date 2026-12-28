@@ -11,7 +11,7 @@ device(#{
 
     exposes: [
         e::battery(),
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::numeric("timer", access::STATE_SET).with_unit("min").with_description("Auto off after specific time for manual watering.").with_value_min(1).with_value_max(599),
         e::numeric("time_left", access::STATE).with_unit("min").with_description("Remaining time until the watering turns off."),
         e::binary("frost_lock", access::STATE, "ON", "OFF").with_description("Indicates if the frost guard is currently active. If the temperature drops below 5° C, device activates frost guard and disables irrigation. You need to reset the frost guard to activate irrigation again. Note: There is no way to enable frost guard manually."),

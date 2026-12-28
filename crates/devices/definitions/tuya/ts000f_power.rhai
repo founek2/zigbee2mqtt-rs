@@ -19,7 +19,7 @@ device(#{
         e::voltage(),
         e::energy(),
         e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config"),
+        tuya::exposes::switch_type(),
     ],
 
     from_zigbee: [fz::on_off(), fz::electrical_measurement(), fz::metering(), tuya::fz_power_on_behavior_1(), tuya::fz_switch_type()],

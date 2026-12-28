@@ -14,7 +14,7 @@ device(#{
     exposes: [
         e::smoke(),
         e::battery(),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
         e::binary("silence", access::STATE_SET, "ON", "OFF"),
         e::enum_("self_test", access::STATE, ["checking", "check_success", "check_failure"]),
     ],

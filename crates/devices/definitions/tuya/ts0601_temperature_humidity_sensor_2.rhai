@@ -44,8 +44,8 @@ device(#{
     exposes: [
         e::temperature(),
         e::humidity(),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
-        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+        tuya::exposes::battery_state(),
+        tuya::exposes::temperature_unit(),
     ],
 
     extend: [

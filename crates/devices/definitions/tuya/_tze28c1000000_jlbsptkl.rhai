@@ -12,7 +12,7 @@ device(#{
     exposes: [
         e::enum_("presence_state", access::STATE, ["none", "presence"]).with_description("Presence Status"),
         e::switch_(),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Switch 1 Countdown").with_value_min(0).with_value_max(43200).with_value_step(1),
+        tuya::exposes::countdown().with_description("Switch 1 Countdown"),
         e::enum_("relay_status", access::STATE_SET, ["off", "on", "memory"]).with_description("Power-on Status"),
         e::enum_("light_mode", access::STATE_SET, ["relay", "none", "pos"]).with_description("Indicator Light Status"),
         e::numeric("delays_time", access::STATE_SET).with_unit("s").with_description("Unoccupied Delay Time").with_value_min(3).with_value_max(3600).with_value_step(1),

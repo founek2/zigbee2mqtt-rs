@@ -13,7 +13,7 @@ device(#{
         e::battery(),
         e::temperature(),
         e::humidity(),
-        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+        tuya::exposes::temperature_unit(),
     ],
 
     extend: [

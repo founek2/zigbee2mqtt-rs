@@ -60,14 +60,14 @@ device(#{
 
     exposes: |device, options| {
         let exposes = [
-            e::light().with_brightness().with_min_brightness().with_max_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET).set_access("max_brightness", access::STATE_SET),
-            e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+            tuya::exposes::light_brightness_with_min_max(),
+            tuya::exposes::countdown(),
             e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         ];
         if is_dummy_device(device) || device.manufacturer_name in ["_TZE200_0nauxa0p", "_TZE200_1agwnems", "_TZE200_3p5ydos3", "_TZE200_579lguh2", "_TZE200_9cxuhakf", "_TZE200_9i9dt8is", "_TZE200_a0syesf5", "_TZE200_ctq0k47x", "_TZE200_dfxkcots", "_TZE200_ebwgzdqq", "_TZE200_ip2akl4w", "_TZE200_la2c2uo9", "_TZE200_ojzhk75b", "_TZE200_swaamsoy", "_TZE200_vucankjx", "_TZE200_w4cryh2i", "_TZE204_68utemio", "_TZE204_9qhuzgo0", "_TZE204_hlx9tnzb", "_TZE204_n9ctkb6j", "_TZE204_vevc4c6g", "_TZE284_68utemio", "_TZE284_m1cvyneb", "_TZE284_xc7dve2g", "_TZE28C1000000_68utemio"] {
             exposes += [
-                e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
-                e::enum_("backlight_mode", access::STATE_SET, ["off", "normal", "inverted"]).with_description("Mode of the backlight").with_category("config"),
+                tuya::exposes::light_type(),
+                tuya::exposes::backlight_mode_off_normal_inverted().with_access(access::STATE_SET),
             ];
         }
         exposes

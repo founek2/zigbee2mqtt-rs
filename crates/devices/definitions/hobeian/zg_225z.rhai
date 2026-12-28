@@ -14,7 +14,7 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_unit("ppm").with_description("Measured gas concentration"),
+        tuya::exposes::gas_value().with_unit("ppm"),
         e::enum_("sensitivity", access::STATE_SET, ["low", "medium", "high"]).with_description("Gas sensor sensitivity"),
         e::enum_("ring", access::STATE_SET, ["ring1", "ring2"]).with_description("Ring"),
     ],

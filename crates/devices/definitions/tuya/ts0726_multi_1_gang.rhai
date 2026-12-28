@@ -16,7 +16,7 @@ device(#{
         e::switch_(),
         e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]),
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET),
         e::action(["scene_1"]),
     ],
 

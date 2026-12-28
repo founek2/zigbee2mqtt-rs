@@ -34,13 +34,7 @@ device(#{
         e::numeric("display_brightness", access::STATE_SET).with_description("Display brightness (1–7)").with_value_min(1).with_value_max(7).with_value_step(1),
         e::binary("override_active", access::STATE_SET, "ON", "OFF").with_description("Temporary manual override active"),
         e::numeric("override_temperature", access::STATE_SET).with_unit("°C").with_description("Temporary manual override temperature").with_value_min(5).with_value_max(40).with_value_step(0.5),
-        e::text("schedule_monday", access::STATE_SET).with_description("Schedule for monday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_tuesday", access::STATE_SET).with_description("Schedule for tuesday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_wednesday", access::STATE_SET).with_description("Schedule for wednesday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_thursday", access::STATE_SET).with_description("Schedule for thursday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_friday", access::STATE_SET).with_description("Schedule for friday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_saturday", access::STATE_SET).with_description("Schedule for saturday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
-        e::text("schedule_sunday", access::STATE_SET).with_description("Schedule for sunday, example: \"00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0\""),
+        tuya::exposes::schedule_all_days(access::STATE_SET, "00:00/16.0 06:00/20.5 09:00/18.0 12:00/21.0 14:00/18.0 17:00/21.0 22:00/16.0 23:00/16.0"),
     ],
 
     // An override temperature out of range is corrected, at most every 2 s

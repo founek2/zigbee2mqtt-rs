@@ -15,7 +15,7 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
     ],
 
     from_zigbee: [tuya::fz_legacy_switch()],

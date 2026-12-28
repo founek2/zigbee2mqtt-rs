@@ -10,7 +10,7 @@ device(#{
     description: "Din rail switch with power monitoring",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::power(),
         e::current(),
         e::voltage(),

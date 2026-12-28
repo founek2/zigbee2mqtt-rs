@@ -39,13 +39,7 @@ device(#{
         e::binary("window_detection", access::STATE_SET, "ON", "OFF").with_description("Enables/disables window detection").with_category("config"),
         e::climate().with_local_temperature_calibration(-6, 6, 1, access::STATE_SET).with_local_temperature(access::STATE, "Current temperature measured on the device").with_setpoint("current_heating_setpoint", 5, 30, 0.5, access::STATE_SET).with_system_mode(["off", "heat"], access::STATE_SET, "Mode of this device"),
         e::binary("frost_protection", access::STATE_SET, "ON", "OFF").with_description("When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C.When anti-freezing is active, the temperature is kept at 8 °C and the display shows \"AF\". Press the pair button to cancel."),
-        e::text("schedule_monday", access::STATE).with_description("Schedule for monday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_tuesday", access::STATE).with_description("Schedule for tuesday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_wednesday", access::STATE).with_description("Schedule for wednesday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_thursday", access::STATE).with_description("Schedule for thursday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_friday", access::STATE).with_description("Schedule for friday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_saturday", access::STATE).with_description("Schedule for saturday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
-        e::text("schedule_sunday", access::STATE).with_description("Schedule for sunday, example: \"00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0\""),
+        tuya::exposes::schedule_all_days(access::STATE, "00:00/20.0 08:00/16.0 18:00/20.0 22:00/16.0"),
     ],
 
     extend: [

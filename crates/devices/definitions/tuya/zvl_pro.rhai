@@ -10,7 +10,7 @@ device(#{
     description: "Water walve",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::battery(),
         e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Countdown time in seconds").with_value_min(0).with_value_max(86400),
         e::enum_("work_state", access::STATE, ["auto", "manual", "idle"]).with_description("Current state of operation"),

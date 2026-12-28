@@ -12,7 +12,7 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_unit("LEL %").with_description("Measured gas concentration"),
+        tuya::exposes::gas_value().with_unit("LEL %"),
         e::carbon_monoxide(),
         e::numeric("co", access::STATE).with_label("CO").with_unit("ppm").with_description("The measured CO (carbon monoxide) value"),
     ],

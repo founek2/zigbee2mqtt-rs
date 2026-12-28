@@ -17,7 +17,7 @@ device(#{
         tuya::base(),
         ias_zone_alarm(#{ zone_type: "occupancy", zone_attributes: ["alarm_1", "battery_low"] }),
         battery(),
-        tuya::dp_enum_lookup(#{ name: "battery_state", type: 4, lookup: #{ "low": 0, "medium": 1, "high": 2 }, read_only: true, expose: e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"), dp: 3 }),
+        tuya::dp_enum_lookup(#{ name: "battery_state", type: 4, lookup: #{ "low": 0, "medium": 1, "high": 2 }, read_only: true, expose: tuya::exposes::battery_state(), dp: 3 }),
         tuya::dp_numeric(#{ name: "pir_delay", dp: 12, type: 2, value_min: 30, value_max: 28800, value_step: 30, unit: "s", description: "PIR occupancy keep time" }),
         tuya::dp_numeric(#{ name: "detection_distance", dp: 103, type: 2, value_min: 1, value_max: 500, unit: "cm", description: "Radar detection distance" }),
         tuya::dp_numeric(#{ name: "static_sensitivity", dp: 104, type: 2, value_min: 1, value_max: 10, description: "Radar static detection sensitivity" }),

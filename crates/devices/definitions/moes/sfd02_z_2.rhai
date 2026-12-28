@@ -10,9 +10,9 @@ device(#{
     description: "Star feather smart dimmer switch",
 
     exposes: [
-        e::light().with_brightness().with_min_brightness().with_max_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET).set_access("max_brightness", access::STATE_SET),
-        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+        tuya::exposes::light_brightness_with_min_max(),
+        tuya::exposes::light_type(),
+        tuya::exposes::countdown(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::enum_("indicator_status", access::STATE_SET, ["none", "relay", "pos"]).with_description("Indicator status (none = off, relay = follows switch, pos = night location)"),
         e::binary("backlight_switch", access::STATE_SET, "ON", "OFF").with_description("Enable or disable switch backlight"),

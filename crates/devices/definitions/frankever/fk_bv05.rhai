@@ -10,7 +10,7 @@ device(#{
     description: "Zigbee smart water valve with flow meter and temperature sensor",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::numeric("threshold", access::STATE_SET).with_unit("%").with_description("Target valve opening percentage").with_value_min(0).with_value_max(100).with_value_step(10),
         e::numeric("position", access::STATE).with_unit("%").with_description("Current valve position"),
         e::enum_("power_off_state", access::STATE_SET, ["off", "on", "maintain"]).with_description("Power-off status behavior"),

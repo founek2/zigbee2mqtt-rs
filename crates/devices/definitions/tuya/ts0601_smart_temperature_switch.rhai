@@ -15,7 +15,7 @@ device(#{
         e::switch_().with_description("Turn on/off device connected to output"),
         e::binary("autowork", access::ALL, "ON", "OFF").with_description("Turn on automatic mode to control constant temperature").with_category("config"),
         e::enum_("work_mode", access::ALL, ["heating", "cooling"]).with_description("\n                Heating: switch is turned ON until temperature will increase to setpoint (then will turn OFF). When temperature will go down below set temperature range, switch will turn ON again.\n                Cooling: switch is turned ON until temperature will decrease to setpoint (then will turn OFF). When temperature will go up above set temperature range, switch will turn ON again.\n            ").with_category("config"),
-        e::enum_("temperature_unit", access::ALL, ["celsius", "fahrenheit"]).with_description("Temperature unit").with_category("config"),
+        tuya::exposes::temperature_unit().with_access(access::ALL).with_category("config"),
         e::numeric("temperature_c_setpoint", access::ALL).with_unit("℃").with_description("Temperature ℃ set point").with_category("config").with_value_min(-20).with_value_max(102).with_value_step(0.5),
         e::numeric("temperature_f_setpoint", access::ALL).with_unit("℉").with_description("Temperature ℉ set point").with_category("config").with_value_min(-4).with_value_max(221).with_value_step(0.5),
         e::numeric("temperature_range", access::ALL).with_description("The delta between temperature setpoint and measured temperature to trigger heating or cooling").with_category("config").with_value_min(1).with_value_max(9).with_value_step(0.5),

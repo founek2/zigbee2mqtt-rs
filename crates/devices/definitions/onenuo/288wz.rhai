@@ -14,8 +14,8 @@ device(#{
     exposes: [
         e::smoke(),
         e::battery(),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
+        tuya::exposes::silence(),
+        tuya::exposes::self_test_result(),
         e::enum_("smoke_state", access::STATE, ["alarm", "normal", "detecting", "unknown"]).with_description("Possible states: alarm, normal, detecting, unknown"),
         e::enum_("sensitivity", access::STATE_SET, ["low", "medium", "high"]).with_description("Smoke detection sensitivity"),
     ],

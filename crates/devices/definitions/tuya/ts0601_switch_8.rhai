@@ -19,14 +19,14 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l5"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l6"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l7"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l8"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
+        tuya::exposes::switch_().with_endpoint("l5"),
+        tuya::exposes::switch_().with_endpoint("l6"),
+        tuya::exposes::switch_().with_endpoint("l7"),
+        tuya::exposes::switch_().with_endpoint("l8"),
     ],
 
     extend: [

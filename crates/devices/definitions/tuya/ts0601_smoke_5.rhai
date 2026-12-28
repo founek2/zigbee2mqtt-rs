@@ -13,8 +13,8 @@ device(#{
         e::smoke(),
         e::tamper(),
         e::battery(),
-        e::binary("fault_alarm", access::STATE, true, false).with_description("Indicates whether a fault was detected"),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::fault_alarm(),
+        tuya::exposes::silence(),
         e::binary("alarm", access::STATE_SET, "ON", "OFF").with_description("Enable the alarm"),
     ],
 

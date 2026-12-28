@@ -24,7 +24,7 @@ device(#{
         e::numeric("sensitivity", access::STATE_SET).with_description("detection sensitivity").with_value_min(0).with_value_max(19).with_value_step(1),
         e::binary("backlight", access::STATE_SET, "ON", "OFF").with_description("backlight"),
         e::numeric("trigger_hold", access::STATE_SET).with_unit("s").with_description("Trigger hold(second)").with_value_min(5).with_value_max(28800).with_value_step(1),
-        e::enum_("power_outage_memory", access::ALL, ["on", "off", "restore"]).with_description("Recover state after power outage").with_category("config"),
+        tuya::exposes::power_outage_memory(),
         e::enum_("auto_on", access::STATE_SET, ["off", "all", "ch1", "ch2", "ch3", "ch1_2", "ch2_3", "ch1_3"]).with_description("Someone turn on the light"),
         e::enum_("auto_off", access::STATE_SET, ["off", "all", "ch1", "ch2", "ch3", "ch1_2", "ch2_3", "ch1_3"]).with_description("No one turns off the lights"),
         e::enum_("trigger_switch", access::STATE_SET, ["ch1", "ch2", "ch3"]).with_description("Switch state reversal"),

@@ -10,7 +10,7 @@ device(#{
     description: "Solar intelligent timed water valve controller",
 
     exposes: [
-        e::numeric("countdown", access::ALL).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+        tuya::exposes::countdown().with_access(access::ALL),
         e::numeric("error_status", access::STATE).with_description("Device error code"),
         e::enum_("rain_sensor_status", access::STATE, ["rain", "no_rain"]).with_description("Rain sensor state"),
         e::binary("rain_sensor_switch", access::STATE_SET, "ON", "OFF").with_description("Enable/disable rain sensor"),

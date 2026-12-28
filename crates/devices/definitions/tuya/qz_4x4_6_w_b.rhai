@@ -12,12 +12,12 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l5"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l6"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
+        tuya::exposes::switch_().with_endpoint("l5"),
+        tuya::exposes::switch_().with_endpoint("l6"),
         e::binary("backlight_switch", access::STATE_SET, "ON", "OFF").with_description("Turns the backlight on or off"),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "on", "previous"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
     ],

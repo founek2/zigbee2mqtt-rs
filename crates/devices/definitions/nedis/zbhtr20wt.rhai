@@ -20,7 +20,7 @@ device(#{
         e::binary("schedule_mode", access::STATE_SET, "ON", "OFF").with_description("Should the device be on the heating schedule"),
         e::binary("scale_protection", access::STATE_SET, "ON", "OFF").with_description("The radiator can scale and become clogged if the valve is not opened regularly. This function opens the valve for 30 seconds every two weeks. The display shows “Rd” during this procedure."),
         e::binary("leave_home", access::STATE_SET, "ON", "OFF").with_description("Temperature drops to 16°C when activated and restores when off"),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

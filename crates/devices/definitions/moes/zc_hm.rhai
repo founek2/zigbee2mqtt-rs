@@ -18,9 +18,9 @@ device(#{
     exposes: [
         e::carbon_monoxide(),
         e::numeric("co", access::STATE).with_label("CO").with_unit("ppm").with_description("The measured CO (carbon monoxide) value"),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
+        tuya::exposes::self_test_result(),
         e::battery(),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::silence(),
     ],
 
     extend: [

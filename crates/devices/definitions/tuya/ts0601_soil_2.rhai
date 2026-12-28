@@ -24,7 +24,7 @@ device(#{
         e::numeric("min_humidity_alarm", access::STATE_SET).with_unit("%").with_description("Lower humidity limit").with_value_min(0).with_value_max(100),
         e::numeric("schedule_periodic", access::STATE_SET).with_unit("min").with_description("Report sensitivity").with_value_min(5).with_value_max(60),
         e::battery(),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
     ],
 
     extend: [

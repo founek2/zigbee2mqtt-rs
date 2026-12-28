@@ -32,9 +32,9 @@ device(#{
             ];
         }
         exposes += [
-            e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+            tuya::exposes::temperature_unit(),
             e::battery(),
-            e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+            tuya::exposes::battery_state(),
         ];
         exposes
     },

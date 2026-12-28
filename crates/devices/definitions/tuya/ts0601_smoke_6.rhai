@@ -12,7 +12,7 @@ device(#{
     exposes: [
         e::smoke(),
         e::tamper(),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
     ],
 
     extend: [

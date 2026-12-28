@@ -22,7 +22,7 @@ device(#{
             to_zigbee: [tuya::tz_backlight_indicator_mode_1()],
             exposes: |device, options| {
                 if is_dummy_device(device) || device.endpoints.some(|ep| ep.id == 1 && 0x0702 in ep.input_clusters) {
-                    [e::enum_("indicator_mode", access::ALL, ["off", "off/on", "on/off", "on"]).with_description("LED indicator mode").with_category("config")]
+                    [tuya::exposes::indicator_mode()]
                 } else {
                     []
                 }

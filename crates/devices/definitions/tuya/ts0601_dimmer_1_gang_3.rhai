@@ -10,12 +10,12 @@ device(#{
     description: "1 gang smart dimmer",
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
+        tuya::exposes::light_brightness(),
         e::voltage(),
         e::current(),
         e::power(),
         e::child_lock(),
-        e::binary("backlight_mode", access::ALL, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on(),
     ],
 
     extend: [

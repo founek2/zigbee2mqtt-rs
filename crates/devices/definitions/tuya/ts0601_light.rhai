@@ -21,7 +21,7 @@ device(#{
     ],
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
+        tuya::exposes::light_brightness(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
     ],
 

@@ -13,15 +13,15 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_description("Left socket").with_endpoint("left"),
-        e::switch_().set_access("state", access::STATE_SET).with_description("Right socket").with_endpoint("right"),
+        tuya::exposes::switch_().with_description("Left socket").with_endpoint("left"),
+        tuya::exposes::switch_().with_description("Right socket").with_endpoint("right"),
         e::voltage(),
         e::current(),
         e::power(),
         e::energy(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::child_lock(),
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Touch-panel LED behaviour when the outlet is switched off: ON keeps a dim standby glow, OFF goes fully dark. Has no visible effect while the outlet is switched on.").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET).with_description("Touch-panel LED behaviour when the outlet is switched off: ON keeps a dim standby glow, OFF goes fully dark. Has no visible effect while the outlet is switched on."),
     ],
 
     extend: [

@@ -21,7 +21,7 @@ device(#{
         e::numeric("temperature_sensor", access::STATE).with_unit("°C").with_description("Floor temperature from external sensor"),
         e::numeric("deadzone_temperature", access::STATE_SET).with_unit("°C").with_description("Hysteresis").with_value_min(1).with_value_max(9).with_value_step(1).with_preset("default", 1, "Default value"),
         e::numeric("max_temperature", access::STATE_SET).with_unit("°C").with_description("Maximum temperature").with_value_min(20).with_value_max(70).with_preset("default", 35, "Default value"),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

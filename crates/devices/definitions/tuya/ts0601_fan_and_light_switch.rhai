@@ -15,7 +15,7 @@ device(#{
 
     exposes: [
         e::binary("status_indication", access::STATE_SET, "ON", "OFF").with_description("Light switch"),
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::enum_("power_on_behavior", access::STATE_SET, ["OFF", "ON"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::enum_("fan_speed", access::STATE_SET, ["minimum", "medium", "maximum"]).with_description("Speed of the fan"),
     ],

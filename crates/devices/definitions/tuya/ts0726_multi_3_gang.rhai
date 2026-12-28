@@ -24,7 +24,7 @@ device(#{
         e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_endpoint("l1"),
         e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_endpoint("l2"),
         e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_endpoint("l3"),
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET),
         e::action(["scene_1", "scene_2", "scene_3"]),
     ],
 

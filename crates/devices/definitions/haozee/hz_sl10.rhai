@@ -16,24 +16,24 @@ device(#{
         if device.model_id == "ZG-303L" {
             exposes += [
                 e::illuminance(),
-                e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
-                e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature calibration").with_value_min(-2).with_value_max(2).with_value_step(0.1),
-                e::numeric("soil_calibration", access::STATE_SET).with_label("Soil moisture calibration").with_unit("%").with_description("Offset for measured soil moisture").with_value_min(-30).with_value_max(30).with_value_step(1),
-                e::numeric("temperature_sampling", access::STATE_SET).with_unit("s").with_description("Air temperature and humidity sampling").with_value_min(5).with_value_max(3600).with_value_step(1),
-                e::numeric("soil_sampling", access::STATE_SET).with_label("Soil sampling interval").with_unit("s").with_description("Time interval between soil samplings").with_value_min(5).with_value_max(3600).with_value_step(1),
+                tuya::exposes::temperature_unit(),
+                tuya::exposes::temperature_calibration(),
+                tuya::exposes::soil_calibration(),
+                tuya::exposes::temperature_sampling(),
+                tuya::exposes::soil_sampling(),
                 e::numeric("illuminance_sampling", access::STATE_SET).with_unit("s").with_description("Brightness acquisition interval (refresh and update only while active)").with_value_min(5).with_value_max(3600).with_value_step(1),
             ];
         } else {
             exposes += [
-                e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
-                e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature calibration").with_value_min(-2).with_value_max(2).with_value_step(0.1),
-                e::numeric("soil_calibration", access::STATE_SET).with_label("Soil moisture calibration").with_unit("%").with_description("Offset for measured soil moisture").with_value_min(-30).with_value_max(30).with_value_step(1),
-                e::numeric("temperature_sampling", access::STATE_SET).with_unit("s").with_description("Air temperature and humidity sampling").with_value_min(5).with_value_max(3600).with_value_step(1),
-                e::numeric("soil_sampling", access::STATE_SET).with_label("Soil sampling interval").with_unit("s").with_description("Time interval between soil samplings").with_value_min(5).with_value_max(3600).with_value_step(1),
+                tuya::exposes::temperature_unit(),
+                tuya::exposes::temperature_calibration(),
+                tuya::exposes::soil_calibration(),
+                tuya::exposes::temperature_sampling(),
+                tuya::exposes::soil_sampling(),
             ];
         }
         exposes += [
-            e::numeric("soil_warning", access::STATE_SET).with_unit("%").with_description("Soil water shortage humidity value").with_value_min(0).with_value_max(100).with_value_step(1),
+            tuya::exposes::soil_warning(),
             e::battery(),
         ];
         exposes

@@ -13,7 +13,7 @@ device(#{
     description: "Battery powered smart valve",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::enum_("valve_state", access::STATE, ["Closed", "Unknown", "Open"]).with_description("Valve Status"),
         e::battery(),
     ],

@@ -22,7 +22,7 @@ device(#{
         e::numeric("eco_temperature", access::STATE_SET).with_unit("°C").with_description("Eco temperature").with_value_min(5).with_value_max(20),
         e::numeric("holiday_temperature", access::STATE_SET).with_unit("°C").with_description("Holiday temperature").with_value_min(5).with_value_max(25),
         e::climate().with_preset(["auto", "manual", "holiday", "comfort", "eco", "antifrost"], "Mode of this device (similar to system_mode)").with_local_temperature_calibration(-9, 9, 0.5, access::STATE_SET).with_local_temperature(access::STATE, "Current temperature measured on the device").with_setpoint("current_heating_setpoint", 5, 35, 0.5, access::STATE_SET).with_system_mode(["off", "heat"], access::STATE_SET, "Only for Homeassistant").with_running_state(["idle", "heat"], access::STATE_SET, "The current running state"),
-        e::binary("frost_protection", access::STATE_SET, "ON", "OFF").with_description("When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C.When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C, the device display \"AF\".press the pair button to cancel."),
+        tuya::exposes::frost_protection("When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C, the device display \"AF\".press the pair button to cancel."),
         e::binary("scale_protection", access::STATE_SET, "ON", "OFF").with_description("To ensure normal use of the thermostat, the controller will automatically open the valve fully every 1000 hours. It will run for 30 seconds per time with the screen displaying \"Ad\", then return to its normal working state again."),
         e::text("schedule_monday", access::STATE_SET).with_description("Schedule for monday, example: \"06:00/21.5 17:20/26 20:00/21 24:00/18\"").with_category("config"),
         e::text("schedule_tuesday", access::STATE_SET).with_description("Schedule for tuesday, example: \"06:00/21.5 17:20/26 20:00/21 24:00/18\"").with_category("config"),
@@ -34,7 +34,7 @@ device(#{
         e::binary("factory_reset", access::STATE_SET, "ON", "OFF").with_description("Back to factory settings, USE WITH CAUTION"),
         e::numeric("uptime", access::STATE).with_unit("h"),
         e::numeric("descale_countdown", access::STATE).with_label("Descale Countdown").with_unit("h"),
-        e::numeric("error_status", access::STATE).with_description("Error status"),
+        tuya::exposes::error_status(),
     ],
 
     extend: [

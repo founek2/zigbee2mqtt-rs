@@ -26,7 +26,7 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::numeric("water_consumed", access::STATE).with_unit("L").with_description("Total water consumption").with_value_min(0).with_value_step(0.001),
         e::numeric("reverse_water_consumed", access::STATE).with_unit("L").with_description("Total reverse water consumption").with_value_min(0).with_value_step(0.001),
         e::numeric("month_consumption", access::STATE).with_unit("L").with_description("month consumption").with_value_min(0).with_value_step(0.001),

@@ -8,7 +8,7 @@ device(#{
     description: "Zigbee smart dimmer",
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
+        tuya::exposes::light_brightness(),
     ],
 
     from_zigbee: [tuya::fz_tuya_dimmer()],

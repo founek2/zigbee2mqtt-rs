@@ -14,11 +14,11 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_unit("LEL").with_description("Measured gas concentration"),
+        tuya::exposes::gas_value().with_unit("LEL"),
         e::binary("preheat", access::STATE, true, false).with_description("Indicates sensor preheat is active"),
-        e::binary("fault_alarm", access::STATE, true, false).with_description("Indicates whether a fault was detected"),
+        tuya::exposes::fault_alarm(),
         e::binary("alarm_switch", access::STATE_SET, true, false),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::silence(),
     ],
 
     extend: [

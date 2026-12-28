@@ -10,7 +10,7 @@ device(#{
     description: "LED smart stair light controller (32 steps)",
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
+        tuya::exposes::light_brightness(),
         e::enum_("effect", access::STATE_SET, ["running_water", "septum", "full_bright", "following", "colorful", "smear"]).with_description("Running-light effect. Applies to the steps and the side strip together"),
         e::numeric("speed", access::STATE_SET).with_description("Speed at which the steps light up one after another").with_value_min(1).with_value_max(100).with_value_step(1),
         e::numeric("step_count", access::STATE_SET).with_description("Number of steps connected").with_value_min(1).with_value_max(32).with_value_step(1),

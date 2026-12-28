@@ -12,10 +12,10 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
-        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
+        tuya::exposes::switch_().with_endpoint("l1"),
+        tuya::exposes::switch_().with_endpoint("l2"),
+        tuya::exposes::switch_().with_endpoint("l3"),
+        tuya::exposes::switch_().with_endpoint("l4"),
         e::enum_("mode", access::STATE_SET, ["switch", "scene", "smart_light", "curtain"]).with_description("Switch 1 mode").with_endpoint("l1"),
         e::enum_("mode", access::STATE_SET, ["switch", "scene", "smart_light", "curtain"]).with_description("Switch 2 mode").with_endpoint("l2"),
         e::enum_("mode", access::STATE_SET, ["switch", "scene", "smart_light", "curtain"]).with_description("Switch 3 mode").with_endpoint("l3"),

@@ -12,7 +12,7 @@ device(#{
     description: "Smart screen switch 1 gang",
 
     exposes: [
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET),
         e::switch_(),
         e::numeric("backlight_brightness", access::STATE_SET).with_unit("%").with_description("Brightness of the light").with_value_min(0).with_value_max(100).with_value_step(1),
         e::child_lock(),

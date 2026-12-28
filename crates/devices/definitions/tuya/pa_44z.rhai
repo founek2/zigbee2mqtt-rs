@@ -16,7 +16,7 @@ device(#{
     exposes: [
         e::smoke(),
         e::battery(),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::silence(),
         e::binary("test", access::STATE, true, false).with_description("Indicates whether the device is being tested"),
         e::numeric("smoke_concentration", access::STATE).with_unit("ppm").with_description("Parts per million of smoke detected"),
         e::binary("device_fault", access::STATE, true, false).with_description("Indicates a fault with the device"),

@@ -10,7 +10,7 @@ device(#{
     description: "Zigbee 3.0 15W led light bulb E27 RGBCW",
 
     exposes: [
-        e::binary("do_not_disturb", access::STATE_SET, true, false).with_description("Controls state after power outage: false = on, true = restore previous state. Power-cycle twice to ignore this setting and force on").with_category("config"),
+        tuya::exposes::do_not_disturb(),
     ],
     to_zigbee: [tuya::tz_do_not_disturb()],
 

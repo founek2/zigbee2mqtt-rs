@@ -16,7 +16,7 @@ device(#{
         e::illuminance(),
         e::temperature(),
         e::humidity(),
-        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+        tuya::exposes::temperature_unit(),
         e::enum_("battery_state", access::STATE, ["low", "middle", "high"]).with_description("Battery State"),
         e::enum_("pir_sensitivity", access::STATE_SET, ["low", "middle", "high"]).with_description("PIR Sensitivity"),
         e::numeric("pir_delay", access::STATE_SET).with_unit("s").with_value_min(30).with_value_max(120),

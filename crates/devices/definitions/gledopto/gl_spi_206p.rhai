@@ -118,7 +118,7 @@ device(#{
         e::enum_("scene", access::STATE_SET, ["ice_land_blue", "glacier_express", "sea_of_clouds", "fireworks_at_sea", "firefly_night", "grass_land", "northern_lights", "late_autumn", "game", "holiday", "party", "trend", "meditation", "dating", "valentines_day", "neon_world"]).with_description("Scenes selection"),
         e::enum_("music_mode", access::STATE_SET, ["rock", "jazz", "classic", "rolling", "energy", "spectrum"]).with_description("Local music"),
         e::numeric("music_sensitivity", access::STATE_SET).with_description("Music rhythm sensitivity (1-100)").with_value_min(1).with_value_max(100),
-        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+        tuya::exposes::countdown(),
         e::binary("do_not_disturb", access::STATE_SET, "ON", "OFF"),
         e::enum_("light_bead_sequence", access::STATE_SET, ["RGB", "RBG", "GRB", "GBR", "BRG", "BGR", "RGBW", "RBGW", "GRBW", "GBRW", "BRGW", "BGRW", "WRGB", "WRBG", "WGRB", "WGBR", "WBRG", "WBGR"]),
         e::enum_("chip_type", access::STATE_SET, ["WS2801", "LPD6803", "LPD8803", "WS2811", "TM1814B", "TM1934A", "SK6812", "SK9822", "UCS8904B", "WS2805"]),

@@ -10,7 +10,7 @@ device(#{
     description: "Inline module dimmer switch",
 
     exposes: [
-        e::light().with_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET),
+        tuya::exposes::light_brightness(),
     ],
 
     extend: [

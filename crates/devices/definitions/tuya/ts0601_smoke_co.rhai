@@ -19,7 +19,7 @@ device(#{
         e::enum_("smoke_state", access::STATE, ["alarm", "none", "detecting", "unknown"]).with_label("Smoke sensor status").with_description("Possible states: alarm, none, detecting, unknown"),
         e::enum_("alarm_volume", access::STATE_SET, ["mute", "low", "medium", "high"]).with_description("Alarm volume"),
         e::battery(),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::silence(),
         e::binary("alarm_switch", access::STATE_SET, true, false).with_description("Disable the alarm"),
         e::carbon_monoxide(),
     ],

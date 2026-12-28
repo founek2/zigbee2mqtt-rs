@@ -14,10 +14,10 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::binary("self_test", access::STATE_SET, true, false).with_description("Indicates whether the device is being self-tested"),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
-        e::binary("fault_alarm", access::STATE, true, false).with_description("Indicates whether a fault was detected"),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::self_test(),
+        tuya::exposes::self_test_result(),
+        tuya::exposes::fault_alarm(),
+        tuya::exposes::silence(),
     ],
 
     extend: [

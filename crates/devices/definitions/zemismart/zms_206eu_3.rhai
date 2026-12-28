@@ -16,7 +16,7 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        tuya::exposes::backlight_mode_off_on().with_access(access::STATE_SET),
         e::switch_(),
         e::switch_().with_endpoint("l1"),
         e::switch_().with_endpoint("l2"),

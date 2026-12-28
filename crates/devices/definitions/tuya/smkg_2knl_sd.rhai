@@ -10,7 +10,7 @@ device(#{
     description: "Smart leakage protector 63a with leakage monitoring",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::voltage(),
         e::current(),
         e::power(),
@@ -22,7 +22,7 @@ device(#{
         e::numeric("over_current_threshold", access::STATE_SET).with_unit("A").with_value_min(1).with_value_max(63),
         e::numeric("leakage_threshold", access::STATE_SET).with_unit("mA").with_value_min(10).with_value_max(100),
         e::numeric("temp_threshold", access::STATE_SET).with_unit("°C").with_value_min(40).with_value_max(150),
-        e::list("faults", access::STATE, e::enum_("fault", access::STATE, ["short_circuit", "surge", "overload", "leakage_current", "temperature", "fire", "high_power", "self_test", "over_current", "unbalance", "over_voltage", "under_voltage", "miss_phase", "outage", "magnetism", "credit", "no_balance"])).with_description("List of current faults").with_category("diagnostic"),
+        tuya::exposes::circuit_breaker_faults(),
     ],
 
     extend: [

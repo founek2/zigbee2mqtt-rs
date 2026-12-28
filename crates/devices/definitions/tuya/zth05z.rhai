@@ -22,7 +22,7 @@ device(#{
         let exposes = [
             e::temperature(),
             e::humidity(),
-            e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+            tuya::exposes::temperature_unit(),
             e::numeric("max_temperature_alarm", access::STATE_SET).with_unit("°C").with_description("Alarm temperature max").with_value_min(-20).with_value_max(60),
             e::numeric("min_temperature_alarm", access::STATE_SET).with_unit("°C").with_description("Alarm temperature min").with_value_min(-20).with_value_max(60),
             e::numeric("max_humidity_alarm", access::STATE_SET).with_unit("%").with_description("Alarm humidity max").with_value_min(0).with_value_max(100),
@@ -36,7 +36,7 @@ device(#{
                 e::numeric("humidity_periodic_report", access::STATE_SET).with_unit("min").with_description("Humidity periodic report").with_value_min(1).with_value_max(120),
                 e::numeric("temperature_sensitivity", access::STATE_SET).with_unit("°C").with_description("Sensitivity of temperature").with_value_min(0.3).with_value_max(1).with_value_step(0.1),
                 e::numeric("humidity_sensitivity", access::STATE_SET).with_unit("%").with_description("Sensitivity of humidity").with_value_min(3).with_value_max(10).with_value_step(1),
-                e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+                tuya::exposes::battery_state(),
             ];
         } else if device.manufacturer_name in ["_TZE2841000000_qf5mzewi", "_TZE284_qf5mzewi"] {
             exposes += [

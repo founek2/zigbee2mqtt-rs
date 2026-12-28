@@ -11,7 +11,7 @@ device(#{
     description: "Touch panel switch with power monitoring and timer",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::numeric("countdown", access::STATE_SET).with_unit("m").with_description("Countdown to turn off").with_value_min(0).with_value_max(120),
         e::energy(),
         e::current(),

@@ -10,7 +10,7 @@ device(#{
     description: "Smart light switch - 1 gang (US)",
 
     exposes: [
-        e::enum_("indicator_mode", access::ALL, ["off", "off/on", "on/off", "on"]).with_description("LED indicator mode").with_category("config"),
+        tuya::exposes::indicator_mode(),
     ],
 
     from_zigbee: [tuya::fz_power_on_behavior_2(), tuya::fz_indicator_mode()],

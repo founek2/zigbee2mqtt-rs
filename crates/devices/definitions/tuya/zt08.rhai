@@ -22,7 +22,7 @@ device(#{
         e::temperature(),
         e::humidity(),
         e::numeric("external_temperature", access::STATE).with_unit("°C").with_description("External probe temperature"),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
         e::enum_("time_format", access::STATE, ["12h", "24h"]).with_description("Clock time format on LCD"),
     ],
 

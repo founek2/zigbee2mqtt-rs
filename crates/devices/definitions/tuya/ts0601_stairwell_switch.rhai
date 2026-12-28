@@ -10,7 +10,7 @@ device(#{
     description: "1 gang stairwell switch with child lock",
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::binary("child_lock", access::STATE_SET, "ON", "OFF").with_description("Child Lock"),
     ],
 

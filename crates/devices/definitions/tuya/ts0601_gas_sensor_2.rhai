@@ -19,10 +19,10 @@ device(#{
 
     exposes: [
         e::gas(),
-        e::numeric("gas_value", access::STATE).with_unit("LEL").with_description("Measured gas concentration"),
-        e::binary("self_test", access::STATE_SET, true, false).with_description("Indicates whether the device is being self-tested"),
-        e::enum_("self_test_result", access::STATE, ["checking", "success", "failure", "others"]).with_description("Result of the self-test"),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
+        tuya::exposes::gas_value().with_unit("LEL"),
+        tuya::exposes::self_test(),
+        tuya::exposes::self_test_result(),
+        tuya::exposes::silence(),
         e::enum_("alarm_ringtone", access::STATE_SET, ["melody_1", "melody_2", "melody_3", "melody_4", "melody_5"]).with_description("Ringtone of the alarm"),
         e::numeric("alarm_time", access::STATE_SET).with_unit("s").with_description("Alarm time").with_value_min(1).with_value_max(180).with_value_step(1),
         e::binary("preheat", access::STATE, true, false).with_description("Indicates sensor preheat is active"),

@@ -22,8 +22,8 @@ device(#{
         e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::light().with_brightness().with_min_brightness().with_max_brightness().with_endpoint("l1"),
         e::light().with_brightness().with_min_brightness().with_max_brightness().with_endpoint("l2"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config").with_endpoint("l1"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config").with_endpoint("l2"),
+        tuya::exposes::switch_type().with_endpoint("l1"),
+        tuya::exposes::switch_type().with_endpoint("l2"),
     ],
 
     from_zigbee: [tuya::fz_ts110e(), tuya::fz_ts110e_switch_type(), tuya::fz_power_on_behavior_1(), fz::on_off()],

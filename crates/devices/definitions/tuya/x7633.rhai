@@ -15,7 +15,7 @@ device(#{
     exposes: [
         e::gas(),
         e::binary("preheat", access::STATE, true, false).with_description("Indicates sensor preheat is active"),
-        e::binary("fault_alarm", access::STATE, true, false).with_description("Indicates whether a fault was detected"),
+        tuya::exposes::fault_alarm(),
         e::binary("fault", access::STATE, true, false).with_description("Indicates whether a general fault was detected"),
         e::binary("serious_fault", access::STATE, true, false).with_description("Indicates whether a serious fault was detected"),
         e::binary("sensor_fault", access::STATE, true, false).with_description("Indicates whether a sensor fault was detected"),

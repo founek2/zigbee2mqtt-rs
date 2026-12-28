@@ -14,12 +14,12 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
         e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Countdown to turn off").with_value_min(0).with_value_max(86400),
-        e::enum_("indicator_mode", access::ALL, ["none", "relay", "pos"]).with_description("Mode of the indicator light").with_category("config"),
+        tuya::exposes::indicator_mode_none_relay_pos(),
         e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Backlight"),
-        e::composite("inching", "inching", access::STATE_SET).with_description("Inching configuration").with_category("config").with_feature(e::binary("state", access::STATE_SET, "ON", "OFF").with_description("Whenever the device is switched ON, switch it OFF automatically after the configured delay")).with_feature(e::numeric("minutes", access::STATE_SET).with_unit("m").with_description("Minutes component of the delay duration").with_value_min(0).with_value_max(1440)).with_feature(e::numeric("seconds", access::STATE_SET).with_unit("s").with_description("Seconds component of the delay duration").with_value_min(0).with_value_max(59)),
+        tuya::exposes::inching_switch2(),
         e::enum_("on_color", access::STATE_SET, ["red", "blue", "green", "white", "yellow", "magenta", "cyan"]).with_description("ON Color"),
         e::enum_("off_color", access::STATE_SET, ["red", "blue", "green", "white", "yellow", "magenta", "cyan"]).with_description("OFF Color"),
         e::numeric("backlight_brightness", access::STATE_SET).with_description("Backlight Brightness").with_value_min(0).with_value_max(100),

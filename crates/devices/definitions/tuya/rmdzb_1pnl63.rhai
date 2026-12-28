@@ -13,12 +13,12 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().set_access("state", access::STATE_SET),
+        tuya::exposes::switch_(),
         e::energy(),
-        e::list("faults", access::STATE, e::enum_("fault", access::STATE, ["short_circuit", "surge", "overload", "leakage_current", "temperature", "fire", "high_power", "self_test", "over_current", "unbalance", "over_voltage", "under_voltage", "miss_phase", "outage", "magnetism", "credit", "no_balance"])).with_description("List of current faults").with_category("diagnostic"),
-        e::numeric("voltage_a", access::STATE).with_unit("V").with_description("Measured electrical potential value (phase A)"),
-        e::numeric("power_a", access::STATE).with_unit("W").with_description("Instantaneous measured power (phase A)"),
-        e::numeric("current_a", access::STATE).with_unit("A").with_description("Instantaneous measured electrical current (phase A)"),
+        tuya::exposes::circuit_breaker_faults(),
+        tuya::exposes::voltage_with_phase("a"),
+        tuya::exposes::power_with_phase("a"),
+        tuya::exposes::current_with_phase("a"),
         e::temperature(),
         e::binary("over_current_breaker", access::STATE_SET, "ON", "OFF").with_description("OFF - alarm only, ON - relay will turn off when threshold reached"),
         e::numeric("over_current_threshold", access::STATE_SET).with_unit("A").with_description("Setup the value on the device").with_value_min(1).with_value_max(63),

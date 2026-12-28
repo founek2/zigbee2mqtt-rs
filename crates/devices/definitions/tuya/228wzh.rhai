@@ -13,7 +13,7 @@ device(#{
         e::smoke(),
         e::temperature(),
         e::humidity(),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::battery_state(),
         e::enum_("self_test", access::STATE, ["Checking", "Check success", "Check failure"]).with_description("Test button status"),
         e::enum_("silence", access::STATE_SET, ["ON"]).with_description("Silence alarm"),
         e::text("version", access::STATE_GET).with_description("Device version"),

@@ -15,8 +15,8 @@ device(#{
         e::numeric("min_brightness", access::ALL).with_description("Minimum light brightness").with_value_min(1).with_value_max(255).with_endpoint("l2"),
         e::numeric("max_brightness", access::ALL).with_description("Maximum light brightness").with_value_min(1).with_value_max(255).with_endpoint("l2"),
         e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config").with_endpoint("l1"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config").with_endpoint("l2"),
+        tuya::exposes::switch_type().with_endpoint("l1"),
+        tuya::exposes::switch_type().with_endpoint("l2"),
     ],
 
     from_zigbee: [tuya::fz_power_on_behavior_1(), tuya::fz_ts110e_switch_type(), tuya::fz_ts110e()],

@@ -26,9 +26,9 @@ device(#{
     exposes: [
         e::temperature(),
         e::humidity(),
-        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
-        e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature calibration").with_value_min(-2).with_value_max(2).with_value_step(0.1),
-        e::numeric("humidity_calibration", access::STATE_SET).with_unit("%").with_description("Humidity calibration").with_value_min(-30).with_value_max(30).with_value_step(1),
+        tuya::exposes::temperature_unit(),
+        tuya::exposes::temperature_calibration(),
+        tuya::exposes::humidity_calibration(),
         e::battery(),
     ],
 

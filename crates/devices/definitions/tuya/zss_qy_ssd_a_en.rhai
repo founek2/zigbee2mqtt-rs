@@ -13,11 +13,11 @@ device(#{
 
     exposes: [
         e::smoke(),
-        e::binary("fault_alarm", access::STATE, true, false).with_description("Indicates whether a fault was detected"),
-        e::enum_("battery_state", access::STATE, ["low", "medium", "high"]).with_description("State of the battery").with_category("diagnostic"),
+        tuya::exposes::fault_alarm(),
+        tuya::exposes::battery_state(),
         e::battery(),
-        e::binary("silence", access::STATE_SET, true, false).with_description("Silence the alarm"),
-        e::binary("self_test", access::STATE_SET, true, false).with_description("Indicates whether the device is being self-tested"),
+        tuya::exposes::silence(),
+        tuya::exposes::self_test(),
         e::numeric("smoke_concentration", access::STATE).with_unit("ppm").with_description("Parts per million of smoke detected"),
     ],
 

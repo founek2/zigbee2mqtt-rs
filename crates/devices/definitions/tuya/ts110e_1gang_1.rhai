@@ -12,7 +12,7 @@ device(#{
 
     exposes: [
         e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config"),
+        tuya::exposes::switch_type(),
         e::numeric("min_brightness", access::ALL).with_description("Minimum light brightness").with_value_min(1).with_value_max(255),
         e::numeric("max_brightness", access::ALL).with_description("Maximum light brightness").with_value_min(1).with_value_max(255),
     ],
