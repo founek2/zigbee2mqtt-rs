@@ -237,8 +237,6 @@ fn weather_station(value) {
     n.to_int()
 }
 
-fn pad6(text) { while text.len() < 6 { text = "0" + text; } text }
-
 // `normalizeWeatherLocation`: up to six digits, kept with its leading zeros
 fn weather_location(value) {
     let raw = if type_of(value) == "i64" || type_of(value) == "f64" { js_string(value) } else if value == () { "" } else { js_string(value) };
@@ -246,7 +244,7 @@ fn weather_location(value) {
     let digits = raw.len() >= 1 && raw.len() <= 6;
     for c in raw { if c < '0' || c > '9' { digits = false; } }
     if !digits { throw "weather_location must be a numeric SAME code up to 6 digits"; }
-    let padded = pad6(raw);
+    let padded = raw.pad_start(6, "0");
     #{ numeric: parse_int(padded), padded: padded }
 }
 
@@ -364,7 +362,7 @@ fn weather() {
                 payload.weather_alert = id != 0;
             }
             if d.weatherMute != () { payload.weather_playing_state = if js_number(d.weatherMute) == 1 { "playing" } else { "quiet" }; }
-            if d.weatherLocation != () { payload.weather_location = pad6(js_string(d.weatherLocation)); }
+            if d.weatherLocation != () { payload.weather_location = js_string(d.weatherLocation).pad_start(6, "0"); }
             if d.weatherStation != () {
                 let station = d.weatherStation;
                 if station >= 1 && station <= 7 {

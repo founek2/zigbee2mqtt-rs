@@ -5,7 +5,5 @@
 // Aqara's versions (https://www.aqara.com/en/version/radiator-thermostat-e1)
 fn firmware_version(value) {
     let digits = `${(value >> 16) & 0xff}${(value >> 8) & 0xff}${value & 0xff}`;
-    let number = `${parse_int(digits)}`;
-    while number.len() < 4 { number = "0" + number; }
-    "0.0.0_" + number
+    "0.0.0_" + `${parse_int(digits)}`.pad_start(4, "0")
 }

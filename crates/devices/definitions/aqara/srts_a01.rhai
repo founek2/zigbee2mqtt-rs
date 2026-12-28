@@ -48,7 +48,7 @@ fn schedule_text(bytes) {
         let minutes = bytes.read_uint16_be(offset) & 0x7fff;
         let temperature = bytes.read_uint16_be(offset + 4) / 100.0;
         let text = if is_integer(temperature) { to_fixed(temperature, 1) } else { js_string(temperature) };
-        parts.push(`${minutes / 60}:${time::pad(minutes % 60)},${text}`);
+        parts.push(`${minutes / 60}:${js_string(minutes % 60).pad_start(2, "0")},${text}`);
     }
     join(parts, "|")
 }

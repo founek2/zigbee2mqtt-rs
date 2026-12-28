@@ -27,8 +27,7 @@ fn decode_pin_code(bytes, min_pin_length) {
 
 // the last action of attribute 256: source octet, action octet, 16 bit user
 fn lock_action(value) {
-    let hex = value.to_hex();
-    while hex.len() < 8 { hex = "0" + hex; }
+    let hex = js_string(value, 16).pad_start(8, "0");
     let source = switch hex.sub_string(0, 2) {
         "00" => "zigbee",
         "02" => "keypad",

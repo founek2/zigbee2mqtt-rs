@@ -11,7 +11,7 @@ fn schedule_from() {
             let mm = v[i + 1];
             if hh > 23 || mm > 59 { return (); }
             let t = (v[i + 2] << 8) | v[i + 3];
-            let entry = `${if hh < 10 { "0" } else { "" }}${hh}:${if mm < 10 { "0" } else { "" }}${mm}/${t / 10}.${t % 10}`;
+            let entry = `${js_string(hh).pad_start(2, "0")}:${js_string(mm).pad_start(2, "0")}/${t / 10}.${t % 10}`;
             schedule += if schedule == "" { entry } else { " " + entry };
         }
         schedule

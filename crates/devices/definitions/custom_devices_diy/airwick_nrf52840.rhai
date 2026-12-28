@@ -39,14 +39,12 @@ fn battery_percent(value) {
     0
 }
 
-fn pad2(n) { let t = js_string(n); if t.len() < 2 { "0" + t } else { t } }
-
 // airwickMinutesToTime(value): "HH:MM", "—" outside a day
 fn minutes_to_time(value) {
     let minutes = js_number(value);
     if !is_finite_number(minutes) || minutes < 0 || minutes > 1439 { return "—"; }
     let hours = (minutes / 60.0).floor();
-    `${pad2(hours)}:${pad2(minutes - hours * 60)}`
+    `${js_string(hours).pad_start(2, "0")}:${js_string(minutes - hours * 60).pad_start(2, "0")}`
 }
 
 // airwickTimeToMinutes(value)

@@ -155,8 +155,6 @@ fn current_heating_setpoint() {
 // constants.thermostatDayOfWeek
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "away_or_vacation"];
 
-fn pad(n) { if n < 10 { `0${n}` } else { `${n}` } }
-
 // `transition.match(transitionRegex)`: `()` when the text doesn't match
 fn parse_transition(text) {
     let m = regex_match(`^(0[0-9]|1[0-9]|2[0-3]):([0-5][0-9])\/(\d+(\.\d+)?)$`, text);
@@ -176,7 +174,7 @@ fn weekly_schedule() {
             }
             // herdsman's `.find(..)[1]` of no day
             if day == () { throw "Cannot read properties of undefined (reading '1')"; }
-            let transitions = msg.data.transitions.map(|t| `${pad(t.transitionTime / 60)}:${pad(t.transitionTime % 60)}/${js_string(t.heatSetpoint / 100.0)}`);
+            let transitions = msg.data.transitions.map(|t| `${js_string(t.transitionTime / 60).pad_start(2, "0")}:${js_string(t.transitionTime % 60).pad_start(2, "0")}/${js_string(t.heatSetpoint / 100.0)}`);
             transitions.sort();
             let result = meta.state.weekly_schedule ?? #{};
             result[`schedule_${day}`] = join(transitions, " ");

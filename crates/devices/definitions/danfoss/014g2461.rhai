@@ -61,8 +61,6 @@ fn fz_heating() {
 
 // --- danfossExtend.danfossTriggerTime2 ---
 
-fn pad(n) { if n < 10 { `0${n}` } else { n.to_string() } }
-
 fn trigger_time() {
     extend(#{
         exposes: [e::text("trigger_time", access::ALL).with_description("Exercise trigger time. Format: 'HH:MM' (e.g., '14:30'). Send 'undefined' to disable. Note: during DST, the valve may exercise earlier than configured due to a firmware limitation (the TRV uses standard time instead of wall-clock time)").with_category("config")],
@@ -70,7 +68,7 @@ fn trigger_time() {
             convert: |msg, meta| {
                 let v = msg.data.danfossTriggerTime;
                 if v == () { return (); }
-                #{ trigger_time: if v == 65535 { "undefined" } else { `${pad(v / 60)}:${pad(v % 60)}` } }
+                #{ trigger_time: if v == 65535 { "undefined" } else { `${js_string(v / 60).pad_start(2, "0")}:${js_string(v % 60).pad_start(2, "0")}` } }
             } }],
         to_zigbee: [#{ key: ["trigger_time"],
             convert_set: |key, value, meta| {
@@ -107,7 +105,7 @@ fn parse_transition(text) {
 }
 
 fn schedule_text(transitions) {
-    join(transitions.map(|t| `${pad(t.transitionTime / 60)}:${pad(t.transitionTime % 60)}/${js_string(t.heatSetpoint / 100.0)}`), " ")
+    join(transitions.map(|t| `${js_string(t.transitionTime / 60).pad_start(2, "0")}:${js_string(t.transitionTime % 60).pad_start(2, "0")}/${js_string(t.heatSetpoint / 100.0)}`), " ")
 }
 
 fn weekly_schedule() {

@@ -82,11 +82,7 @@ fn start_session(meta) {
     let previous = session(meta);
     let s = #{ phase: "base", baseKey: crypto::random_bytes(16).to_hex(), nonce: crypto::random_bytes(4).to_hex(),
         sequence: previous?.sequence ?? 1, replay: previous?.replay ?? 1 };
-    s.authKey = previous?.authKey ?? {
-        let text = js_string(crypto::random_int(100000000));
-        while text.len() < 8 { text = "0" + text; }
-        text
-    };
+    s.authKey = previous?.authKey ?? js_string(crypto::random_int(100000000)).pad_start(8, "0");
     save(meta, s);
     send(meta, "baseKey", be16(next_sequence(meta)) + point(86, 0, buffer::from_hex(s.baseKey)), uuid_key(meta));
 }

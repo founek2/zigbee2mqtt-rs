@@ -90,14 +90,13 @@ fn sleep_times() { [["10s", 0], ["20s", 1], ["30s", 2], ["40s", 3], ["50s", 4], 
 fn fz_schedule() {
     #{ cluster: "hvacThermostat", types: ["commandSetWeeklySchedule", "commandGetWeeklyScheduleRsp"],
        convert: |msg, meta| {
-           let pad = |n| { let s = n.to_string(); if s.len < 2 { "0" + s } else { s } };
            let schedule = "";
            for t in msg.data.transitions {
                let time = t.transitionTime;
                if schedule != "" { schedule += " "; }
                // `undefined / 100.0` of a transition without it
                let heat = if t.heatSetpoint == () { "NaN" } else { js_string(t.heatSetpoint / 100.0) };
-               schedule += `${pad.call(time / 60)}:${pad.call(time % 60)}/${heat}°C`;
+               schedule += `${js_string(time / 60).pad_start(2, "0")}:${js_string(time % 60).pad_start(2, "0")}/${heat}°C`;
            }
            let result = #{};
            let days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];

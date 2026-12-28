@@ -3,8 +3,6 @@
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-fn two_digits(n) { if n < 10 { `0${n}` } else { `${n}` } }
-
 // herdsman's thermosphereScheduleDatapoints: datapoint 16 is a day bitmask followed by
 // [slot, hour, minute, temperature (2 bytes)] per transition; a report changes the transitions
 // it names of each day in the mask
@@ -21,7 +19,7 @@ fn schedule_from() {
             let o = 1;
             while o + 4 < v.len() && v[o] < 4 {
                 let temperature = to_fixed(((v[o + 3] << 8) | v[o + 4]) / 10.0, 1);
-                transitions[v[o]] = `${two_digits(v[o + 1])}:${two_digits(v[o + 2])}/${temperature}`;
+                transitions[v[o]] = `${js_string(v[o + 1]).pad_start(2, "0")}:${js_string(v[o + 2]).pad_start(2, "0")}/${temperature}`;
                 o += 5;
             }
             result[key] = transitions.reduce(|s, t, n| if n == 0 { t } else { `${s} ${t}` }, "");

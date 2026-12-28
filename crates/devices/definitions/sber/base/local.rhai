@@ -221,8 +221,6 @@ fn thermostat_sensor_type() {
         manufacturer_code: global::MANUFACTURER_CODE })
 }
 
-fn pad2(v) { let s = js_string(v); if s.len() < 2 { "0" + s } else { s } }
-
 // getWeeklySchedule of every day, heat only
 fn get_weekly_schedule(options) {
     let actions = [];
@@ -272,7 +270,7 @@ fn thermostat_weekly_schedule() {
             }
             // herdsman's `.find(..)[1]` of no day
             if day == () { throw "Cannot read properties of undefined (reading '1')"; }
-            let transitions = msg.data.transitions.map(|t| `${pad2(t.transitionTime / 60)}:${pad2(t.transitionTime % 60)}/${js_string(t.heatSetpoint / 100.0)}`);
+            let transitions = msg.data.transitions.map(|t| `${js_string(t.transitionTime / 60).pad_start(2, "0")}:${js_string(t.transitionTime % 60).pad_start(2, "0")}/${js_string(t.heatSetpoint / 100.0)}`);
             transitions.sort();
             let schedule = meta.state.weekly_schedule ?? #{};
             schedule[day] = join(transitions, " ");

@@ -30,8 +30,6 @@ fn track_distance() {
     })
 }
 
-fn pad(n) { if n < 10 { `0${n}` } else { `${n}` } }
-
 // parseTime("hh:mm") in minutes
 fn parse_time(text) {
     let time = text;
@@ -55,7 +53,7 @@ fn decode_times(value) {
     let end_hour = part.call(16);
     let end_minute = part.call(24);
     if start_hour > 23 || start_minute > 59 || end_hour > 23 || end_minute > 59 { return (); }
-    [`${pad(start_hour)}:${pad(start_minute)}`, `${pad(end_hour)}:${pad(end_minute)}`]
+    [`${js_string(start_hour).pad_start(2, "0")}:${js_string(start_minute).pad_start(2, "0")}`, `${js_string(end_hour).pad_start(2, "0")}:${js_string(end_minute).pad_start(2, "0")}`]
 }
 
 // lumiLedDisabledNightTime()

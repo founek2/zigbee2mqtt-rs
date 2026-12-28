@@ -35,9 +35,7 @@ fn light_keys() { ["light_mode", "brightness", "white", "color", "effect"] + eff
 
 // `Math.round(value).toString(16).padStart(width, "0")`
 fn hex(value, width) {
-    let text = js_string(math_round(value), 16);
-    while text.len() < width { text = "0" + text; }
-    text
+    js_string(math_round(value), 16).pad_start(width, "0")
 }
 
 // `Math.round((value * to) / from)`
@@ -234,9 +232,7 @@ fn to_light() {
                let speed = scale(settings.speed, 100, 64);
                // Effect ID and RGB channels are hexadecimal; speed is DECIMAL ASCII.
                let colors = active_colors(settings.slots).map(|c| rgb_hex(c).sub_string(1));
-               let speed_text = js_string(speed);
-               while speed_text.len() < 2 { speed_text = "0" + speed_text; }
-               data = hex(position(effects(), settings.effect), 2) + speed_text + join(colors, "");
+               data = hex(position(effects(), settings.effect), 2) + js_string(speed).pad_start(2, "0") + join(colors, "");
                settings.speed = scale(speed, 64, 100);
                result += effect_state(settings);
                if brightness != () { result.brightness = within(brightness, 0, 254); }

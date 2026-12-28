@@ -90,10 +90,9 @@ fn week_program_schedule(bytes, fahrenheit) {
     let entries = [];
     let i = 0;
     while i + 3 < bytes.len() {
-        let pad = |n| if n < 10 && n >= 0 { "0" + js_string(n) } else { js_string(n) };
         let raw = (((bytes[i + 2] & 0x0f) << 8) | bytes[i + 3]) / 10.0;
         let temperature = if fahrenheit { math_round(((raw - 32) * 5.0) / 9.0 / 0.5) * 0.5 } else { raw };
-        entries.push(`${pad.call(bytes[i])}:${pad.call(bytes[i + 1])} ${js_string(temperature)}`);
+        entries.push(`${js_string(bytes[i]).pad_start(2, "0")}:${js_string(bytes[i + 1]).pad_start(2, "0")} ${js_string(temperature)}`);
         i += 4;
     }
     `Work days: ${entries.extract(0, 6).reduce(|s, e, i| if i == 0 { e } else { s + ", " + e }, "")} | Days off: ${entries.extract(6).reduce(|s, e, i| if i == 0 { e } else { s + ", " + e }, "")}`

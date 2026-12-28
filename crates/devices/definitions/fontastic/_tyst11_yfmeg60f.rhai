@@ -1,10 +1,6 @@
 // Fontastic _TYST11_yfmeg60f — Thermostat radiator valve
 // Port of the zigbee-herdsman-converters definition (src/devices/fontastic.ts, "_TYST11_yfmeg60f").
 
-fn two_digits(n) {
-    if n < 10 { `0${n}` } else { `${n}` }
-}
-
 // `scheduleDay.from`: the count of transitions, then per transition the minutes after midnight
 // and the temperature in tenths of a degree (big endian)
 fn schedule_day() {
@@ -15,7 +11,7 @@ fn schedule_day() {
             let minutes = (v[i] << 8) | v[i + 1];
             let temperature = to_fixed(((v[i + 2] << 8) | v[i + 3]) / 10.0, 1);
             if text != "" { text += " "; }
-            text += `${two_digits(minutes / 60)}:${two_digits(minutes % 60)}/${temperature}`;
+            text += `${js_string(minutes / 60).pad_start(2, "0")}:${js_string(minutes % 60).pad_start(2, "0")}/${temperature}`;
             i += 4;
         }
         text

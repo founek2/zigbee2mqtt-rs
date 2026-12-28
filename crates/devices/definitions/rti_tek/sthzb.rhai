@@ -260,9 +260,7 @@ fn format_fault_code(value) {
     for bit in 0..5 { if (raw & (1 << bit)) != 0 { faults.push(global::FAULTS[bit]); } }
     let unknown = raw & 0xffffffe0;
     if unknown != 0 {
-        let hex = js_string(unknown, 16);
-        while hex.len() < 8 { hex = "0" + hex; }
-        faults.push(`unknown_0x${hex}`);
+        faults.push(`unknown_0x${js_string(unknown, 16).pad_start(8, "0")}`);
     }
     join(faults, ",")
 }

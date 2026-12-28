@@ -34,9 +34,7 @@ device(#{
                 let saturation = if v.saturation != () { v.saturation } else { v.s };
                 let out = "";
                 for n in [math_round(hue), math_round(saturation * 10.0), 1000.0] {
-                    let hex = n.to_int().to_hex();
-                    while hex.len() < 4 { hex = "0" + hex; }
-                    out += hex;
+                    out += js_string(n, 16).pad_start(4, "0");
                 }
                 out
             } }],
@@ -55,9 +53,7 @@ device(#{
                 let saturation = if v.saturation != () { v.saturation } else { v.s };
                 let out = "";
                 for n in [math_round(hue), math_round(saturation * 10.0), 1000.0] {
-                    let hex = n.to_int().to_hex();
-                    while hex.len() < 4 { hex = "0" + hex; }
-                    out += hex;
+                    out += js_string(n, 16).pad_start(4, "0");
                 }
                 out
             } }],

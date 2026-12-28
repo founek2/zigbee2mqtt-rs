@@ -108,8 +108,6 @@ fn clean_text(v) {
     text
 }
 
-fn pad2(n) { let s = js_string(n); if s.len() < 2 { "0" + s } else { s } }
-
 // zclUtcToText: seconds since 1 January 2000, as local Y-M-D HH:MM:SS
 fn zcl_utc_text(seconds) {
     let value = js_number(seconds);
@@ -182,7 +180,7 @@ fn parse_day_entries(buffer) {
         let states = [];
         for i in 0..8 { states.push(((switches >> i) & 1) == 1); }
         entries.push(obj([
-            ["start_time", `${pad2(minutes / 60)}:${pad2(minutes % 60)}`],
+            ["start_time", `${js_string(minutes / 60).pad_start(2, "0")}:${js_string(minutes % 60).pad_start(2, "0")}`],
             ["register_tier", buffer.read_uint8(offset + 2)],
             ["auxiliary_load_switch_state", switches],
             ["auxiliary_switches", states],
@@ -428,8 +426,7 @@ fn hex64(v) {
         high = h.to_int();
         low = (f - h * 4294967296.0).to_int();
     }
-    let pad8 = |s| { let t = s; while t.len() < 8 { t = "0" + t; } t };
-    pad8.call(js_string(high, 16)) + pad8.call(js_string(low, 16))
+    js_string(high, 16).pad_start(8, "0") + js_string(low, 16).pad_start(8, "0")
 }
 
 // herdsman's `numeric(name, cluster, attribute, description, unit)`: read on configure and with /get

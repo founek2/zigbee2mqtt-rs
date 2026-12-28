@@ -17,8 +17,7 @@ fn on_off_from(v) {
 fn local_iso_string() {
     let now = date_now();
     let text = date_local_iso(now);
-    let ms = `${now % 1000}`;
-    while ms.len() < 3 { ms = "0" + ms; }
+    let ms = `${now % 1000}`.pad_start(3, "0");
     text.sub_string(0, 19) + "." + ms + text.sub_string(19)
 }
 

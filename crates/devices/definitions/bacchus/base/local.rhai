@@ -5,8 +5,7 @@
 fn time_to_str_min(time) {
     let t = time % 86400;
     if t < 0 { t += 86400; }
-    let pad = |n| if n < 10 { `0${n}` } else { `${n}` };
-    pad.call(t / 3600) + ":" + pad.call((t % 3600) / 60)
+    js_string(t / 3600).pad_start(2, "0") + ":" + js_string((t % 3600) / 60).pad_start(2, "0")
 }
 
 // str_min_to_time: Number("HH") * 3600 + Number("MM") * 60

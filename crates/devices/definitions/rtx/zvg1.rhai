@@ -5,13 +5,10 @@
 // (`cycle_timer_1.9230769230769231`, ..: herdsman steps by 12 but divides by 13), and
 // `water_consumed` is a string (`toFixed(2)`).
 
-// `String(n).padStart(2, "0")`
-fn pad2(n) { if n < 10 { `0${n}` } else { `${n}` } }
-
 // minutes since midnight in two bytes → "HH:MM"
 fn time_from(value, i) {
     let minutes = value[i] * 256 + value[i + 1];
-    `${pad2(minutes / 60)}:${pad2(minutes % 60)}`
+    `${js_string(minutes / 60).pad_start(2, "0")}:${js_string(minutes % 60).pad_start(2, "0")}`
 }
 
 // a weekday bitmap (Su = bit 0 .. Sa = bit 6), "once" for none
@@ -37,8 +34,7 @@ fn weekdays_to(weekdays) {
 // convertDecimalValueTo2ByteHexArray: `Number(v).toString(16)` padded to 4, cut after 2
 // characters, each part read with `parseInt(part, 16)`
 fn decimal_to(value) {
-    let hex = js_string(js_number(value), 16);
-    while hex.len() < 4 { hex = "0" + hex; }
+    let hex = js_string(js_number(value), 16).pad_start(4, "0");
     [js_parse_int(hex.sub_string(0, 2), 16), js_parse_int(hex.sub_string(2), 16)]
 }
 
