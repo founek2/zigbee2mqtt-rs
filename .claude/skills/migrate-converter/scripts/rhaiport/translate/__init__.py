@@ -19,6 +19,7 @@ from .definition import endpoints, fingerprint, white_label
 from .draft import MARK, attempt, dedent, drafting, gap, is_gap, js_source, unsupported
 from .exposes import expose
 from .extends import extend
+from .tuya_exposes import expose_list
 from .meta import DefinitionMeta, _bool
 from .script import DeviceType, Fragment, Poll, Script
 
@@ -142,7 +143,7 @@ def _expose(x: dict, what: str) -> str:
 
 
 def _exposes(items: list, what: str) -> list[str]:
-    return [attempt(partial(_expose, x, what), json.dumps(x)) for x in items]
+    return expose_list(items, lambda x: attempt(partial(_expose, x, what), json.dumps(x)))
 
 
 def _item(x: str, n: int = 8, reindent: bool = False) -> str:

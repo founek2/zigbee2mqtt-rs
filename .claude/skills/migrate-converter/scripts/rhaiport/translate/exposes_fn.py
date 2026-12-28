@@ -18,6 +18,7 @@ import subprocess
 from ..errors import Unsupported
 from ..paths import JS
 from .exposes import expose, q
+from .tuya_exposes import expose_list
 
 # (herdsman condition, Rhai condition, device fields making it true); `{0}` is the condition's number
 SPLITS = [
@@ -105,7 +106,7 @@ def condition(group, rest, conds, model_first):
 
 def items(lst, indent):
     try:
-        return [f"{' ' * indent}{expose(x)}," for x in lst]
+        return [f"{' ' * indent}{x}," for x in expose_list(lst, expose)]
     except (ValueError, KeyError) as err:
         raise Unsupported(f"expose {err}") from err
 

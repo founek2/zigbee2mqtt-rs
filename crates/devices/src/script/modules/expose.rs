@@ -3,7 +3,7 @@
 use rhai::{Array, Dynamic, Engine, FuncRegistration, Map, Module};
 
 use crate::exposes::{Expose, access, presets};
-use crate::script::convert::{flag, strings, to_json};
+use crate::script::convert::{cast_all, flag, strings, to_json};
 use crate::script::{DeviceExpose, DeviceField, Listed, RhaiResult};
 
 pub(in crate::script) fn register_expose_builders(engine: &mut Engine) {
@@ -426,18 +426,7 @@ pub(in crate::script) fn expose_module() -> Module {
             Expose::composite(name, property, a)
         });
     fn if_endpoints(exposes: Dynamic, ids: Array, dummy: bool) -> RhaiResult<DeviceExpose> {
-        let exposes = match exposes.clone().try_cast::<Expose>() {
-            Some(e) => vec![e],
-            None => exposes
-                .into_array()
-                .map_err(|_| "if_endpoints: expected an expose or an array of exposes")?
-                .into_iter()
-                .map(|e| {
-                    e.try_cast::<Expose>()
-                        .ok_or("if_endpoints: expected exposes")
-                })
-                .collect::<Result<_, _>>()?,
-        };
+        let exposes = exposes_of(&exposes).map_err(|e| format!("if_endpoints: {e}"))?;
         let endpoints = ids
             .iter()
             .map(|i| {
@@ -457,16 +446,13 @@ pub(in crate::script) fn expose_module() -> Module {
     fn exposes_of(x: &Dynamic) -> RhaiResult<Vec<Expose>> {
         match x.clone().try_cast::<Expose>() {
             Some(e) => Ok(vec![e]),
-            None => x
-                .clone()
-                .into_array()
-                .map_err(|_| "expected an expose or an array of exposes")?
-                .into_iter()
-                .map(|e| {
-                    e.try_cast::<Expose>()
-                        .ok_or_else(|| "expected exposes".into())
-                })
-                .collect(),
+            None => {
+                let list = x
+                    .clone()
+                    .into_array()
+                    .map_err(|_| "expected an expose or an array of exposes")?;
+                cast_all(list, "Expose").map_err(|e| e.to_string().into())
+            }
         }
     }
     // herdsman `exposes: (device) => ...includes(device.manufacturerName)` conditions, and the

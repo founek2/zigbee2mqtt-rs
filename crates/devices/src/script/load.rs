@@ -360,26 +360,39 @@ fn message_types(map: &Map) -> Result<Vec<crate::MessageType>> {
         .collect::<Result<_, _>>()?)
 }
 
+/// The entries of `device_exposes`, a nested list (`tuya::exposes::schedule_all_days(..)`)
+/// adding its entries in its place.
+fn device_expose_entries(items: Array, out: &mut Vec<DeviceExpose>) -> Result<()> {
+    for i in items {
+        if i.is_array() {
+            let nested = i
+                .into_array()
+                .map_err(|t| anyhow!("expected an array, got {t}"))?;
+            device_expose_entries(nested, out)?;
+        } else if let Some(e) = i.clone().try_cast::<Expose>() {
+            out.push(DeviceExpose {
+                exposes: vec![e],
+                dummy: true,
+                ..Default::default()
+            });
+        } else {
+            let t = i.type_name();
+            out.push(
+                i.try_cast::<DeviceExpose>()
+                    .ok_or_else(|| anyhow!("device_exposes entries must be exposes, got {t}"))?,
+            );
+        }
+    }
+    Ok(())
+}
+
 /// `device_exposes: [..]` (herdsman `exposes: (device, options) => [..]`): exposes and
 /// `e::if_endpoints(..)` entries, evaluated per device.
 fn device_exposes(items: Array) -> Result<crate::NativeExposes> {
-    let items: Vec<DeviceExpose> = items
-        .into_iter()
-        .map(|i| {
-            if let Some(e) = i.clone().try_cast::<Expose>() {
-                return Ok(DeviceExpose {
-                    exposes: vec![e],
-                    dummy: true,
-                    ..Default::default()
-                });
-            }
-            let t = i.type_name();
-            i.try_cast::<DeviceExpose>()
-                .ok_or_else(|| anyhow!("device_exposes entries must be exposes, got {t}"))
-        })
-        .collect::<Result<_>>()?;
+    let mut entries: Vec<DeviceExpose> = vec![];
+    device_expose_entries(items, &mut entries)?;
     Ok(Arc::new(move |device, _| {
-        items
+        entries
             .iter()
             .filter(|i| i.applies(device))
             .flat_map(|i| i.exposes.clone())

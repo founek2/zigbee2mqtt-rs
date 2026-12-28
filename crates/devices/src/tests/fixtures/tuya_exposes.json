@@ -1,0 +1,1270 @@
+[
+ {
+  "herdsman": "lightType()",
+  "rhai": "tuya::exposes::light_type()",
+  "exposes": [
+   {
+    "name": "light_type",
+    "label": "Light type",
+    "access": 3,
+    "type": "enum",
+    "property": "light_type",
+    "description": "Type of light attached to the device",
+    "values": [
+     "led",
+     "incandescent",
+     "halogen"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "lightBrightness()",
+  "rhai": "tuya::exposes::light_brightness()",
+  "exposes": [
+   {
+    "type": "light",
+    "features": [
+     {
+      "name": "state",
+      "label": "State",
+      "access": 3,
+      "type": "binary",
+      "property": "state",
+      "description": "On/off state of this light",
+      "value_on": "ON",
+      "value_off": "OFF",
+      "value_toggle": "TOGGLE"
+     },
+     {
+      "name": "brightness",
+      "label": "Brightness",
+      "access": 3,
+      "type": "numeric",
+      "property": "brightness",
+      "description": "Brightness of this light",
+      "value_max": 254,
+      "value_min": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "lightBrightnessWithMinMax()",
+  "rhai": "tuya::exposes::light_brightness_with_min_max()",
+  "exposes": [
+   {
+    "type": "light",
+    "features": [
+     {
+      "name": "state",
+      "label": "State",
+      "access": 3,
+      "type": "binary",
+      "property": "state",
+      "description": "On/off state of this light",
+      "value_on": "ON",
+      "value_off": "OFF",
+      "value_toggle": "TOGGLE"
+     },
+     {
+      "name": "brightness",
+      "label": "Brightness",
+      "access": 3,
+      "type": "numeric",
+      "property": "brightness",
+      "description": "Brightness of this light",
+      "value_max": 254,
+      "value_min": 0
+     },
+     {
+      "name": "min_brightness",
+      "label": "Min brightness",
+      "access": 3,
+      "type": "numeric",
+      "property": "min_brightness",
+      "description": "Minimum light brightness",
+      "value_max": 255,
+      "value_min": 1
+     },
+     {
+      "name": "max_brightness",
+      "label": "Max brightness",
+      "access": 3,
+      "type": "numeric",
+      "property": "max_brightness",
+      "description": "Maximum light brightness",
+      "value_max": 255,
+      "value_min": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "countdown()",
+  "rhai": "tuya::exposes::countdown()",
+  "exposes": [
+   {
+    "name": "countdown",
+    "label": "Countdown",
+    "access": 3,
+    "type": "numeric",
+    "property": "countdown",
+    "description": "Toggle the device after a set duration (one time action)",
+    "unit": "s",
+    "value_max": 43200,
+    "value_min": 0,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "switch()",
+  "rhai": "tuya::exposes::switch_()",
+  "exposes": [
+   {
+    "type": "switch",
+    "features": [
+     {
+      "name": "state",
+      "label": "State",
+      "access": 3,
+      "type": "binary",
+      "property": "state",
+      "description": "On/off state of the switch",
+      "value_on": "ON",
+      "value_off": "OFF",
+      "value_toggle": "TOGGLE"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "selfTest()",
+  "rhai": "tuya::exposes::self_test()",
+  "exposes": [
+   {
+    "name": "self_test",
+    "label": "Self test",
+    "access": 3,
+    "type": "binary",
+    "property": "self_test",
+    "description": "Indicates whether the device is being self-tested",
+    "value_on": true,
+    "value_off": false
+   }
+  ]
+ },
+ {
+  "herdsman": "selfTestResult()",
+  "rhai": "tuya::exposes::self_test_result()",
+  "exposes": [
+   {
+    "name": "self_test_result",
+    "label": "Self test result",
+    "access": 1,
+    "type": "enum",
+    "property": "self_test_result",
+    "description": "Result of the self-test",
+    "values": [
+     "checking",
+     "success",
+     "failure",
+     "others"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "faultAlarm()",
+  "rhai": "tuya::exposes::fault_alarm()",
+  "exposes": [
+   {
+    "name": "fault_alarm",
+    "label": "Fault alarm",
+    "access": 1,
+    "type": "binary",
+    "property": "fault_alarm",
+    "description": "Indicates whether a fault was detected",
+    "value_on": true,
+    "value_off": false
+   }
+  ]
+ },
+ {
+  "herdsman": "silence()",
+  "rhai": "tuya::exposes::silence()",
+  "exposes": [
+   {
+    "name": "silence",
+    "label": "Silence",
+    "access": 3,
+    "type": "binary",
+    "property": "silence",
+    "description": "Silence the alarm",
+    "value_on": true,
+    "value_off": false
+   }
+  ]
+ },
+ {
+  "herdsman": "frostProtection()",
+  "rhai": "tuya::exposes::frost_protection()",
+  "exposes": [
+   {
+    "name": "frost_protection",
+    "label": "Frost protection",
+    "access": 3,
+    "type": "binary",
+    "property": "frost_protection",
+    "description": "When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C.",
+    "value_on": "ON",
+    "value_off": "OFF"
+   }
+  ]
+ },
+ {
+  "herdsman": "frostProtection(\" Press the pair button to cancel.\")",
+  "rhai": "tuya::exposes::frost_protection(\" Press the pair button to cancel.\")",
+  "exposes": [
+   {
+    "name": "frost_protection",
+    "label": "Frost protection",
+    "access": 3,
+    "type": "binary",
+    "property": "frost_protection",
+    "description": "When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C. Press the pair button to cancel.",
+    "value_on": "ON",
+    "value_off": "OFF"
+   }
+  ]
+ },
+ {
+  "herdsman": "errorStatus()",
+  "rhai": "tuya::exposes::error_status()",
+  "exposes": [
+   {
+    "name": "error_status",
+    "label": "Error status",
+    "access": 1,
+    "type": "numeric",
+    "property": "error_status",
+    "description": "Error status"
+   }
+  ]
+ },
+ {
+  "herdsman": "scheduleAllDays(3, \"06:00/21.5 17:20/26\")",
+  "rhai": "tuya::exposes::schedule_all_days(access::STATE_SET, \"06:00/21.5 17:20/26\")",
+  "exposes": [
+   {
+    "name": "schedule_monday",
+    "label": "Schedule monday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_monday",
+    "description": "Schedule for monday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_tuesday",
+    "label": "Schedule tuesday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_tuesday",
+    "description": "Schedule for tuesday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_wednesday",
+    "label": "Schedule wednesday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_wednesday",
+    "description": "Schedule for wednesday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_thursday",
+    "label": "Schedule thursday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_thursday",
+    "description": "Schedule for thursday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_friday",
+    "label": "Schedule friday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_friday",
+    "description": "Schedule for friday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_saturday",
+    "label": "Schedule saturday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_saturday",
+    "description": "Schedule for saturday, example: \"06:00/21.5 17:20/26\""
+   },
+   {
+    "name": "schedule_sunday",
+    "label": "Schedule sunday",
+    "access": 3,
+    "type": "text",
+    "property": "schedule_sunday",
+    "description": "Schedule for sunday, example: \"06:00/21.5 17:20/26\""
+   }
+  ]
+ },
+ {
+  "herdsman": "scheduleAllDays(1, \"HH:MM/C\")",
+  "rhai": "tuya::exposes::schedule_all_days(access::STATE, \"HH:MM/C\")",
+  "exposes": [
+   {
+    "name": "schedule_monday",
+    "label": "Schedule monday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_monday",
+    "description": "Schedule for monday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_tuesday",
+    "label": "Schedule tuesday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_tuesday",
+    "description": "Schedule for tuesday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_wednesday",
+    "label": "Schedule wednesday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_wednesday",
+    "description": "Schedule for wednesday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_thursday",
+    "label": "Schedule thursday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_thursday",
+    "description": "Schedule for thursday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_friday",
+    "label": "Schedule friday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_friday",
+    "description": "Schedule for friday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_saturday",
+    "label": "Schedule saturday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_saturday",
+    "description": "Schedule for saturday, example: \"HH:MM/C\""
+   },
+   {
+    "name": "schedule_sunday",
+    "label": "Schedule sunday",
+    "access": 1,
+    "type": "text",
+    "property": "schedule_sunday",
+    "description": "Schedule for sunday, example: \"HH:MM/C\""
+   }
+  ]
+ },
+ {
+  "herdsman": "temperatureUnit()",
+  "rhai": "tuya::exposes::temperature_unit()",
+  "exposes": [
+   {
+    "name": "temperature_unit",
+    "label": "Temperature unit",
+    "access": 3,
+    "type": "enum",
+    "property": "temperature_unit",
+    "description": "Temperature unit",
+    "values": [
+     "celsius",
+     "fahrenheit"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "temperatureCalibration()",
+  "rhai": "tuya::exposes::temperature_calibration()",
+  "exposes": [
+   {
+    "name": "temperature_calibration",
+    "label": "Temperature calibration",
+    "access": 3,
+    "type": "numeric",
+    "property": "temperature_calibration",
+    "description": "Temperature calibration",
+    "unit": "°C",
+    "value_max": 2,
+    "value_min": -2,
+    "value_step": 0.1
+   }
+  ]
+ },
+ {
+  "herdsman": "humidityCalibration()",
+  "rhai": "tuya::exposes::humidity_calibration()",
+  "exposes": [
+   {
+    "name": "humidity_calibration",
+    "label": "Humidity calibration",
+    "access": 3,
+    "type": "numeric",
+    "property": "humidity_calibration",
+    "description": "Humidity calibration",
+    "unit": "%",
+    "value_max": 30,
+    "value_min": -30,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "soilCalibration()",
+  "rhai": "tuya::exposes::soil_calibration()",
+  "exposes": [
+   {
+    "name": "soil_calibration",
+    "label": "Soil moisture calibration",
+    "access": 3,
+    "type": "numeric",
+    "property": "soil_calibration",
+    "description": "Offset for measured soil moisture",
+    "unit": "%",
+    "value_max": 30,
+    "value_min": -30,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "temperatureSampling()",
+  "rhai": "tuya::exposes::temperature_sampling()",
+  "exposes": [
+   {
+    "name": "temperature_sampling",
+    "label": "Temperature sampling",
+    "access": 3,
+    "type": "numeric",
+    "property": "temperature_sampling",
+    "description": "Air temperature and humidity sampling",
+    "unit": "s",
+    "value_max": 3600,
+    "value_min": 5,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "soilSampling()",
+  "rhai": "tuya::exposes::soil_sampling()",
+  "exposes": [
+   {
+    "name": "soil_sampling",
+    "label": "Soil sampling interval",
+    "access": 3,
+    "type": "numeric",
+    "property": "soil_sampling",
+    "description": "Time interval between soil samplings",
+    "unit": "s",
+    "value_max": 3600,
+    "value_min": 5,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "soilWarning()",
+  "rhai": "tuya::exposes::soil_warning()",
+  "exposes": [
+   {
+    "name": "soil_warning",
+    "label": "Soil warning",
+    "access": 3,
+    "type": "numeric",
+    "property": "soil_warning",
+    "description": "Soil water shortage humidity value",
+    "unit": "%",
+    "value_max": 100,
+    "value_min": 0,
+    "value_step": 1
+   }
+  ]
+ },
+ {
+  "herdsman": "gasValue()",
+  "rhai": "tuya::exposes::gas_value()",
+  "exposes": [
+   {
+    "name": "gas_value",
+    "label": "Gas value",
+    "access": 1,
+    "type": "numeric",
+    "property": "gas_value",
+    "description": "Measured gas concentration"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyWithPhase(\"a\")",
+  "rhai": "tuya::exposes::energy_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "energy_a",
+    "label": "Energy a",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_a",
+    "description": "Sum of consumed energy (phase A)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyProducedWithPhase(\"a\")",
+  "rhai": "tuya::exposes::energy_produced_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "energy_produced_a",
+    "label": "Energy produced a",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_produced_a",
+    "description": "Sum of produced energy (phase A)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "voltageWithPhase(\"a\")",
+  "rhai": "tuya::exposes::voltage_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "voltage_a",
+    "label": "Voltage a",
+    "access": 1,
+    "type": "numeric",
+    "property": "voltage_a",
+    "description": "Measured electrical potential value (phase A)",
+    "unit": "V"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerWithPhase(\"a\")",
+  "rhai": "tuya::exposes::power_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "power_a",
+    "label": "Power a",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_a",
+    "description": "Instantaneous measured power (phase A)",
+    "unit": "W"
+   }
+  ]
+ },
+ {
+  "herdsman": "currentWithPhase(\"a\")",
+  "rhai": "tuya::exposes::current_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "current_a",
+    "label": "Current a",
+    "access": 1,
+    "type": "numeric",
+    "property": "current_a",
+    "description": "Instantaneous measured electrical current (phase A)",
+    "unit": "A"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerFactorWithPhase(\"a\")",
+  "rhai": "tuya::exposes::power_factor_with_phase(\"a\")",
+  "exposes": [
+   {
+    "name": "power_factor_a",
+    "label": "Power factor a",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_factor_a",
+    "description": "Instantaneous measured power factor (phase A)",
+    "unit": "%"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyWithPhase(\"b\")",
+  "rhai": "tuya::exposes::energy_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "energy_b",
+    "label": "Energy b",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_b",
+    "description": "Sum of consumed energy (phase B)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyProducedWithPhase(\"b\")",
+  "rhai": "tuya::exposes::energy_produced_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "energy_produced_b",
+    "label": "Energy produced b",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_produced_b",
+    "description": "Sum of produced energy (phase B)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "voltageWithPhase(\"b\")",
+  "rhai": "tuya::exposes::voltage_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "voltage_b",
+    "label": "Voltage b",
+    "access": 1,
+    "type": "numeric",
+    "property": "voltage_b",
+    "description": "Measured electrical potential value (phase B)",
+    "unit": "V"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerWithPhase(\"b\")",
+  "rhai": "tuya::exposes::power_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "power_b",
+    "label": "Power b",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_b",
+    "description": "Instantaneous measured power (phase B)",
+    "unit": "W"
+   }
+  ]
+ },
+ {
+  "herdsman": "currentWithPhase(\"b\")",
+  "rhai": "tuya::exposes::current_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "current_b",
+    "label": "Current b",
+    "access": 1,
+    "type": "numeric",
+    "property": "current_b",
+    "description": "Instantaneous measured electrical current (phase B)",
+    "unit": "A"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerFactorWithPhase(\"b\")",
+  "rhai": "tuya::exposes::power_factor_with_phase(\"b\")",
+  "exposes": [
+   {
+    "name": "power_factor_b",
+    "label": "Power factor b",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_factor_b",
+    "description": "Instantaneous measured power factor (phase B)",
+    "unit": "%"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyWithPhase(\"c\")",
+  "rhai": "tuya::exposes::energy_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "energy_c",
+    "label": "Energy c",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_c",
+    "description": "Sum of consumed energy (phase C)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyProducedWithPhase(\"c\")",
+  "rhai": "tuya::exposes::energy_produced_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "energy_produced_c",
+    "label": "Energy produced c",
+    "access": 1,
+    "type": "numeric",
+    "property": "energy_produced_c",
+    "description": "Sum of produced energy (phase C)",
+    "unit": "kWh"
+   }
+  ]
+ },
+ {
+  "herdsman": "voltageWithPhase(\"c\")",
+  "rhai": "tuya::exposes::voltage_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "voltage_c",
+    "label": "Voltage c",
+    "access": 1,
+    "type": "numeric",
+    "property": "voltage_c",
+    "description": "Measured electrical potential value (phase C)",
+    "unit": "V"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerWithPhase(\"c\")",
+  "rhai": "tuya::exposes::power_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "power_c",
+    "label": "Power c",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_c",
+    "description": "Instantaneous measured power (phase C)",
+    "unit": "W"
+   }
+  ]
+ },
+ {
+  "herdsman": "currentWithPhase(\"c\")",
+  "rhai": "tuya::exposes::current_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "current_c",
+    "label": "Current c",
+    "access": 1,
+    "type": "numeric",
+    "property": "current_c",
+    "description": "Instantaneous measured electrical current (phase C)",
+    "unit": "A"
+   }
+  ]
+ },
+ {
+  "herdsman": "powerFactorWithPhase(\"c\")",
+  "rhai": "tuya::exposes::power_factor_with_phase(\"c\")",
+  "exposes": [
+   {
+    "name": "power_factor_c",
+    "label": "Power factor c",
+    "access": 1,
+    "type": "numeric",
+    "property": "power_factor_c",
+    "description": "Instantaneous measured power factor (phase C)",
+    "unit": "%"
+   }
+  ]
+ },
+ {
+  "herdsman": "energyFlowWithPhase(\"a\", [\"sign\"])",
+  "rhai": "tuya::exposes::energy_flow_with_phase(\"a\", [\"sign\"])",
+  "exposes": [
+   {
+    "name": "energy_flow_a",
+    "label": "Energy flow a",
+    "access": 1,
+    "type": "enum",
+    "property": "energy_flow_a",
+    "description": "Direction of energy (phase A)",
+    "values": [
+     "consuming",
+     "producing",
+     "sign"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "energyFlowWithPhase(\"b\", [])",
+  "rhai": "tuya::exposes::energy_flow_with_phase(\"b\", [])",
+  "exposes": [
+   {
+    "name": "energy_flow_b",
+    "label": "Energy flow b",
+    "access": 1,
+    "type": "enum",
+    "property": "energy_flow_b",
+    "description": "Direction of energy (phase B)",
+    "values": [
+     "consuming",
+     "producing"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "switchType()",
+  "rhai": "tuya::exposes::switch_type()",
+  "exposes": [
+   {
+    "name": "switch_type",
+    "label": "Switch type",
+    "access": 7,
+    "type": "enum",
+    "property": "switch_type",
+    "description": "Type of the switch",
+    "category": "config",
+    "values": [
+     "toggle",
+     "state",
+     "momentary"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "switchTypeCurtain()",
+  "rhai": "tuya::exposes::switch_type_curtain()",
+  "exposes": [
+   {
+    "name": "switch_type_curtain",
+    "label": "Switch type curtain",
+    "access": 7,
+    "type": "enum",
+    "property": "switch_type_curtain",
+    "description": "External switch type",
+    "category": "config",
+    "values": [
+     "flip-switch",
+     "sync-switch",
+     "button-switch",
+     "button2-switch"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "switchTypeButton()",
+  "rhai": "tuya::exposes::switch_type_button()",
+  "exposes": [
+   {
+    "name": "switch_type_button",
+    "label": "Switch type button",
+    "access": 7,
+    "type": "enum",
+    "property": "switch_type_button",
+    "description": "Determines when the button actuates",
+    "category": "config",
+    "values": [
+     "release",
+     "press"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "backlightModeLowMediumHigh()",
+  "rhai": "tuya::exposes::backlight_mode_low_medium_high()",
+  "exposes": [
+   {
+    "name": "backlight_mode",
+    "label": "Backlight mode",
+    "access": 7,
+    "type": "enum",
+    "property": "backlight_mode",
+    "description": "Intensity of the backlight",
+    "category": "config",
+    "values": [
+     "low",
+     "medium",
+     "high"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "backlightModeOffNormalInverted()",
+  "rhai": "tuya::exposes::backlight_mode_off_normal_inverted()",
+  "exposes": [
+   {
+    "name": "backlight_mode",
+    "label": "Backlight mode",
+    "access": 7,
+    "type": "enum",
+    "property": "backlight_mode",
+    "description": "Mode of the backlight",
+    "category": "config",
+    "values": [
+     "off",
+     "normal",
+     "inverted"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "backlightModeOffOn()",
+  "rhai": "tuya::exposes::backlight_mode_off_on()",
+  "exposes": [
+   {
+    "name": "backlight_mode",
+    "label": "Backlight mode",
+    "access": 7,
+    "type": "binary",
+    "property": "backlight_mode",
+    "description": "Mode of the backlight",
+    "category": "config",
+    "value_on": "ON",
+    "value_off": "OFF"
+   }
+  ]
+ },
+ {
+  "herdsman": "indicatorMode()",
+  "rhai": "tuya::exposes::indicator_mode()",
+  "exposes": [
+   {
+    "name": "indicator_mode",
+    "label": "Indicator mode",
+    "access": 7,
+    "type": "enum",
+    "property": "indicator_mode",
+    "description": "LED indicator mode",
+    "category": "config",
+    "values": [
+     "off",
+     "off/on",
+     "on/off",
+     "on"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "indicatorModeNoneRelayPos()",
+  "rhai": "tuya::exposes::indicator_mode_none_relay_pos()",
+  "exposes": [
+   {
+    "name": "indicator_mode",
+    "label": "Indicator mode",
+    "access": 7,
+    "type": "enum",
+    "property": "indicator_mode",
+    "description": "Mode of the indicator light",
+    "category": "config",
+    "values": [
+     "none",
+     "relay",
+     "pos"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "powerOutageMemory()",
+  "rhai": "tuya::exposes::power_outage_memory()",
+  "exposes": [
+   {
+    "name": "power_outage_memory",
+    "label": "Power outage memory",
+    "access": 7,
+    "type": "enum",
+    "property": "power_outage_memory",
+    "description": "Recover state after power outage",
+    "category": "config",
+    "values": [
+     "on",
+     "off",
+     "restore"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "batteryState()",
+  "rhai": "tuya::exposes::battery_state()",
+  "exposes": [
+   {
+    "name": "battery_state",
+    "label": "Battery state",
+    "access": 1,
+    "type": "enum",
+    "property": "battery_state",
+    "description": "State of the battery",
+    "category": "diagnostic",
+    "values": [
+     "low",
+     "medium",
+     "high"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "doNotDisturb()",
+  "rhai": "tuya::exposes::do_not_disturb()",
+  "exposes": [
+   {
+    "name": "do_not_disturb",
+    "label": "Do not disturb",
+    "access": 3,
+    "type": "binary",
+    "property": "do_not_disturb",
+    "description": "Controls state after power outage: false = on, true = restore previous state. Power-cycle twice to ignore this setting and force on",
+    "category": "config",
+    "value_on": true,
+    "value_off": false
+   }
+  ]
+ },
+ {
+  "herdsman": "colorPowerOnBehavior()",
+  "rhai": "tuya::exposes::color_power_on_behavior()",
+  "exposes": [
+   {
+    "name": "color_power_on_behavior",
+    "label": "Color power on behavior",
+    "access": 3,
+    "type": "enum",
+    "property": "color_power_on_behavior",
+    "description": "Power on behavior state",
+    "category": "config",
+    "values": [
+     "initial",
+     "previous",
+     "customized"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "powerOnBehavior()",
+  "rhai": "tuya::exposes::power_on_behavior()",
+  "exposes": [
+   {
+    "name": "power_on_behavior",
+    "label": "Power on behavior",
+    "access": 7,
+    "type": "enum",
+    "property": "power_on_behavior",
+    "description": "Power on behavior state",
+    "category": "config",
+    "values": [
+     "off",
+     "on",
+     "previous"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "switchMode()",
+  "rhai": "tuya::exposes::switch_mode()",
+  "exposes": [
+   {
+    "name": "switch_mode",
+    "label": "Switch mode",
+    "access": 3,
+    "type": "enum",
+    "property": "switch_mode",
+    "description": "Sets the mode of the switch to act as a switch or as a scene",
+    "category": "config",
+    "values": [
+     "switch",
+     "scene"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "switchMode2()",
+  "rhai": "tuya::exposes::switch_mode2()",
+  "exposes": [
+   {
+    "name": "switch_mode",
+    "label": "Switch mode",
+    "access": 3,
+    "type": "enum",
+    "property": "switch_mode",
+    "description": "Sets the mode of the switch to act as a switch or as a curtain controller",
+    "category": "config",
+    "values": [
+     "switch",
+     "curtain"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "lightMode()",
+  "rhai": "tuya::exposes::light_mode()",
+  "exposes": [
+   {
+    "name": "light_mode",
+    "label": "Light mode",
+    "access": 3,
+    "type": "enum",
+    "property": "light_mode",
+    "description": "'Sets the indicator mode of l1.\n        Normal: Orange while off and white while on.\n        On: Always white. Off: Always orange.\n        Flash: Flashes white when triggered.\n        Note: Orange light will turn off after light off delay, white light always stays on. Light mode updates on next state change.'",
+    "values": [
+     "normal",
+     "on",
+     "off",
+     "flash"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "inchingSwitch2()",
+  "rhai": "tuya::exposes::inching_switch2()",
+  "exposes": [
+   {
+    "name": "inching",
+    "label": "Inching",
+    "access": 3,
+    "type": "composite",
+    "property": "inching",
+    "description": "Inching configuration",
+    "features": [
+     {
+      "name": "state",
+      "label": "State",
+      "access": 3,
+      "type": "binary",
+      "property": "state",
+      "description": "Whenever the device is switched ON, switch it OFF automatically after the configured delay",
+      "value_on": "ON",
+      "value_off": "OFF"
+     },
+     {
+      "name": "minutes",
+      "label": "Minutes",
+      "access": 3,
+      "type": "numeric",
+      "property": "minutes",
+      "description": "Minutes component of the delay duration",
+      "unit": "m",
+      "value_max": 1440,
+      "value_min": 0
+     },
+     {
+      "name": "seconds",
+      "label": "Seconds",
+      "access": 3,
+      "type": "numeric",
+      "property": "seconds",
+      "description": "Seconds component of the delay duration",
+      "unit": "s",
+      "value_max": 59,
+      "value_min": 0
+     }
+    ],
+    "category": "config"
+   }
+  ]
+ },
+ {
+  "herdsman": "circuitBreakerFaults()",
+  "rhai": "tuya::exposes::circuit_breaker_faults()",
+  "exposes": [
+   {
+    "name": "faults",
+    "label": "Faults",
+    "access": 1,
+    "type": "list",
+    "property": "faults",
+    "description": "List of current faults",
+    "category": "diagnostic",
+    "item_type": {
+     "name": "fault",
+     "label": "Fault",
+     "access": 1,
+     "type": "enum",
+     "values": [
+      "short_circuit",
+      "surge",
+      "overload",
+      "leakage_current",
+      "temperature",
+      "fire",
+      "high_power",
+      "self_test",
+      "over_current",
+      "unbalance",
+      "over_voltage",
+      "under_voltage",
+      "miss_phase",
+      "outage",
+      "magnetism",
+      "credit",
+      "no_balance"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "herdsman": "energyReset()",
+  "rhai": "tuya::exposes::energy_reset()",
+  "exposes": [
+   {
+    "name": "energy_reset",
+    "label": "Energy reset",
+    "access": 3,
+    "type": "enum",
+    "property": "energy_reset",
+    "description": "Set the energy measurements to zero",
+    "category": "config",
+    "values": [
+     "RESET"
+    ]
+   }
+  ]
+ },
+ {
+  "herdsman": "motorState()",
+  "rhai": "tuya::exposes::motor_state()",
+  "exposes": [
+   {
+    "name": "motor_state",
+    "label": "Motor state",
+    "access": 1,
+    "type": "enum",
+    "property": "motor_state",
+    "description": "Current motor movement status",
+    "category": "diagnostic",
+    "values": [
+     "opening",
+     "closing",
+     "stopped"
+    ]
+   }
+  ]
+ }
+]

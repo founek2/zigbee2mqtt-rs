@@ -27,6 +27,7 @@ mod cover;
 mod datapoints;
 mod decoders;
 mod dp_extends;
+pub mod exposes;
 mod firmware;
 mod holiday_values;
 mod inching;

@@ -193,37 +193,31 @@ pub(crate) fn get_array(m: &Map, key: &str) -> Array {
         .unwrap_or_default()
 }
 
+/// The `what`s of a script's list; a nested list adds its items in its place.
 pub(crate) fn cast_all<T: Clone + 'static>(items: Array, what: &str) -> Result<Vec<T>> {
-    items
-        .into_iter()
-        .map(|d| {
-            let t = d.type_name();
-            d.try_cast::<T>()
-                .ok_or_else(|| anyhow!("expected {what}, got {t}"))
-        })
-        .collect()
-}
-
-/// The actions of a script's list; a nested list adds its actions in its place
-/// (`[zcl::bind(..), reporting::battery_voltage(..)]`, a helper giving several steps).
-pub(crate) fn cast_actions(items: Array) -> Result<Vec<crate::Action>> {
     let mut out = Vec::with_capacity(items.len());
-    flatten_actions(items, &mut out)?;
+    flatten(items, what, &mut out)?;
     Ok(out)
 }
 
-fn flatten_actions(items: Array, out: &mut Vec<crate::Action>) -> Result<()> {
+/// The actions of a script's list ([`cast_all`]: `[zcl::bind(..), reporting::battery_voltage(..)]`,
+/// a helper giving several steps).
+pub(crate) fn cast_actions(items: Array) -> Result<Vec<crate::Action>> {
+    cast_all(items, "Action")
+}
+
+fn flatten<T: Clone + 'static>(items: Array, what: &str, out: &mut Vec<T>) -> Result<()> {
     for item in items {
         if item.is_array() {
             let nested = item
                 .into_array()
                 .map_err(|t| anyhow!("expected an array, got {t}"))?;
-            flatten_actions(nested, out)?;
+            flatten(nested, what, out)?;
         } else {
             let t = item.type_name();
             out.push(
-                (item.try_cast::<crate::Action>())
-                    .ok_or_else(|| anyhow!("expected Action, got {t}"))?,
+                item.try_cast::<T>()
+                    .ok_or_else(|| anyhow!("expected {what}, got {t}"))?,
             );
         }
     }

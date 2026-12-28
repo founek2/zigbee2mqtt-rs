@@ -25,21 +25,21 @@ device(#{
         ];
         if device.manufacturer_name == "_TZ3210_ngqk6jia" {
             exposes += [
-                e::enum_("light_type", access::ALL, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
+                tuya::exposes::light_type().with_access(access::ALL),
                 e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-                e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(30),
+                tuya::exposes::countdown().with_value_step(30),
             ];
         } else if device.manufacturer_name == "_TZ3210_k1msuvg6" {
             exposes += [
-                e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config"),
+                tuya::exposes::switch_type(),
                 e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-                e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+                tuya::exposes::countdown(),
             ];
         } else {
             exposes += [
-                e::enum_("light_type", access::ALL, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device"),
+                tuya::exposes::light_type().with_access(access::ALL),
                 e::enum_("power_on_behavior", access::ALL, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
-                e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1),
+                tuya::exposes::countdown(),
             ];
         }
         exposes

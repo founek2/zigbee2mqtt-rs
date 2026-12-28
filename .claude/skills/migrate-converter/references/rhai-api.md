@@ -319,6 +319,13 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   entry with `zcl::timer`, see `crates/devices/definitions/nous/e12.rhai`). `tuya.fz.on_off_action` →
   `tuya::fz_on_off_action()` (genOnOff `commandTuyaAction`). `tuya.modernExtend.tuyaLedIndicator()` →
   `tuya::led_indicator()`.
+  **`tuya.exposes.*`** → `tuya::exposes::*`, the name in snake case
+  (`tuya.exposes.powerWithPhase("a").withEndpoint("l1")` →
+  `tuya::exposes::power_with_phase("a").with_endpoint("l1")`; `switch()`, a Rhai keyword, is
+  `switch_()`), for the entries herdsman's definitions use (`crates/devices/src/vendors/tuya/exposes.rs`).
+  `...tuya.exposes.scheduleAllDays(ea.STATE_SET, "06:00/21.5")` →
+  `tuya::exposes::schedule_all_days(access::STATE_SET, "06:00/21.5")`, a list of seven exposes that
+  an exposes list takes in its place.
   **`tuya.modernExtend.tuyaOnOff({...})`** → `tuya::on_off(#{ endpoints, on_off_countdown,
   power_outage_memory, power_on_behavior2, power_on_behavior, switch_type, switch_type_button,
   backlight_mode_off_on, backlight_mode_off_normal_inverted, indicator_mode, child_lock,

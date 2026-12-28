@@ -2,11 +2,12 @@
 //! `backlightModeLowMediumHigh`, `indicatorModeNoneRelayPos` and `switchMode`.
 
 use super::converters::{fz_lookup, tz_backlight_indicator_mode, tz_lookup};
-use super::{Feature, OnOffOptions, Parts, enum_config};
+use super::{Feature, OnOffOptions, Parts};
 use crate::converters::write;
 use crate::exposes::access;
 use crate::extends::{AttributeArgs, enum_lookup};
 use crate::utils::{get_from_lookup, table};
+use crate::vendors::tuya::exposes;
 use crate::{Extend, Payload, SetResult, ToZigbee};
 
 pub(super) fn add(p: &mut Parts, ext: Extend) {
@@ -63,16 +64,7 @@ pub(super) fn switch_type_curtain(p: &mut Parts) {
     ];
     p.feature(
         &Feature::On,
-        vec![enum_config(
-            "switch_type_curtain",
-            &[
-                "flip-switch",
-                "sync-switch",
-                "button-switch",
-                "button2-switch",
-            ],
-            "External switch type",
-        )],
+        vec![exposes::switch_type_curtain()],
         vec![fz_lookup(
             "manuSpecificTuya3",
             "switchType",
@@ -98,11 +90,7 @@ pub(super) fn switch_type_curtain(p: &mut Parts) {
 pub(super) fn backlight_low_medium_high(p: &mut Parts) {
     p.feature(
         &Feature::On,
-        vec![enum_config(
-            "backlight_mode",
-            &["low", "medium", "high"],
-            "Intensity of the backlight",
-        )],
+        vec![exposes::backlight_mode_low_medium_high()],
         vec![super::fz_backlight_mode_low_medium_high()],
         vec![tz_backlight_indicator_mode()],
     );
@@ -134,11 +122,7 @@ fn tz_backlight_indicator_none_relay_pos() -> ToZigbee {
 pub(super) fn indicator_none_relay_pos(p: &mut Parts) {
     p.feature(
         &Feature::On,
-        vec![enum_config(
-            "indicator_mode",
-            &["none", "relay", "pos"],
-            "Mode of the indicator light",
-        )],
+        vec![exposes::indicator_mode_none_relay_pos()],
         vec![fz_lookup(
             "genOnOff",
             "tuyaBacklightMode",

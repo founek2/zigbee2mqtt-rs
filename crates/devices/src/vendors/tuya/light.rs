@@ -161,38 +161,6 @@ fn tz_min_brightness_command() -> ToZigbee {
     })
 }
 
-fn config_exposes() -> (Expose, Expose) {
-    let dnd = Expose::binary(
-        "do_not_disturb",
-        access::STATE_SET,
-        json!(true),
-        json!(false),
-    )
-    .with_description(
-        "Controls state after power outage: false = on, true = restore previous state. Power-cycle twice to ignore this setting and force on",
-    )
-    .with_category("config");
-    let color_pob = Expose::enumeration(
-        "color_power_on_behavior",
-        access::STATE_SET,
-        vec![json!("initial"), json!("previous"), json!("customized")],
-    )
-    .with_description("Power on behavior state")
-    .with_category("config");
-    (dnd, color_pob)
-}
-
-/// `tuyaExposes.switchType()`
-fn switch_type_expose() -> Expose {
-    Expose::enumeration(
-        "switch_type",
-        access::ALL,
-        vec![json!("toggle"), json!("state"), json!("momentary")],
-    )
-    .with_description("Type of the switch")
-    .with_category("config")
-}
-
 /// `withMinBrightness()` on every light expose (`.setAccess("min_brightness", ..)`).
 fn with_min_brightness(exposes: &mut [Expose], feature_access: i64) {
     for e in exposes.iter_mut().filter(|e| e.kind == "light") {
@@ -210,10 +178,9 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
         ..args.light.clone()
     });
     ext.from_zigbee.push(fz_brightness());
-    let (dnd, color_pob) = config_exposes();
     if args.do_not_disturb {
         ext.to_zigbee.push(tz_do_not_disturb());
-        ext.exposes.push(dnd);
+        ext.exposes.push(super::exposes::do_not_disturb());
     }
     if args.power_on_behavior {
         ext.from_zigbee.push(fz_power_on_behavior_2());
@@ -229,7 +196,7 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
     if args.switch_type {
         ext.from_zigbee.push(fz_switch_type());
         ext.to_zigbee.push(tz_switch_type());
-        ext.exposes.push(switch_type_expose());
+        ext.exposes.push(super::exposes::switch_type());
     }
     match args.min_brightness {
         MinBrightness::None => {}
@@ -245,7 +212,7 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
     }
     if args.light.color.is_some() && args.color_power_on_behavior {
         ext.to_zigbee.push(tz_color_power_on_behavior());
-        ext.exposes.push(color_pob);
+        ext.exposes.push(super::exposes::color_power_on_behavior());
     }
     ext.custom_clusters.extend([
         super::clusters::lighting_color_ctrl(),

@@ -10,11 +10,13 @@ use crate::{Action, Extend};
 
 mod buttons;
 mod dp_extends;
+mod exposes;
 mod thermostat;
 mod weather;
 
 pub(in crate::script) fn tuya_module() -> Module {
     let mut m = Module::new();
+    m.set_sub_module("exposes", exposes::module());
     weather::register(&mut m);
     dp_extends::register(&mut m);
     buttons::register(&mut m);

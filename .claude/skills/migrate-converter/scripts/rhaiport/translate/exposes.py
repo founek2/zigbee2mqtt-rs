@@ -7,6 +7,7 @@ import json
 
 from ..rhai import rhai_map
 from ..sources import expose_presets
+from .tuya_exposes import tuya_expose
 
 
 def q(s) -> str:
@@ -208,6 +209,9 @@ def climate(e):
 
 
 def expose(e):
+    tuya = tuya_expose(e)
+    if tuya:
+        return tuya
     t = e["type"]
     if t == "climate":
         return climate(e)

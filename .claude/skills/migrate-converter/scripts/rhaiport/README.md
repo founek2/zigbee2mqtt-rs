@@ -99,6 +99,7 @@ source, configure as source. Each definition also gets `file`, `kind` (by its ex
 | `translate/datapoints.py` | Tuya datapoint tables and their value converters. |
 | `translate/conditions.py` | herdsman predicates → condition maps. |
 | `translate/exposes.py`, `exposes_fn.py` | A published expose → `e::*`; exposes functions evaluated per device (`js/exposes-variants.js`) → an `exposes: \|device, options\|` closure. |
+| `translate/tuya_exposes.py` | A published expose like one of herdsman's `tuya.exposes.*`, in a device file that calls it → `tuya::exposes::*` (what each publishes: the fixture `js/tuya-exposes.js` writes, `crates/devices/src/tests/fixtures/tuya_exposes.json`). |
 | `translate/extends/` | `extend(e)`: the option tables (`generic.EXTEND_ARGS`, `NUMERIC_PRESETS`), the vendor tables (`vendors.VENDOR_EXTENDS`, `DEVELCO_PRESETS`), `mutated`, and handlers registered with `@extend(name)` (`generic`, `light`, `meter`, `thermostat`, `tuya`, `vendors`). |
 | `translate/configure/` | `configure(src)`: `parser.Configure` walks the blocks (`for`, `try`, `if`), `statements` translates one statement (`@statement(regex)`, first match wins), `requests` the ZCL requests. |
 | `translate/definition.py` | Fingerprints, white labels, endpoint names. |

@@ -59,7 +59,7 @@ pub(super) fn phase_variant5(b: &[u8]) -> Json {
 }
 
 /// `circuitBreakerFaultList`: one fault per bit.
-const CIRCUIT_BREAKER_FAULTS: [&str; 17] = [
+pub(super) const CIRCUIT_BREAKER_FAULTS: [&str; 17] = [
     "short_circuit",
     "surge",
     "overload",

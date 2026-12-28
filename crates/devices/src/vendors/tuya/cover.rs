@@ -9,6 +9,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
+use super::exposes;
 use super::switch::{fz_lookup, tz_lookup};
 use crate::converters::{fz, read};
 use crate::exposes::{Expose, access};
@@ -420,41 +421,24 @@ pub fn ts130f_exposes() -> NativeExposes {
         ]
         .contains(&manuf)
         {
+            exps.push(exposes::indicator_mode());
+            exps.push(exposes::backlight_mode_off_on());
+        }
+        if ["_TZ3000_5iixzdo7", "_TZ3210_mldzab8w"].contains(&manuf) {
+            exps.push(exposes::switch_type_curtain());
+        } else if manuf == "_TZ3000_yruungrl" {
             exps.push(
                 Expose::enumeration(
-                    "indicator_mode",
+                    "switch_type_curtain",
                     access::ALL,
-                    vec![json!("off"), json!("off/on"), json!("on/off"), json!("on")],
+                    vec![
+                        json!("flip-switch"),
+                        json!("sync-switch"),
+                        json!("button-switch"),
+                    ],
                 )
-                .with_description("LED indicator mode")
-                .with_category("config"),
+                .with_description("External switch type"),
             );
-            exps.push(
-                binary("backlight_mode")
-                    .with_description("Mode of the backlight")
-                    .with_category("config"),
-            );
-        }
-        let curtain = |values: &[&str]| {
-            Expose::enumeration(
-                "switch_type_curtain",
-                access::ALL,
-                values.iter().map(|v| json!(v)).collect(),
-            )
-            .with_description("External switch type")
-        };
-        if ["_TZ3000_5iixzdo7", "_TZ3210_mldzab8w"].contains(&manuf) {
-            exps.push(
-                curtain(&[
-                    "flip-switch",
-                    "sync-switch",
-                    "button-switch",
-                    "button2-switch",
-                ])
-                .with_category("config"),
-            );
-        } else if manuf == "_TZ3000_yruungrl" {
-            exps.push(curtain(&["flip-switch", "sync-switch", "button-switch"]));
         }
         exps
     })

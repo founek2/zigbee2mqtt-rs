@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
-
 mod converters;
 mod extra;
 
@@ -21,8 +19,8 @@ use converters::{
 };
 pub(super) use converters::{fz_lookup, tz_lookup};
 
-use super::inching;
 use super::metering::fz_ts011f_electrical_measurement;
+use super::{exposes, inching};
 use crate::converters::{fz_electrical_measurement, fz_metering, fz_on_off, tz_on_off};
 use crate::exposes::{Expose, access, presets};
 use crate::extends::set_power_source_when_unknown;
@@ -198,11 +196,7 @@ pub fn on_off(o: &OnOffOptions) -> Extend {
 /// the backlight off / normal / inverted in `tuyaBacklightMode`.
 pub fn led_indicator() -> Extend {
     Extend {
-        exposes: vec![enum_config(
-            "backlight_mode",
-            &["off", "normal", "inverted"],
-            "Mode of the backlight",
-        )],
+        exposes: vec![exposes::backlight_mode_off_normal_inverted()],
         from_zigbee: vec![fz_lookup(
             "genOnOff",
             "tuyaBacklightMode",
@@ -219,11 +213,7 @@ pub fn led_indicator() -> Extend {
 fn settings(o: &OnOffOptions, p: &mut Parts) {
     p.feature(
         &o.switch_type,
-        vec![enum_config(
-            "switch_type",
-            &["toggle", "state", "momentary"],
-            "Type of the switch",
-        )],
+        vec![exposes::switch_type()],
         vec![fz_lookup(
             "manuSpecificTuya3",
             "switchType",
@@ -243,11 +233,7 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
     }
     p.feature(
         &o.switch_type_button,
-        vec![enum_config(
-            "switch_type_button",
-            &["release", "press"],
-            "Determines when the button actuates",
-        )],
+        vec![exposes::switch_type_button()],
         vec![fz_lookup(
             "manuSpecificTuya3",
             "switchType",
@@ -264,11 +250,7 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
     );
     p.feature(
         &o.backlight_mode_off_on,
-        vec![
-            Expose::on_off("backlight_mode", access::ALL)
-                .with_description("Mode of the backlight")
-                .with_category("config"),
-        ],
+        vec![exposes::backlight_mode_off_on()],
         vec![fz_lookup(
             "genOnOff",
             "tuyaBacklightSwitch",
@@ -291,11 +273,7 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
     }
     p.feature(
         &o.indicator_mode,
-        vec![enum_config(
-            "indicator_mode",
-            &["off", "off/on", "on/off", "on"],
-            "LED indicator mode",
-        )],
+        vec![exposes::indicator_mode()],
         vec![fz_lookup(
             "genOnOff",
             "tuyaBacklightMode",
@@ -321,16 +299,16 @@ fn countdown(o: &OnOffOptions, p: &mut Parts) {
     p.from_zigbee.push(fz_countdown("offWaitTime"));
     p.to_zigbee.push(tz_on_off_countdown());
     let exposes = match (&o.on_off_countdown, &o.endpoints) {
-        (Feature::If(_) | Feature::Unless(_), _) => vec![countdown_expose()],
+        (Feature::If(_) | Feature::Unless(_), _) => vec![exposes::countdown()],
         (_, Some(eps)) => eps
             .iter()
             .map(|ep| {
-                countdown_expose()
+                exposes::countdown()
                     .with_access(access::ALL)
                     .with_endpoint(ep)
             })
             .collect(),
-        (_, None) => vec![countdown_expose().with_access(access::ALL)],
+        (_, None) => vec![exposes::countdown().with_access(access::ALL)],
     };
     p.exposes.push((o.on_off_countdown.clone(), exposes));
 }
@@ -365,11 +343,7 @@ fn power_on_behavior(
         );
         p.feature(
             &o.power_outage_memory,
-            vec![enum_config(
-                "power_outage_memory",
-                &["on", "off", "restore"],
-                "Recover state after power outage",
-            )],
+            vec![exposes::power_outage_memory()],
             vec![fz_lookup(
                 "genOnOff",
                 "moesStartUpOnOff",
@@ -419,22 +393,4 @@ fn electrical_measurements(o: &OnOffOptions, p: &mut Parts) {
             presets::energy(),
         ],
     ));
-}
-
-// --- exposes (tuya.exposes) ---------------------------------------------------------------
-
-/// `tuyaExposes.countdown()`
-fn countdown_expose() -> Expose {
-    Expose::numeric("countdown", access::STATE_SET)
-        .with_value_min(json!(0))
-        .with_value_max(json!(43200))
-        .with_value_step(json!(1))
-        .with_unit("s")
-        .with_description("Toggle the device after a set duration (one time action)")
-}
-
-fn enum_config(name: &str, values: &[&str], description: &str) -> Expose {
-    Expose::enumeration(name, access::ALL, values.iter().map(|v| json!(v)).collect())
-        .with_description(description)
-        .with_category("config")
 }

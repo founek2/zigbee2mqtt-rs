@@ -45,7 +45,7 @@ device(#{
         e::current(),
         e::voltage(),
         e::energy(),
-        e::enum_("switch_type", access::ALL, ["toggle", "state", "momentary"]).with_description("Type of the switch").with_category("config"),
+        tuya::exposes::switch_type(),
         e::enum_("power_outage_memory", access::ALL, ["on", "off", "restore"]).with_description("Recover state after power outage"),
     ],
 
