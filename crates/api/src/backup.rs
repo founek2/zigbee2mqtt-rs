@@ -80,7 +80,7 @@ pub fn zip(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
         central.extend(0x0201_4b50u32.to_le_bytes());
         central.extend(20u16.to_le_bytes()); // version made by
         common(&mut central);
-        central.extend([0; 8]); // comment length, disk, internal attributes
+        central.extend([0; 6]); // comment length, disk, internal attributes
         central.extend(0u32.to_le_bytes()); // external attributes
         central.extend(offset.to_le_bytes());
         central.extend(name.as_bytes());
@@ -142,5 +142,28 @@ mod tests {
         let mut crc = Crc::new();
         crc.update(&inflated);
         assert_eq!(u32::from_le_bytes(z[14..18].try_into().unwrap()), crc.sum());
+    }
+
+    /// Programs read the directory at the end, not the entries: each record starts where the one
+    /// before it stops, and the last stops at the end record.
+    #[test]
+    fn zip_directory_is_read_record_by_record() {
+        let names = ["configuration.yaml", "sub/state.json", "geräte.json"];
+        let entries = names.map(|n| (n.to_string(), n.as_bytes().repeat(9)));
+        let z = zip(&entries).unwrap();
+        let u16_at = |at: usize| u16::from_le_bytes(z[at..at + 2].try_into().unwrap()) as usize;
+        let u32_at = |at: usize| u32::from_le_bytes(z[at..at + 4].try_into().unwrap()) as usize;
+        let end = z.len() - 22;
+        let mut at = u32_at(end + 16);
+        assert_eq!(at + u32_at(end + 12), end);
+        for name in names {
+            assert_eq!(u32_at(at), 0x0201_4b50);
+            let local = u32_at(at + 42);
+            assert_eq!(u32_at(local), 0x0403_4b50);
+            assert_eq!(&z[at + 46..at + 46 + name.len()], name.as_bytes());
+            assert_eq!(&z[local + 30..local + 30 + name.len()], name.as_bytes());
+            at += 46 + u16_at(at + 28) + u16_at(at + 30) + u16_at(at + 32);
+        }
+        assert_eq!(at, end);
     }
 }
