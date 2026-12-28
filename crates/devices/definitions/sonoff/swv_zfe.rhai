@@ -3,26 +3,7 @@
 // plans, schedule status and history are native (`vendors/sonoff/irrigation/`); genTime read
 // requests get DST start / end 0 (`swvznGenTimeCompatResponse`).
 
-// bigEndianNumericFzConvert: the attribute arrives byte swapped
-fn big_endian(name, attribute) {
-    #{ from_zigbee: [#{
-        cluster: sonoff::CLUSTER,
-        types: ["attributeReport", "readResponse"],
-        convert: |msg, meta| {
-            let v = msg.data[attribute];
-            if type_of(v) == "()" { return (); }
-            let r = #{};
-            r[name] = ((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >> 8) & 0xff00) | ((v >> 24) & 0xff);
-            r
-        },
-    }] }
-}
-
-fn ewelink_numeric(m) {
-    m.cluster = sonoff::CLUSTER;
-    m.access = "STATE_GET";
-    numeric(m)
-}
+import "local";
 
 device(#{
     zigbee_model: ["SWV-ZFE", "SWV-ZFU"],
@@ -81,27 +62,27 @@ device(#{
         sonoff::rain_delay_end_datetime(),
         sonoff::seasonal_watering_adjustment(),
         sonoff::valve_alarm_settings(),
-        without_from_zigbee(ewelink_numeric(#{
+        without_from_zigbee(local::ewelink_numeric(#{
             name: "real_time_irrigation_duration",
             attribute: "realTimeIrrigationDuration",
             description: "Real-time irrigation duration",
             unit: "min",
         })),
-        extend(big_endian("real_time_irrigation_duration", "realTimeIrrigationDuration")),
-        without_from_zigbee(ewelink_numeric(#{
+        extend(local::big_endian("real_time_irrigation_duration", "realTimeIrrigationDuration")),
+        without_from_zigbee(local::ewelink_numeric(#{
             name: "real_time_irrigation_volume",
             attribute: "realTimeIrrigationVolume",
             description: "The amount of water irrigated in real time",
             unit: "L",
         })),
-        extend(big_endian("real_time_irrigation_volume", "realTimeIrrigationVolume")),
-        ewelink_numeric(#{
+        extend(local::big_endian("real_time_irrigation_volume", "realTimeIrrigationVolume")),
+        local::ewelink_numeric(#{
             name: "hour_irrigation_duration",
             attribute: "hourIrrigationDuration",
             description: "Hourly irrigation duration",
             unit: "min",
         }),
-        ewelink_numeric(#{
+        local::ewelink_numeric(#{
             name: "hour_irrigation_volume",
             attribute: "hourIrrigationVolume",
             description: "Hourly irrigation volume",

@@ -2,20 +2,7 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts). Firmware 1.3.0 added
 // export energy and the electricity record reads, which replace the legacy consumption records.
 
-// `fzConvert` of `power`: a signed milli value in a UINT32 attribute (`signedInt32MilliToValue`)
-fn fz_power() {
-    #{
-        cluster: "customClusterEwelink",
-        types: ["attributeReport", "readResponse"],
-        convert: |msg, meta| {
-            if !("acCurrentPowerValue" in msg.data) {
-                return ();
-            }
-            let v = msg.data.acCurrentPowerValue;
-            #{ power: (if v > 0x7fffffff { v - 0x100000000 } else { v }) / 1000.0 }
-        },
-    }
-}
+import "local";
 
 // `fzConvert` of `current`: the device keeps reporting it after turning off, so it is 0 unless
 // the plug is ON (Koenkk/zigbee2mqtt#28470)
@@ -61,35 +48,6 @@ fn energy(name, label, attribute, description) {
 // featureGates.basiczb1gsp_support_output_energy
 fn output_energy(name, label, attribute, description) {
     sonoff::when_firmware(energy(name, label, attribute, description), "1.3.0", #{ type: "higher" })
-}
-
-fn overload_enable(name, attribute, description) {
-    binary(#{
-        name: name,
-        cluster: "customClusterEwelink",
-        attribute: attribute,
-        value_on: ["ON", 1],
-        value_off: ["OFF", 0],
-        description: description,
-        access: "ALL",
-        entity_category: "config",
-    })
-}
-
-fn overload_threshold(name, attribute, description, unit, min, max, step) {
-    numeric(#{
-        name: name,
-        cluster: "customClusterEwelink",
-        attribute: attribute,
-        description: description,
-        unit: unit,
-        scale: 1000,
-        value_min: min,
-        value_max: max,
-        value_step: step,
-        access: "ALL",
-        entity_category: "config",
-    })
 }
 
 // basicZB1GSPConfigureReadAttributes
@@ -157,7 +115,7 @@ device(#{
             access: "STATE_GET",
             reporting: #{ min: "10_SECONDS", max: "MAX", change: 0 },
         })),
-        extend(#{ from_zigbee: [fz_power()] }),
+        extend(#{ from_zigbee: [local::fz_power()] }),
         // https://github.com/Koenkk/zigbee2mqtt/issues/28470#issuecomment-3369116710
         without_from_zigbee(numeric(#{
             name: "current",
@@ -194,12 +152,12 @@ device(#{
             value_on: [true, 1],
             entity_category: "config",
         }),
-        overload_enable("ac_current_max_overload_enable", "acCurrentMaxOverloadEnable", "AC current overload protection enable"),
-        overload_threshold("ac_current_max_overload", "acCurrentMaxOverload", "AC current overload threshold", "A", 0.1, 32, 0.1),
-        overload_enable("ac_voltage_max_overload_enable", "acVoltageMaxOverloadEnable", "AC voltage overload protection enable"),
-        overload_threshold("ac_voltage_max_overload", "acVoltageMaxOverload", "AC voltage overload threshold (runtime validated by detected supply band)", "V", 85, 277, 1),
-        overload_enable("ac_power_max_overload_enable", "acPowerMaxOverloadEnable", "AC power overload protection enable"),
-        overload_threshold("ac_power_max_overload", "acPowerMaxOverload", "AC power overload threshold (runtime validated by detected supply band)", "W", 10, 7680, 1),
+        local::overload_enable("ac_current_max_overload_enable", "acCurrentMaxOverloadEnable", "AC current overload protection enable"),
+        local::overload_threshold("ac_current_max_overload", "acCurrentMaxOverload", "AC current overload threshold", "A", 0.1, 32, 0.1),
+        local::overload_enable("ac_voltage_max_overload_enable", "acVoltageMaxOverloadEnable", "AC voltage overload protection enable"),
+        local::overload_threshold("ac_voltage_max_overload", "acVoltageMaxOverload", "AC voltage overload threshold (runtime validated by detected supply band)", "V", 85, 277, 1),
+        local::overload_enable("ac_power_max_overload_enable", "acPowerMaxOverloadEnable", "AC power overload protection enable"),
+        local::overload_threshold("ac_power_max_overload", "acPowerMaxOverload", "AC power overload threshold (runtime validated by detected supply band)", "W", 10, 7680, 1),
         // featureGates.basiczb1gsp_legacy_read_consumption / basiczb1gsp_support_output_energy
         sonoff::when_firmware(sonoff::read_consumption_record(), "1.3.0", #{ type: "lower" }),
         sonoff::when_firmware(sonoff::read_record_with_multi_consumption(#{ with_cost: false }), "1.3.0", #{ type: "higher" }),

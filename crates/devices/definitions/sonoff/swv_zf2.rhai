@@ -4,11 +4,7 @@
 // requests get DST start / end 0 (`swvznGenTimeCompatResponse`). Unlike the single-channel
 // valves, herdsman reads the real-time / hourly values without the byte swap.
 
-fn ewelink_numeric(m) {
-    m.cluster = sonoff::CLUSTER;
-    m.access = "STATE_GET";
-    numeric(m)
-}
+import "local";
 
 device(#{
     zigbee_model: ["SWV-ZF2"],
@@ -93,27 +89,27 @@ device(#{
         sonoff::rain_delay_end_datetime(),
         sonoff::seasonal_watering_adjustment(),
         sonoff::valve_alarm_settings(),
-        ewelink_numeric(#{
+        local::ewelink_numeric(#{
             name: "real_time_irrigation_duration",
             attribute: "realTimeIrrigationDuration",
             description: "Real-time irrigation duration",
             unit: "min",
             endpoint_names: ["1", "2"],
         }),
-        ewelink_numeric(#{
+        local::ewelink_numeric(#{
             name: "real_time_irrigation_volume",
             attribute: "realTimeIrrigationVolume",
             description: "The amount of water irrigated in real time",
             unit: "L",
         }),
-        ewelink_numeric(#{
+        local::ewelink_numeric(#{
             name: "hour_irrigation_duration",
             attribute: "hourIrrigationDuration",
             description: "Hourly irrigation duration",
             unit: "min",
             endpoint_names: ["1", "2"],
         }),
-        ewelink_numeric(#{
+        local::ewelink_numeric(#{
             name: "hour_irrigation_volume",
             attribute: "hourIrrigationVolume",
             description: "Hourly irrigation volume",

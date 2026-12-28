@@ -2,22 +2,7 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts).
 // Overload protection (0xFC11/0x7003) is decoded from the raw frame at herdsman's offsets.
 
-// `fzConvert` of `current` / `power`: the device keeps reporting them after turning off, so they
-// are 0 unless the plug is ON (Koenkk/zigbee2mqtt#28470)
-fn fz_zero_when_off(name, attribute) {
-    #{
-        cluster: "customClusterEwelink",
-        types: ["attributeReport", "readResponse"],
-        convert: |msg, meta| {
-            if !(attribute in msg.data) {
-                return ();
-            }
-            let p = #{};
-            p[name] = if meta.state.state == "ON" { msg.data[attribute] / 1000.0 } else { 0 };
-            p
-        },
-    }
-}
+import "local";
 
 // herdsman-converters 26.139.0 names these for Home Assistant
 fn ha_numeric(args) {
@@ -71,7 +56,7 @@ device(#{
             access: "STATE_GET",
             reporting: #{ min: "10_SECONDS", max: "MAX", change: 2 },
         })),
-        extend(#{ from_zigbee: [fz_zero_when_off("current", "acCurrentCurrentValue")] }),
+        extend(#{ from_zigbee: [local::fz_zero_when_off("current", "acCurrentCurrentValue")] }),
         numeric(#{
             name: "voltage",
             cluster: "customClusterEwelink",
@@ -90,7 +75,7 @@ device(#{
             access: "STATE_GET",
             reporting: #{ min: "10_SECONDS", max: "MAX", change: 1 },
         })),
-        extend(#{ from_zigbee: [fz_zero_when_off("power", "acCurrentPowerValue")] }),
+        extend(#{ from_zigbee: [local::fz_zero_when_off("power", "acCurrentPowerValue")] }),
         energy("energy_yesterday", "Energy yesterday", "energyYesterday", "Electricity consumption for the yesterday"),
         energy("energy_today", "Energy today", "energyToday", "Electricity consumption for the day"),
         energy("energy_month", "Energy this month", "energyMonth", "Electricity consumption for the month"),

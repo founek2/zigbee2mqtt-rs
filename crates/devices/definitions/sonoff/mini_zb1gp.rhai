@@ -4,34 +4,7 @@
 // power protector scene is written by id, but its reports aren't decoded (they arrive as
 // `28694`) and `/get` fails (herdsman sends an empty read).
 
-// `fzConvert` of `power`: a signed milli value in a UINT32 attribute (`signedInt32MilliToValue`)
-fn fz_power() {
-    #{
-        cluster: "customClusterEwelink",
-        types: ["attributeReport", "readResponse"],
-        convert: |msg, meta| {
-            if !("acCurrentPowerValue" in msg.data) {
-                return ();
-            }
-            let v = msg.data.acCurrentPowerValue;
-            #{ power: (if v > 0x7fffffff { v - 0x100000000 } else { v }) / 1000.0 }
-        },
-    }
-}
-
-// `fzConvert` of `current`
-fn fz_current() {
-    #{
-        cluster: "customClusterEwelink",
-        types: ["attributeReport", "readResponse"],
-        convert: |msg, meta| {
-            if !("acCurrentCurrentValue" in msg.data) {
-                return ();
-            }
-            #{ current: msg.data.acCurrentCurrentValue / 1000.0 }
-        },
-    }
-}
+import "local";
 
 // herdsman-converters 26.139.0 names these for Home Assistant
 fn ha_numeric(args) {
@@ -106,7 +79,7 @@ device(#{
             unit: "W",
             access: "STATE_GET",
         })),
-        extend(#{ from_zigbee: [fz_power()] }),
+        extend(#{ from_zigbee: [local::fz_power()] }),
         without_from_zigbee(numeric(#{
             name: "current",
             cluster: "customClusterEwelink",
@@ -115,7 +88,7 @@ device(#{
             unit: "A",
             access: "STATE_GET",
         })),
-        extend(#{ from_zigbee: [fz_current()] }),
+        extend(#{ from_zigbee: [local::fz_current()] }),
         measurement("voltage", (), "acCurrentVoltageValue", "Supply voltage measured by the plug.", "V", 1000),
         measurement("energy_today", (), "energyToday", "Energy used today by the connected load.", "kWh", 1000),
         measurement("output_energy_today", "Export energy today", "outputEnergyToday", "Energy fed back today through the plug.", "kWh", 1000),

@@ -4,22 +4,9 @@
 // external temperature source, the thermostat linkage and the fault code are native
 // (`vendors/sonoff/thermostat/`), shared with TRV-ZBT.
 
+import "local";
+
 const CLUSTER = "customSonoffTrvzbt";
-
-fn trvzbt_numeric(m) {
-    m.cluster = "customSonoffTrvzbt";
-    numeric(m)
-}
-
-fn trvzbt_binary(m) {
-    m.cluster = "customSonoffTrvzbt";
-    binary(m)
-}
-
-fn trvzbt_enum(m) {
-    m.cluster = "customSonoffTrvzbt";
-    enum_lookup(m)
-}
 
 device(#{
     zigbee_model: ["TRV-ZBL"],
@@ -77,7 +64,7 @@ device(#{
             },
         }),
         sonoff::trvzbt_fault_code(),
-        trvzbt_enum(#{
+        local::trvzbt_enum(#{
             name: "screen_orientation",
             label: "Screen orientation",
             lookup: [["standard", 0], ["flipped", 2]],
@@ -85,7 +72,7 @@ device(#{
             entity_category: "config",
             description: "Select the display orientation.",
         }),
-        trvzbt_binary(#{
+        local::trvzbt_binary(#{
             name: "child_lock",
             attribute: "childLock",
             entity_category: "config",
@@ -93,7 +80,7 @@ device(#{
             value_on: ["LOCK", 0x01],
             value_off: ["UNLOCK", 0x00],
         }),
-        trvzbt_binary(#{
+        local::trvzbt_binary(#{
             name: "open_window",
             attribute: "openWindow",
             entity_category: "config",
@@ -101,7 +88,7 @@ device(#{
             value_on: ["ON", 0x01],
             value_off: ["OFF", 0x00],
         }),
-        trvzbt_numeric(#{
+        local::trvzbt_numeric(#{
             name: "frost_protection_temperature",
             attribute: "frostProtectionTemperature",
             entity_category: "config",
@@ -109,33 +96,33 @@ device(#{
             value_min: 5, value_max: 15, value_step: 0.5, unit: "°C", scale: 100,
         }),
         sonoff::remote_temperature_source("TRV-ZBT"),
-        trvzbt_numeric(#{ name: "idle_steps", attribute: "idleSteps", entity_category: "diagnostic", description: "Number of steps used for calibration (no-load steps)", access: "STATE_GET" }),
-        trvzbt_numeric(#{ name: "closing_steps", attribute: "closingSteps", entity_category: "diagnostic", description: "Number of steps it takes to close the valve", access: "STATE_GET" }),
-        trvzbt_numeric(#{ name: "valve_opening_limit_voltage", attribute: "valveOpeningLimitVoltage", entity_category: "diagnostic", description: "Valve opening limit voltage", unit: "mV", access: "STATE_GET" }),
-        trvzbt_numeric(#{ name: "valve_closing_limit_voltage", attribute: "valveClosingLimitVoltage", entity_category: "diagnostic", description: "Valve closing limit voltage", unit: "mV", access: "STATE_GET" }),
-        trvzbt_numeric(#{ name: "valve_motor_running_voltage", attribute: "valveMotorRunningVoltage", entity_category: "diagnostic", description: "Valve motor running voltage", unit: "mV", access: "STATE_GET" }),
-        trvzbt_numeric(#{
+        local::trvzbt_numeric(#{ name: "idle_steps", attribute: "idleSteps", entity_category: "diagnostic", description: "Number of steps used for calibration (no-load steps)", access: "STATE_GET" }),
+        local::trvzbt_numeric(#{ name: "closing_steps", attribute: "closingSteps", entity_category: "diagnostic", description: "Number of steps it takes to close the valve", access: "STATE_GET" }),
+        local::trvzbt_numeric(#{ name: "valve_opening_limit_voltage", attribute: "valveOpeningLimitVoltage", entity_category: "diagnostic", description: "Valve opening limit voltage", unit: "mV", access: "STATE_GET" }),
+        local::trvzbt_numeric(#{ name: "valve_closing_limit_voltage", attribute: "valveClosingLimitVoltage", entity_category: "diagnostic", description: "Valve closing limit voltage", unit: "mV", access: "STATE_GET" }),
+        local::trvzbt_numeric(#{ name: "valve_motor_running_voltage", attribute: "valveMotorRunningVoltage", entity_category: "diagnostic", description: "Valve motor running voltage", unit: "mV", access: "STATE_GET" }),
+        local::trvzbt_numeric(#{
             name: "heating_valve_position",
             attribute: "valveOpeningDegree",
             entity_category: "config",
             description: "Valve opening percentage during heating.",
             value_min: 0, value_max: 100, value_step: 1, unit: "%",
         }),
-        trvzbt_numeric(#{
+        local::trvzbt_numeric(#{
             name: "idle_valve_position",
             attribute: "valveClosingDegree",
             entity_category: "config",
             description: "Valve opening percentage when not heating.Recommended: set the heating valve position higher than the idle valve position.",
             value_min: 0, value_max: 100, value_step: 1, unit: "%",
         }),
-        trvzbt_numeric(#{
+        local::trvzbt_numeric(#{
             name: "temperature_accuracy",
             attribute: "temperatureTriggerOfValveOpening",
             entity_category: "config",
             description: "Temperature control accuracy. The range is -0.2 ~ -1°C, with an interval of 0.2, and the default is -1. If the temperature control accuracy is selected as -1°C (default value) and the target temperature is 26 degrees, then TRV-ZBL will close the valve when the room temperature reaches 26 degrees and open the valve at 25 degrees. If -0.4°C is chosen as the temperature control accuracy, then the valve will close when the room temperature reaches 26 degrees and open at 25.6 degrees. ",
             value_min: -1, value_max: -0.2, value_step: 0.2, unit: "°C", scale: 100,
         }),
-        trvzbt_binary(#{
+        local::trvzbt_binary(#{
             name: "smart_temperature_control",
             attribute: "temperatureControlMode",
             entity_category: "config",
@@ -144,7 +131,7 @@ device(#{
             value_off: ["OFF", 0x01],
         }),
         sonoff::thermostat_temporary_mode("TRV-ZBT"),
-        trvzbt_enum(#{
+        local::trvzbt_enum(#{
             name: "low_battery_valve_state",
             lookup: [["close", 0], ["open_30", 30]],
             attribute: "lowBatteryValveState",
@@ -155,7 +142,7 @@ device(#{
         sonoff::thermostat_read_schedule_on_configure("TRV-ZBT"),
         sonoff::trvzbt_remote_temperature_linkage(),
         sonoff::thermostat_hvac_notification("TRV-ZBT"),
-        trvzbt_numeric(#{
+        local::trvzbt_numeric(#{
             name: "heat_percentage_hour",
             attribute: "heatPercentageHour",
             entity_category: "diagnostic",
@@ -163,7 +150,7 @@ device(#{
             value_min: 0, value_max: 100, value_step: 1, unit: "%",
             access: "STATE_GET",
         }),
-        trvzbt_enum(#{
+        local::trvzbt_enum(#{
             name: "valve_travel_calibration",
             lookup: [["calibrate", 0x01]],
             attribute: "motorTravelCalibration",

@@ -1,6 +1,8 @@
 // SONOFF S61SZBTPB — Zigbee smart plug with power monitoring
 // Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts).
 
+import "local";
+
 // `fzConvert` of `power` / `current`: the device keeps reporting them after turning off, so they
 // are 0 unless the plug is ON (Koenkk/zigbee2mqtt#28470); also published as `ac_current_*`
 fn fz_zero_when_off(name, attribute, alias) {
@@ -38,35 +40,6 @@ fn energy(name, attribute, description) {
         unit: "kWh",
         scale: 1000,
         access: "STATE_GET",
-    })
-}
-
-fn overload_enable(name, attribute, description) {
-    binary(#{
-        name: name,
-        cluster: "customClusterEwelink",
-        attribute: attribute,
-        value_on: ["ON", 1],
-        value_off: ["OFF", 0],
-        description: description,
-        access: "ALL",
-        entity_category: "config",
-    })
-}
-
-fn overload_threshold(name, attribute, description, unit, min, max, step) {
-    numeric(#{
-        name: name,
-        cluster: "customClusterEwelink",
-        attribute: attribute,
-        description: description,
-        unit: unit,
-        scale: 1000,
-        value_min: min,
-        value_max: max,
-        value_step: step,
-        access: "ALL",
-        entity_category: "config",
     })
 }
 
@@ -165,12 +138,12 @@ device(#{
             value_on: [true, 1],
             entity_category: "config",
         }),
-        overload_enable("ac_current_max_overload_enable", "acCurrentMaxOverloadEnable", "AC current overload protection enable"),
-        overload_threshold("ac_current_max_overload", "acCurrentMaxOverload", "AC current overload threshold", "A", 0.1, 15, 0.1),
-        overload_enable("ac_voltage_max_overload_enable", "acVoltageMaxOverloadEnable", "AC voltage overload protection enable"),
-        overload_threshold("ac_voltage_max_overload", "acVoltageMaxOverload", "AC voltage overload threshold (runtime validated by detected supply band)", "V", 85, 277, 1),
-        overload_enable("ac_power_max_overload_enable", "acPowerMaxOverloadEnable", "AC power overload protection enable"),
-        overload_threshold("ac_power_max_overload", "acPowerMaxOverload", "AC power overload threshold (runtime validated by detected supply band)", "W", 10, 3600, 1),
+        local::overload_enable("ac_current_max_overload_enable", "acCurrentMaxOverloadEnable", "AC current overload protection enable"),
+        local::overload_threshold("ac_current_max_overload", "acCurrentMaxOverload", "AC current overload threshold", "A", 0.1, 15, 0.1),
+        local::overload_enable("ac_voltage_max_overload_enable", "acVoltageMaxOverloadEnable", "AC voltage overload protection enable"),
+        local::overload_threshold("ac_voltage_max_overload", "acVoltageMaxOverload", "AC voltage overload threshold (runtime validated by detected supply band)", "V", 85, 277, 1),
+        local::overload_enable("ac_power_max_overload_enable", "acPowerMaxOverloadEnable", "AC power overload protection enable"),
+        local::overload_threshold("ac_power_max_overload", "acPowerMaxOverload", "AC power overload threshold (runtime validated by detected supply band)", "W", 10, 3600, 1),
         sonoff::read_consumption_record(),
         sonoff::clear_consumption_history(),
         sonoff::inching_control_set(),

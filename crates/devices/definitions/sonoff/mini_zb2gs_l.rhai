@@ -1,18 +1,7 @@
 // SONOFF MINI-ZB2GS-L — Zigbee dual-channel smart switch
 // Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts).
 
-fn delayed_power_on_state(channel, endpoint) {
-    binary(#{
-        name: `delayed_power_on_state_channel_${channel}`,
-        cluster: sonoff::CLUSTER,
-        attribute: "delayedPowerOnState",
-        description: `Delayed Power-on State(Channel ${channel})`,
-        entity_category: "config",
-        value_off: [false, 0],
-        value_on: [true, 1],
-        endpoint_name: endpoint,
-    })
-}
+import "local";
 
 device(#{
     zigbee_model: ["MINI-ZB2GS-L"],
@@ -28,8 +17,8 @@ device(#{
         sonoff::ewelink_cluster(),
         sonoff::external_switch_trigger_mode(#{ endpoint_names: ["l1", "l2"] }),
         sonoff::detach_relay_mode_control(2),
-        delayed_power_on_state(1, "l1"),
-        delayed_power_on_state(2, "l2"),
+        local::delayed_power_on_state(1, "l1"),
+        local::delayed_power_on_state(2, "l2"),
         numeric(#{
             name: "delayed_power_on_time",
             cluster: sonoff::CLUSTER,
