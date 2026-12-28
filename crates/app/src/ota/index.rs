@@ -1,6 +1,7 @@
 //! zigbee-OTA image index: download, override index, and matching an image to a device.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
@@ -50,6 +51,12 @@ fn local_path(data_dir: &Path, s: &str) -> PathBuf {
     }
 }
 
+/// The time a download of an index or an image may take, from the lookup of the server's name to
+/// the last byte. Without a limit, a server that stops answering keeps the device's session.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+/// The part of it for setting up the connection.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+
 /// The HTTP client of OTA downloads: rustls with the `ring` provider (the only crypto library
 /// linked, see `ureq` in Cargo.toml) and webpki's root certificates.
 #[expect(
@@ -65,6 +72,8 @@ fn agent() -> &'static ureq::Agent {
             .build();
         ureq::Agent::config_builder()
             .tls_config(tls)
+            .timeout_connect(Some(CONNECT_TIMEOUT))
+            .timeout_global(Some(DOWNLOAD_TIMEOUT))
             .build()
             .new_agent()
     });
@@ -80,7 +89,8 @@ pub(super) async fn fetch(data_dir: &Path, location: &str) -> Result<Vec<u8>> {
             .with_context(|| format!("reading {}", path.display()));
     }
     let url = location.to_string();
-    tokio::task::spawn_blocking(move || -> Result<Vec<u8>> {
+    // a blocking task can't be cancelled: the client's own limits end its thread
+    let download = tokio::task::spawn_blocking(move || -> Result<Vec<u8>> {
         tracing::debug!("Downloading {url}");
         let mut rsp = agent()
             .get(&url)
@@ -91,8 +101,10 @@ pub(super) async fn fetch(data_dir: &Path, location: &str) -> Result<Vec<u8>> {
             .limit(32 * 1024 * 1024)
             .read_to_vec()
             .with_context(|| format!("reading {url}"))
-    })
-    .await?
+    });
+    tokio::time::timeout(DOWNLOAD_TIMEOUT, download)
+        .await
+        .map_err(|_| anyhow!("GET {location}: timeout"))??
 }
 
 async fn fetch_index(data_dir: &Path, location: &str) -> Result<Vec<ImageMeta>> {
@@ -379,6 +391,36 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(images.len(), 1);
+    }
+
+    /// A server that takes the request and never answers: the download fails after five minutes,
+    /// which ends the device's session.
+    #[tokio::test(start_paused = true)]
+    async fn a_download_that_hangs_ends() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/index.json", listener.local_addr().unwrap());
+        let location = url.clone();
+        let download = tokio::spawn(async move { fetch(Path::new("."), &location).await });
+        let accepted = tokio::task::spawn_blocking(move || listener.accept().unwrap());
+        let (silent, _) = accepted.await.unwrap();
+        // the paused clock doesn't advance by itself while the download's thread runs
+        let finished_after = async |secs| {
+            tokio::time::advance(Duration::from_secs(secs)).await;
+            for _ in 0..20 {
+                tokio::task::yield_now().await;
+            }
+            download.is_finished()
+        };
+        assert!(!finished_after(299).await);
+        assert!(finished_after(1).await);
+        let error = download.await.unwrap().unwrap_err();
+        assert_eq!(error.to_string(), format!("GET {url}: timeout"));
+        // the thread, which runs on the real clock, has limits of its own
+        let limits = agent().config().timeouts();
+        assert_eq!(limits.connect, Some(Duration::from_secs(20)));
+        assert_eq!(limits.global, Some(Duration::from_secs(300)));
+        // ends it now
+        drop(silent);
     }
 
     #[test]
