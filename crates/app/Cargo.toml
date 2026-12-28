@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-app"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "The application of zigbee2mqtt-rs (zigbee2mqtt's part below its API): settings, names, options, device and group state, persistence, extensions"

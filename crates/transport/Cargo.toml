@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-transport"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "The transports of zigbee2mqtt-rs: MQTT (rumqttc, TLS with rustls) and the frontend WebSocket API with the static web UI"

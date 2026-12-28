@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-adapter"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Coordinator adapters of zigbee2mqtt-rs: EmberZNet (EZSP), Z-Stack (ZNP) and deCONZ (ConBee, RaspBee), brought up the way zigbee-herdsman does"
