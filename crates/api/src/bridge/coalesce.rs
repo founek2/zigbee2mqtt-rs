@@ -389,6 +389,29 @@ mod tests {
         assert!(h.published().is_empty());
     }
 
+    /// The options of the groups are in `bridge/info` too (zigbee2mqtt `changeEntityOptions`
+    /// publishes it), the members are not.
+    #[tokio::test(start_paused = true)]
+    async fn group_options_publish_info() {
+        let (bridge, bus, dir) = super::super::test_support::test_bridge(
+            "coalesce-group-options",
+            "homeassistant: false\ngroups:\n  '1':\n    friendly_name: living\n    retain: true\n",
+        );
+        bridge.spawn_publisher(bridge.app.subscribe("bridge"));
+        let mut rx = bus.subscribe();
+        let options = serde_json::json!({"retain": false});
+        (bridge.app)
+            .set_group_options(1, options.as_object().unwrap())
+            .unwrap();
+        sleep_ms(200).await;
+        let info = std::iter::from_fn(|| rx.try_recv().ok())
+            .find(|p| p.topic == "bridge/info")
+            .expect("bridge/info is published");
+        let info: serde_json::Value = serde_json::from_str(&info.payload).unwrap();
+        assert_eq!(info["config"]["groups"]["1"]["retain"], false);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// Before the publisher runs (and after it stopped), responses and flushes are handled
     /// by the caller.
     #[tokio::test(start_paused = true)]
