@@ -13,7 +13,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{Mutex, mpsc};
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, sleep, timeout};
 
 use super::*;
 use api::bus::{Body, Scope};
@@ -44,6 +44,8 @@ struct Trouble {
     no_maximum: bool,
     /// So many pings get no answer, and rumqttc's keepalive doesn't ask again
     lost_pings: usize,
+    /// Retained messages come during this time after the subscription
+    retained: Option<Duration>,
 }
 
 /// A publish the broker got: on which connection, and its topic below `base_topic`.
@@ -70,7 +72,7 @@ fn fast_clock() {
 struct Client {
     bus: Arc<Bus>,
     got: mpsc::UnboundedReceiver<Got>,
-    _tasks: Tasks,
+    tasks: Tasks,
     _inbound: mpsc::Receiver<Inbound>,
 }
 
@@ -122,7 +124,7 @@ impl Client {
         Client {
             bus,
             got,
-            _tasks: tasks,
+            tasks,
             _inbound: inbound,
         }
     }
@@ -217,6 +219,9 @@ impl Session {
                         5 => self.send(&[0x90, 4, high, low, 0, 0]).await,
                         _ => self.send(&[0x90, 3, high, low, 0]).await,
                     }
+                    if let Some(time) = self.trouble.retained.take() {
+                        tokio::spawn(self.clone().send_retained(time));
+                    }
                 }
                 (12, _) if self.trouble.lost_pings > 0 => self.trouble.lost_pings -= 1,
                 (12, _) => self.send(&[0xd0, 0]).await,
@@ -249,6 +254,23 @@ impl Session {
         } else {
             self.send(&answer).await;
         }
+    }
+
+    /// Sends retained messages for `time` (the broker goes on reading), then tells the end.
+    async fn send_retained(self, time: Duration) {
+        let mut message = vec![0x31, 0, 0, 5];
+        message.extend(b"other");
+        if self.version == 5 {
+            message.push(0);
+        }
+        message.extend(b"{}");
+        message[1] = u8::try_from(message.len() - 2).unwrap();
+        let end = Instant::now() + time;
+        while Instant::now() < end {
+            self.send(&message.repeat(20)).await;
+            sleep(Duration::from_millis(20)).await;
+        }
+        self.tell("the last retained message");
     }
 
     async fn send(&self, bytes: &[u8]) {
@@ -397,4 +419,40 @@ async fn lost_answers_to_qos_2_do_not_stop_the_publishes() {
         all_arrive(5, 2, 300, losing(4..5)),
         all_arrive(5, 2, 300, losing(2..60)),
     );
+}
+
+/// The retained messages of the subscriptions can be more than Mosquitto keeps for a client; it
+/// drops the acknowledgements of what is published meanwhile.
+#[tokio::test]
+async fn publishes_wait_for_the_retained_messages_of_the_subscriptions() {
+    async fn waits(version: u8) {
+        let trouble = Trouble {
+            retained: Some(Duration::from_millis(600)),
+            ..Trouble::default()
+        };
+        let mut client = Client::new(version, vec![trouble]).await;
+        client.publish("lamp", 1, false);
+        let first = client.next().await.1;
+        assert_eq!(first, "the last retained message", "MQTT {version}");
+        assert_eq!(client.next().await.1, "lamp", "MQTT {version}");
+    }
+    fast_clock();
+    tokio::join!(waits(4), waits(5));
+}
+
+/// The transport tasks get 3 s to end (`runtime.rs`); the wait for the retained messages can be
+/// longer.
+#[tokio::test]
+async fn a_stop_ends_the_wait_for_the_retained_messages() {
+    fast_clock();
+    let trouble = Trouble {
+        retained: Some(Duration::from_secs(10)),
+        ..Trouble::default()
+    };
+    let mut client = Client::new(4, vec![trouble]).await;
+    sleep(Duration::from_secs(1)).await;
+    client.publish("bridge/state", 1, true);
+    client.tasks.cancel();
+    assert_eq!(client.tasks.wait(Duration::from_secs(3)).await, 0);
+    assert_eq!(client.next().await.1, "bridge/state");
 }

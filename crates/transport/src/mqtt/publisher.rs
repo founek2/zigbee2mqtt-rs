@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Result;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
@@ -12,6 +13,9 @@ use super::client::{Client, Message};
 use api::bus::{Bus, Published, Scope};
 use app::config::MqttSettings;
 use model::tasks::Tasks;
+
+/// How many messages may wait until the broker has sent its retained ones: as many as the bus keeps.
+const MOST_WAITING: usize = 1024;
 
 pub(super) struct Publisher {
     client: Client,
@@ -52,7 +56,7 @@ impl Publisher {
             tokio::select! {
                 biased;
                 () = stop.cancelled() => break,
-                () = self.connected.notified() => self.on_connected().await,
+                () = self.connected.notified() => self.on_connected(&stop).await,
                 received = self.published.recv() => match received {
                     Ok(p) => self.forward(p).await,
                     Err(RecvError::Lagged(n)) => lagged(n),
@@ -74,12 +78,56 @@ impl Publisher {
     }
 
     /// Subscribes, and makes sure the broker has the retained messages (with their expiry, like
-    /// zigbee2mqtt's `retainedMessages`): it may have lost them.
-    async fn on_connected(&mut self) {
+    /// zigbee2mqtt's `retainedMessages`): it may have lost them. What is published in the meantime
+    /// follows them.
+    async fn on_connected(&mut self, stop: &Tasks) {
         if let Err(e) = self.subscribe().await {
             tracing::error!("MQTT subscribe failed: {e}");
         }
-        for p in self.bus.retained_messages() {
+        let (retained, mut published) = as_of_now(&self.bus, &mut self.published);
+        self.receive_retained(&mut published, stop).await;
+        self.publish_retained(retained).await;
+        for p in published {
+            self.forward(p).await;
+        }
+    }
+
+    /// Waits for the retained messages of the subscriptions: until none has come for a moment, at
+    /// most 5 s. Mosquitto drops what is too much for its queue (`max_queued_messages`, 1000), the
+    /// acknowledgements of what is published meanwhile included. zigbee2mqtt doesn't wait.
+    ///
+    /// What the bus publishes meanwhile is added to `published`; [`MOST_WAITING`] end the wait.
+    async fn receive_retained(&mut self, published: &mut Vec<Arc<Published>>, stop: &Tasks) {
+        let mut before = None;
+        for _ in 0..25 {
+            let (connected, _, received) = self.bus.mqtt_stats().snapshot();
+            if !connected || before == Some(received) {
+                return;
+            }
+            before = Some(received);
+            let moment = tokio::time::sleep(Duration::from_millis(200));
+            tokio::pin!(moment);
+            loop {
+                tokio::select! {
+                    biased;
+                    () = stop.cancelled() => return,
+                    () = &mut moment => break,
+                    p = self.published.recv() => match p {
+                        Ok(p) => published.push(p),
+                        Err(RecvError::Lagged(n)) => lagged(n),
+                        Err(RecvError::Closed) => return,
+                    },
+                }
+                if published.len() >= MOST_WAITING {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Publishes the retained messages of the bus, then what was held until the first connection.
+    async fn publish_retained(&mut self, retained: Vec<Arc<Published>>) {
+        for p in retained {
             // lost again: all of them follow the next connect
             if !self.bus.mqtt_stats().is_connected() {
                 return;
@@ -157,6 +205,25 @@ impl Publisher {
     }
 }
 
+/// The retained messages of the bus as of now, and what is published but not read yet, which follows
+/// them. A message is in one of the two.
+fn as_of_now(
+    bus: &Bus,
+    published: &mut broadcast::Receiver<Arc<Published>>,
+) -> (Vec<Arc<Published>>, Vec<Arc<Published>>) {
+    let mut unread = vec![];
+    loop {
+        match published.try_recv() {
+            Ok(p) => unread.push(p),
+            Err(TryRecvError::Lagged(n)) => lagged(n),
+            Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+        }
+    }
+    let mut retained = bus.retained_messages();
+    retained.retain(|r| !unread.iter().any(|p| Arc::ptr_eq(p, r)));
+    (retained, unread)
+}
+
 /// The MQTT topic of a message: under `base_topic` unless external.
 fn topic(base: &str, p: &Published) -> String {
     if p.is_external() {
@@ -204,6 +271,31 @@ mod tests {
             expiry: None,
             scope,
         }
+    }
+
+    /// A retained message is on the bus twice until it is read, and must not be sent twice.
+    #[test]
+    fn a_message_is_either_retained_or_still_to_be_read() {
+        let bus = Bus::new();
+        bus.publish("lamp", "1".into(), true);
+        let mut rx = bus.subscribe();
+        assert_eq!(payloads(as_of_now(&bus, &mut rx)), ("1".into(), "".into()));
+        for payload in ["2", "3"] {
+            bus.publish("lamp", payload.into(), true);
+        }
+        bus.publish("button", "4".into(), false);
+        assert_eq!(
+            payloads(as_of_now(&bus, &mut rx)),
+            ("".into(), "234".into())
+        );
+        assert_eq!(payloads(as_of_now(&bus, &mut rx)), ("3".into(), "".into()));
+    }
+
+    fn payloads(
+        (retained, unread): (Vec<Arc<Published>>, Vec<Arc<Published>>),
+    ) -> (String, String) {
+        let of = |list: Vec<Arc<Published>>| list.iter().map(|p| p.payload.as_str()).collect();
+        (of(retained), of(unread))
     }
 
     /// zigbee2mqtt's `skipLog` publishes: extension/bridge.ts (`bridge/logging`, `bridge/info`,

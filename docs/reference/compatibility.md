@@ -82,6 +82,8 @@ the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
 
 ## Other differences
 
+* After each connection to the MQTT broker, publishing starts when the retained messages of the subscriptions have
+  come in: when none has come for 0.2 s, or after 5 s. zigbee2mqtt publishes right away.
 * Device definitions can't override Home Assistant discovery payloads (zigbee-herdsman-converters'
   `meta.overrideHaDiscoveryPayload`).
 * Like zigbee-herdsman, a partly failed interview of a Lumi end device or a Tuya `TS*` / `_TZ*` device counts as
