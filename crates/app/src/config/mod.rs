@@ -3,7 +3,7 @@
 //! The raw YAML document is the source of truth (so unknown settings survive a write-back,
 //! e.g. after a device rename); typed settings are derived from it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -79,6 +79,19 @@ pub fn validate_friendly_name(name: &str) -> ConfigResult<()> {
         )));
     }
     Ok(())
+}
+
+/// The key of the entry of `devices` or `groups` that `id` stands for, as zigbee2mqtt's `getDevice`
+/// and `getGroup` find it: the address or ID first, then the friendly name. A group may be named
+/// like the ID of another one.
+fn entry_key<'a, T>(
+    entries: &'a BTreeMap<String, T>,
+    id: &str,
+    name: fn(&T) -> Option<&str>,
+) -> Option<&'a str> {
+    let named = || entries.iter().find(|(_, entry)| name(entry) == Some(id));
+    let (key, _) = entries.get_key_value(id).or_else(named)?;
+    Some(key)
 }
 
 /// Each device's settings merged with `device_options`, derived once per change of the
@@ -280,17 +293,11 @@ impl Config {
         self.devices.get(ieee)
     }
 
-    /// Resolves a friendly name or IEEE address to the IEEE address of a configured device
+    /// Resolves an IEEE address or friendly name to the IEEE address of a configured device
     /// (zigbee2mqtt `settings.getDevice`: names are compared as strings).
     pub fn resolve(&self, id: &str) -> Option<Ieee> {
-        if self.settings.devices.contains_key(id) {
-            return Ieee::parse_exact(id);
-        }
-        self.settings
-            .devices
-            .iter()
-            .find(|(_, d)| d.friendly_name.as_deref() == Some(id))
-            .and_then(|(ieee, _)| Ieee::parse_exact(ieee))
+        let key = entry_key(&self.settings.devices, id, |d| d.friendly_name.as_deref())?;
+        Ieee::parse_exact(key)
     }
 
     pub fn ensure_device(&mut self, ieee: Ieee) -> ConfigResult<()> {
@@ -391,13 +398,11 @@ impl Config {
             .unwrap_or_else(|| id.to_string())
     }
 
-    /// Resolves a group friendly name or ID to the ID of a configured group.
+    /// Resolves a group ID or friendly name to the ID of a configured group (zigbee2mqtt
+    /// `settings.getGroup`).
     pub fn resolve_group(&self, id: &str) -> Option<u16> {
-        self.settings
-            .groups
-            .iter()
-            .find(|(gid, g)| g.friendly_name.as_deref() == Some(id) || *gid == id)
-            .and_then(|(gid, _)| gid.parse().ok())
+        let key = entry_key(&self.settings.groups, id, |g| g.friendly_name.as_deref())?;
+        key.parse().ok()
     }
 
     /// zigbee2mqtt `group.ensureInSettings`: a group of the database missing from the settings is

@@ -104,6 +104,20 @@ fn groups() {
     assert_eq!(saved.group_name(5), "cooking");
 }
 
+/// zigbee2mqtt `getGroup` looks at the IDs before the names. Its `validate` only compares names
+/// with names, so a group may be named like the ID of another one.
+#[test]
+fn a_group_id_goes_before_a_group_name() {
+    let c = config(
+        "group-ids",
+        "groups:\n  '1':\n    friendly_name: '5'\n  '5':\n    friendly_name: kitchen\n  '7':\n    friendly_name: '9'\n",
+    );
+    assert_eq!(c.resolve_group("5"), Some(5));
+    assert_eq!(c.resolve_group("kitchen"), Some(5));
+    assert_eq!(c.resolve_group("1"), Some(1));
+    assert_eq!(c.resolve_group("9"), Some(7), "no group has this ID");
+}
+
 /// zigbee2mqtt `ensureInSettings`: a device or group of the database missing from the settings
 /// is added under its address or ID as name; the default bind group never is.
 #[test]
