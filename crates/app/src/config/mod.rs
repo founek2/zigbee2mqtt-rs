@@ -312,25 +312,22 @@ impl Config {
         self.changed()
     }
 
-    /// Whether a device (other than `except`) or group already uses `name`.
-    fn name_in_use(&self, name: &str, except: &str) -> bool {
-        self.settings
-            .devices
-            .iter()
-            .any(|(i, d)| i != except && d.friendly_name.as_deref() == Some(name))
-            || self
-                .settings
-                .groups
-                .iter()
-                .any(|(id, g)| id != except && g.friendly_name.as_deref() == Some(name))
+    /// zigbee2mqtt `addGroup` / `changeFriendlyName`: a new name is valid, and neither `getGroup`
+    /// nor `getDevice` finds anything with it. So it can't be an ID or address in use either, nor
+    /// the name that the renamed device or group already has.
+    fn check_new_name(&self, name: &str) -> ConfigResult<()> {
+        validate_friendly_name(name)?;
+        let group = entry_key(&self.settings.groups, name, |g| g.friendly_name.as_deref());
+        let device = entry_key(&self.settings.devices, name, |d| d.friendly_name.as_deref());
+        if group.or(device).is_some() {
+            return Err(ConfigError::NameInUse(name.into()));
+        }
+        Ok(())
     }
 
     pub fn rename_device(&mut self, ieee: Ieee, to: &str) -> ConfigResult<()> {
-        let key = ieee.to_string();
-        if self.name_in_use(to, &key) {
-            return Err(ConfigError::NameInUse(to.into()));
-        }
-        self.set_friendly_name("devices", key, to)
+        self.check_new_name(to)?;
+        self.set_friendly_name("devices", ieee.to_string(), to)
     }
 
     /// zigbee2mqtt `changeEntityOptions` of a device, see `set_entity_options`.
@@ -418,10 +415,7 @@ impl Config {
 
     /// zigbee2mqtt `settings.addGroup`: the lowest free ID unless one is given.
     pub fn add_group(&mut self, name: &str, id: Option<u16>) -> ConfigResult<u16> {
-        validate_friendly_name(name)?;
-        if self.name_in_use(name, "") {
-            return Err(ConfigError::NameInUse(name.into()));
-        }
+        self.check_new_name(name)?;
         let id = match id {
             Some(id) if self.settings.groups.contains_key(&id.to_string()) => {
                 return Err(ConfigError::GroupIdInUse(id));
@@ -440,10 +434,7 @@ impl Config {
     }
 
     pub fn rename_group(&mut self, id: u16, to: &str) -> ConfigResult<()> {
-        validate_friendly_name(to)?;
-        if self.name_in_use(to, &id.to_string()) {
-            return Err(ConfigError::NameInUse(to.into()));
-        }
+        self.check_new_name(to)?;
         self.set_friendly_name("groups", id.to_string(), to)
     }
 

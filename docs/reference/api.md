@@ -38,7 +38,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `device/binds/clear`                      | ✔  | ✅     | ZDO Clear_All_Bindings_req (Zigbee R23, few devices support it).                                                                                                                       |
 | `device/reporting/configure`              | ✔  | ✅     | Binds the cluster to the coordinator first, like zigbee2mqtt. Also as `device/configure_reporting`, zigbee2mqtt's older name.                                                          |
 | `device/reporting/read`                   | ✔  | ✅     | Updates `configured_reportings` from the device's answer.                                               |
-| `group/add` | ✔ | ✅ | Name or `{friendly_name, id?}`; the lowest free ID unless one is given. Names are unique across devices and groups. |
+| `group/add` | ✔ | ✅ | Name or `{friendly_name, id?}`; the lowest free ID unless one is given. A name (also the new one of `device/rename` and `group/rename`) can't be the name, address or ID of a device or group. |
 | `group/remove` | ✔ | ✅ | The members leave the group first (genGroups `remove`), `force` skips that. |
 | `group/rename` | ✔ | ✅ | Including `homeassistant_rename` (the group's Home Assistant configs are cleared first). |
 | `group/options` | ✔ | ✅ |  |
