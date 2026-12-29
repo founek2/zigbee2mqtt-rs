@@ -145,7 +145,7 @@ or `app.zigbee()`, a response built with `json!`.
 | timers | `Zigbee::timers` | own mutex |
 | converter store (`globalStore`) | `App::inner.states`, shared with the scripts' engine | own mutex, type-erased values |
 | compiled definitions, white labels, generated definitions | `Registry` | three mutexes |
-| retained messages, external subscriptions, last log line | `Bus` | three mutexes |
+| retained messages, external subscriptions and the queue to their reader, last log line | `Bus` | four mutexes |
 | availability, OTA sessions, HA discovery state | each service | one to five mutexes each |
 | log level of `bridge/logging` | `api::log_layer::LogLevelControl` | an atomic and the console filter's reload handle |
 
