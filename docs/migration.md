@@ -927,8 +927,7 @@ the sub-steps below:
       `healthy` key, comes in zigbee2mqtt's order (`response_time, os, process, mqtt,
       devices`), rounds percentages and messages per second to 4 places, takes `uptime_sec`
       rounded down, and counts messages per second from a device's first message since the
-      last reset. Still different: zigbee2mqtt publishes it first after one interval, we at
-      startup;
+      last reset. The first message comes after one interval (was at startup);
     * `device_interview` leaves `definition` out when there is none (was `null`);
     * the `device` object of a state message leaves out values the device record lacks (was
       `null`).

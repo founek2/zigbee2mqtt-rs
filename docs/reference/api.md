@@ -86,13 +86,13 @@ before `bridge/state` goes offline at shutdown.
 | `bridge/converters`  | ✔  | ✅     | The `*.rhai` scripts of the external definitions directory, `[{name, code}]` (a name may include a subfolder). |
 | `bridge/logging`     | ✔  | ✅     | Info and above, `<namespace>: <message>` like zigbee2mqtt (`z2m`, or the record's `ns`, e.g. `zhc:tz`). |
 | `bridge/event`       | ✔  | ✅     |                                                                                                                             |
-| `bridge/health`      | ✔  | 🟡     | Every `health.interval` minutes, retained with QoS 1. Process and OS figures are read from `/proc` (Linux only); MQTT `queued` is always `0`.     |
+| `bridge/health`      | ✔  | 🟡     | Every `health.interval` minutes (the first time after one interval), retained with QoS 1. Process and OS figures are read from `/proc` (Linux only); MQTT `queued` is always `0`.     |
 
 ## Tests
 
 * `tests/websocket_api.rs` runs the binary without a coordinator and checks the requests and topics over the
   WebSocket: responses with `transaction`, `options` (immediate log level, `restart_required`, invalid
-  settings rejected), `bridge/health`, and the validation of the bind / reporting requests.
+  settings rejected), and the validation of the bind / reporting requests.
 * `crates/app/src/sim_tests/` sends bind / unbind (to devices and groups), configure reporting, the LQI /
   routing table requests and group commands (multicast, optimistic state both ways) as real ZNP frames to the
   [simulated coordinator](https://github.com/founek2/zigbee2mqtt-rs/tree/main/crates/sim).
