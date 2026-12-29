@@ -118,6 +118,45 @@ fn a_group_id_goes_before_a_group_name() {
     assert_eq!(c.resolve_group("9"), Some(7), "no group has this ID");
 }
 
+/// zigbee2mqtt `changeFriendlyName` and `addGroup`: a new name is valid, and neither `getGroup` nor
+/// `getDevice` finds anything with it, so it is no name, ID or address in use (its own included).
+#[test]
+fn a_new_name_is_valid_and_not_in_use() {
+    let mut c = config(
+        "new-names",
+        "devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n  '0x00124b0000000002':\n    friendly_name: plug\n\
+         groups:\n  '1':\n    friendly_name: living\n  '5':\n    friendly_name: kitchen\n",
+    );
+    let (lamp, plug) = (ieee(1).to_string(), ieee(2).to_string());
+    let mut refused = ["lamp", "plug", "living", "kitchen", "1", "5", &lamp, &plug]
+        .map(|name| (name, format!("friendly_name '{name}' is already in use")))
+        .to_vec();
+    // the names of zigbee2mqtt's own tests of `device/rename`
+    refused.extend([
+        (
+            "living_room/blinds#",
+            "MQTT wildcard (+ and #) not allowed in friendly_name ('living_room/blinds#')".into(),
+        ),
+        (
+            "bulb_new_name/1",
+            "Friendly name cannot end with a \"/DIGIT\" ('bulb_new_name/1')".into(),
+        ),
+    ]);
+    for (name, error) in refused {
+        let e = c.rename_device(ieee(1), name).expect_err(name);
+        assert_eq!(e.to_string(), error, "device/rename");
+        let e = c.rename_group(1, name).expect_err(name);
+        assert_eq!(e.to_string(), error, "group/rename");
+        let e = c.add_group(name, None).expect_err(name);
+        assert_eq!(e.to_string(), error, "group/add");
+    }
+    // an ID and an address that nothing has
+    c.rename_group(1, "9").unwrap();
+    c.rename_device(ieee(1), &ieee(3).to_string()).unwrap();
+    assert_eq!(c.resolve_group("9"), Some(1));
+    assert_eq!(c.resolve(&ieee(3).to_string()), Some(ieee(1)));
+}
+
 /// zigbee2mqtt `ensureInSettings`: a device or group of the database missing from the settings
 /// is added under its address or ID as name; the default bind group never is.
 #[test]
