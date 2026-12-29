@@ -139,6 +139,20 @@ fn round4(v: f64) -> f64 {
 }
 
 impl Bridge {
+    /// Counts the network addresses in the database that changed since the last call.
+    fn note_network_addresses(&self) {
+        let addresses: Vec<(Ieee, u16)> = self.app.zigbee().read(|v| {
+            v.db.devices()
+                .filter(|d| !d.is_coordinator())
+                .map(|d| (d.ieee_addr, d.nwk_addr))
+                .collect()
+        });
+        let mut stats = self.health.lock();
+        for (ieee, nwk) in addresses {
+            stats.network_address(ieee, nwk);
+        }
+    }
+
     /// The `bridge/health` payload (zigbee2mqtt `checkHealth`).
     fn health(&self) -> Health {
         let uptime = self.started.elapsed().as_secs_f64();
@@ -152,20 +166,8 @@ impl Bridge {
             }
         };
         let (connected, published, received) = self.bus.mqtt_stats().snapshot();
-        // network address changes are noticed here, from the database
-        let addresses: Vec<(Ieee, u16)> = self.app.zigbee().read(|v| {
-            v.db.devices()
-                .filter(|d| !d.is_coordinator())
-                .map(|d| (d.ieee_addr, d.nwk_addr))
-                .collect()
-        });
-        let devices = {
-            let mut stats = self.health.lock();
-            for (ieee, nwk) in &addresses {
-                stats.network_address(*ieee, *nwk);
-            }
-            stats.devices(Instant::now())
-        };
+        self.note_network_addresses();
+        let devices = self.health.lock().devices(Instant::now());
         Health {
             response_time: now_ms(),
             os: OsHealth {
@@ -199,15 +201,19 @@ impl Bridge {
         health
     }
 
-    /// Publishes `bridge/health` now and then every `health.interval` minutes.
+    /// Publishes `bridge/health` every `health.interval` minutes, the first time after one interval
+    /// (zigbee2mqtt's `setInterval`).
     pub(super) fn spawn_health(self: &Arc<Self>) {
         let minutes = self
             .app
             .read(|v| v.config.settings().health.interval)
             .max(1.0);
+        // those of the start, so that a change before the first message counts
+        self.note_network_addresses();
         let this = self.clone();
         self.tasks.spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs_f64(minutes * 60.0));
+            let every = Duration::from_secs_f64(minutes * 60.0);
+            let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
             loop {
                 tick.tick().await;
                 // retained with QoS 1 and written with `JSON.stringify`, like zigbee2mqtt
@@ -225,6 +231,43 @@ mod tests {
     use serde_json::{Value as Json, json};
 
     use super::*;
+    use model::database::Change;
+
+    /// zigbee2mqtt health.ts: a `setInterval` of `health.interval` minutes (10 by default), so
+    /// nothing at the start, where there is no connection to the broker yet. What happens before
+    /// the first message is counted in it.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_message_comes_after_one_interval() {
+        let ieee = Ieee(0x0012_4b00_0000_0001);
+        let record = json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": ieee, "nwkAddr": 0x1234, "epList": [1],
+            "endpoints": {}, "interviewCompleted": true, "meta": {}
+        });
+        let (bridge, bus, dir) = super::super::bridge::test_support::test_bridge_with(
+            "health-first",
+            "homeassistant: false\n",
+            &[record],
+        );
+        let mut rx = bus.subscribe();
+        bridge.spawn_health();
+        let mut after = async |secs: u64| {
+            tokio::time::sleep(Duration::from_secs(secs)).await;
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .filter(|p| p.topic == "bridge/health")
+                .map(|p| serde_json::from_str(&p.payload).unwrap())
+                .collect::<Vec<Json>>()
+        };
+        let zigbee = bridge.app.zigbee();
+        zigbee.update_device(ieee, Change::Structural, |d| d.nwk_addr = 0x4321);
+        assert_eq!(after(599).await.len(), 0);
+        let first = after(2).await;
+        assert_eq!(first.len(), 1);
+        let device = &first[0]["devices"]["0x00124b0000000001"];
+        assert_eq!(device["network_address_changes"], 1);
+        assert_eq!(after(598).await.len(), 0);
+        assert_eq!(after(2).await.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn device_counters() {
@@ -261,6 +304,13 @@ mod tests {
         );
         let text = serde_json::to_string(&bridge.health()).unwrap();
         let health: Json = serde_json::from_str(&text).unwrap();
+        assert!(health["response_time"].as_i64().unwrap() > 0);
+        // read from /proc: other systems report 0
+        if cfg!(target_os = "linux") {
+            assert!(health["process"]["memory_used_mb"].as_f64().unwrap() > 0.0);
+        }
+        assert_eq!(health["mqtt"]["connected"], false);
+        assert_eq!(health["devices"], json!({}));
         let keys = |v: &Json| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
         assert_eq!(
             keys(&health),

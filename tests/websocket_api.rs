@@ -552,28 +552,15 @@ async fn generated_definition_backup_and_restart() {
 }
 
 #[tokio::test]
-async fn options_health_and_bindings() {
+async fn options_and_bindings() {
     let dir = std::env::temp_dir().join(format!("z2m-rs-options-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let port = free_port();
     let _server = start(&dir, port, "");
     let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
 
-    // bridge/health is published at startup (retained)
-    let initial = wait_all(&mut ws, &["bridge/health", "bridge/info"]).await;
-    let health = &initial["bridge/health"];
-    // zigbee2mqtt 2.14.3 `checkHealth` has no `healthy` key (only the health_check response)
-    assert!(health.get("healthy").is_none(), "{health}");
-    assert!(health["response_time"].as_i64().unwrap() > 0);
-    for key in ["process", "os", "mqtt", "devices"] {
-        assert!(health[key].is_object(), "{key} in {health}");
-    }
-    // read from /proc: other systems report 0
-    if cfg!(target_os = "linux") {
-        assert!(health["process"]["memory_used_mb"].as_f64().unwrap() > 0.0);
-    }
-    assert_eq!(health["mqtt"]["connected"], false);
-    assert_eq!(initial["bridge/info"]["restart_required"], false);
+    let info = wait_for(&mut ws, "bridge/info").await;
+    assert_eq!(info["restart_required"], false);
 
     // options: settings without zigbee2mqtt's `requiresRestart` apply immediately, others need a
     // restart (a flag on an object covers its fields)
