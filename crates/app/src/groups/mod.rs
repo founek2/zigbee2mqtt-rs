@@ -141,6 +141,8 @@ impl App {
             EntityOptions { from, to, restart }
         };
         self.emit(Changed::Groups);
+        // `bridge/info` holds the options of the groups
+        self.emit(Changed::Info);
         Ok(change)
     }
 }
