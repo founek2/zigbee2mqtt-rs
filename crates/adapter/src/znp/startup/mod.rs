@@ -7,10 +7,11 @@
 //! matches the backup but not the configuration is an error, as in herdsman.
 //!
 //! The strategy decision is in `strategy.rs`, commissioning in `commission.rs`, restore and
-//! backup in `restore.rs`.
+//! backup in `restore.rs`, reading the stored backup in `stored.rs`.
 
 mod commission;
 mod restore;
+mod stored;
 mod strategy;
 
 use std::path::Path;
@@ -26,7 +27,6 @@ use zigbee_znp::{Indication, Request};
 
 use super::nv::{self, Nib, item};
 use crate::NetworkConfig;
-use crate::backup::CoordinatorBackup;
 use crate::{BROADCAST_RX_ON_WHEN_IDLE, StartResult};
 use protocol::green_power;
 
@@ -314,8 +314,7 @@ impl Manager<'_> {
             active_key: self.read_key(item::NWK_ACTIVE_KEY_INFO).await?,
             alternate_key: self.read_key(item::NWK_ALTERN_KEY_INFO).await?,
         };
-        let backup =
-            CoordinatorBackup::load(backup_path).context("cannot use coordinator backup")?;
+        let backup = stored::load_backup(backup_path)?;
         let strategy = determine_strategy(&config, &state, backup.as_ref())?;
         tracing::debug!("determined startup strategy: {strategy:?}");
         let result = match strategy {

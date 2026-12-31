@@ -7,7 +7,7 @@ use zigbee_sim::{Outgoing, SimDevice, SimNcp};
 
 use super::*;
 use crate::StackBackup;
-use crate::test_support::znp::{network, simulator, start};
+use crate::test_support::znp::{network, simulator, start, try_start};
 use crate::test_support::{joined, next_message, temp_dir};
 use protocol::green_power;
 
@@ -173,4 +173,36 @@ async fn green_power_frames_to_the_group_arrive() {
         notify(5);
         assert!(next_message(&mut events, soon, green_power).await.is_none());
     }
+}
+
+/// S9 of docs/notes/hardening-plan.md: herdsman `readBackup` throws for a file it can't read,
+/// so no network is formed in place of the backed up one.
+#[tokio::test]
+async fn a_backup_that_cant_be_read_stops_the_start() {
+    let path = temp_dir("znp-unreadable").join("coordinator_backup.json");
+    std::fs::create_dir(&path).unwrap();
+    let sim = simulator(vec![]);
+    let e = try_start(&sim, network(), &path)
+        .await
+        .err()
+        .expect("refused");
+    let e = format!("{e:#}");
+    assert!(
+        e.contains("[BACKUP] Coordinator backup is corrupted."),
+        "{e}"
+    );
+    assert!(sim.snapshot().network.is_none(), "no network formed");
+}
+
+/// A backup of zigbee-herdsman before 0.14 (herdsman `fromLegacyBackup`) restores the network.
+#[tokio::test]
+async fn a_legacy_backup_restores_the_network() {
+    let path = temp_dir("znp-legacy").join("coordinator_backup.json");
+    std::fs::write(&path, include_str!("startup/stored/legacy_backup.json")).unwrap();
+    let sim = simulator(vec![]);
+    let (adapter, _events) = start(&sim, network(), &path).await;
+    assert_eq!(adapter.start_result(), StartResult::Restored);
+    let restored = sim.snapshot().network.expect("network restored");
+    assert_eq!((restored.pan_id, restored.channel), (0x1a62, 15));
+    assert_eq!(restored.network_key.0, [7; 16]);
 }

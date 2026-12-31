@@ -81,4 +81,9 @@ zigbee2mqtt-rs starts the network as zigbee-herdsman does:
 
 `coordinator_backup.json` (zigbee2mqtt's format) is written after a new network is formed, when it is missing, once a
 day and at shutdown.
+
+As with zigbee-herdsman, a `coordinator_backup.json` that can't be read (its owner changed, for example) stops the
+start with an error instead of counting as no backup, so no new network is formed in place of the backed up one. With
+EmberZNet, a backup written by another stack (after moving from a Z-Stack dongle) stops every start as well: move it
+away to go on. Z-Stack also reads the older backup format of early zigbee2mqtt 1.x versions.
 :::

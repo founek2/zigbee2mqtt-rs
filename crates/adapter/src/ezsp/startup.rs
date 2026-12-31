@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     AddEndpoint, ClearKeyTable, FormNetwork, GetNetworkParameters, LeaveNetwork, NetworkInit,
@@ -282,12 +282,14 @@ pub(super) async fn init_trust_center<T: Transport>(
         }
     }
 
+    // herdsman reads the backup here at every start, a matching network included: a file that
+    // can't be read, or another stack's, stops the start
+    let backup = CoordinatorBackup::load_ezsp(backup_path)?;
     if !not_joined && !left {
         tracing::info!("Adapter network matches config.");
         return Ok(StartResult::Resumed);
     }
-    // like herdsman, an unreadable backup is an error rather than a silent reset
-    match CoordinatorBackup::load_ezsp(backup_path).context("cannot use coordinator backup")? {
+    match backup {
         Some((b, hashed_tclk)) if b.matches(network) => {
             tracing::info!("Forming from backup.");
             let form = Form {

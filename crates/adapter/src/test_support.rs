@@ -123,6 +123,17 @@ pub mod znp {
         network: NetworkConfig,
         backup: &Path,
     ) -> (ZnpAdapter, mpsc::Receiver<AdapterEvent>) {
+        try_start(sim, network, backup)
+            .await
+            .expect("adapter starts")
+    }
+
+    /// [`start`], or why it didn't start.
+    pub async fn try_start(
+        sim: &Simulator,
+        network: NetworkConfig,
+        backup: &Path,
+    ) -> anyhow::Result<(ZnpAdapter, mpsc::Receiver<AdapterEvent>)> {
         let client = ClientConfig {
             response_timeout: Duration::from_secs(2),
             skip_bootloader: false,
@@ -133,9 +144,7 @@ pub mod znp {
             client,
             nib_settle_delay: Duration::from_millis(50),
         };
-        ZnpAdapter::start_with(super::connect(sim), "sim", options, network, backup)
-            .await
-            .expect("adapter starts")
+        ZnpAdapter::start_with(super::connect(sim), "sim", options, network, backup).await
     }
 }
 
@@ -178,6 +187,17 @@ pub mod ezsp {
         network: NetworkConfig,
         backup: &Path,
     ) -> (EzspAdapter, mpsc::Receiver<AdapterEvent>) {
+        try_start(sim, network, backup)
+            .await
+            .expect("adapter starts")
+    }
+
+    /// [`start`], or why it didn't start.
+    pub async fn try_start(
+        sim: &Simulator,
+        network: NetworkConfig,
+        backup: &Path,
+    ) -> anyhow::Result<(EzspAdapter, mpsc::Receiver<AdapterEvent>)> {
         EzspAdapter::start_with(
             StreamTransport::new(super::connect(sim)),
             "sim",
@@ -185,7 +205,6 @@ pub mod ezsp {
             backup,
         )
         .await
-        .expect("adapter starts")
     }
 }
 
@@ -229,8 +248,18 @@ pub mod deconz {
         network: NetworkConfig,
         backup: &Path,
     ) -> (DeconzAdapter, mpsc::Receiver<AdapterEvent>) {
-        DeconzAdapter::start_with(super::connect(sim), "sim", network, Pace::default(), backup)
+        try_start(sim, network, backup)
             .await
             .expect("adapter starts")
+    }
+
+    /// [`start`], or why it didn't start.
+    pub async fn try_start(
+        sim: &Simulator,
+        network: NetworkConfig,
+        backup: &Path,
+    ) -> anyhow::Result<(DeconzAdapter, mpsc::Receiver<AdapterEvent>)> {
+        DeconzAdapter::start_with(super::connect(sim), "sim", network, Pace::default(), backup)
+            .await
     }
 }

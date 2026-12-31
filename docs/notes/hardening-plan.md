@@ -353,7 +353,10 @@ stick, the tables match.
 
 ### S9. A backup that can't be read counts as "no backup"
 
-- [ ] not started
+- [x] fix(adapter): a coordinator backup that can't be used stops the start, as in zigbee-herdsman
+
+  EmberZNet reads the backup where herdsman does: after leaving a network that doesn't match,
+  so such a network is left before a bad backup stops the start, as with herdsman.
 
 **Problem.** Any read error returns `Ok(None)` ([backup.rs:146-149](../../crates/adapter/src/backup.rs)).
 With a coordinator whose network doesn't match the configuration, a new network is formed and

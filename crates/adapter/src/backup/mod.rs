@@ -9,11 +9,12 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
 use model::util::FileWrite;
+use protocol::js;
 use protocol::types::Ieee;
 
 /// herdsman's ember adapter ignores backups made by older EZSP versions.
@@ -140,29 +141,91 @@ pub fn mask_from_channels(channels: &[u8]) -> u32 {
         .fold(0, |m, c| m | (1 << c))
 }
 
+/// Whose texts a backup error has: zigbee-herdsman's adapters each word them their own way.
+#[derive(Clone, Copy)]
+pub(crate) enum BackupFamily {
+    Ember,
+    Zstack,
+    Deconz,
+}
+
+impl BackupFamily {
+    fn unknown_format(self) -> &'static str {
+        match self {
+            Self::Zstack => "Unknown backup format",
+            Self::Ember | Self::Deconz => "[BACKUP] Unknown backup format.",
+        }
+    }
+
+    fn unsupported_version(self, version: &Json) -> String {
+        let version = js::string(version);
+        match self {
+            Self::Zstack => {
+                format!("Unsupported open coordinator backup version (version={version})")
+            }
+            Self::Ember | Self::Deconz => {
+                format!("[BACKUP] Unsupported open coordinator backup version (version={version}).")
+            }
+        }
+    }
+}
+
+/// herdsman `readBackup`: `None` only when there is no file. A file that can't be read (its
+/// owner changed with the container) or isn't JSON stops the start: taken as no backup, a
+/// network that doesn't match the configuration would be formed anew.
+pub(crate) fn read_backup(path: &Path) -> Result<Option<Json>> {
+    let corrupted = |e: &dyn std::fmt::Display| {
+        anyhow!(
+            "[BACKUP] Coordinator backup is corrupted. This can happen due to filesystem \
+             corruption. To re-create the backup, delete '{}' and start again. ({e})",
+            path.display()
+        )
+    };
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(corrupted(&e)),
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|e| corrupted(&e))
+}
+
+/// herdsman `getStoredBackup`'s check of the open coordinator backup format: `false` for
+/// another format, an error for another version of it.
+fn is_unified(json: &Json, family: BackupFamily) -> Result<bool> {
+    let meta = &json["metadata"];
+    let unified = json.get("metadata").is_some()
+        && meta["format"] == "zigpy/open-coordinator-backup"
+        && js::truthy(&meta["version"]);
+    if unified && meta["version"] != 1 {
+        bail!(family.unsupported_version(&meta["version"]));
+    }
+    Ok(unified)
+}
+
 impl CoordinatorBackup {
-    /// Reads a stored backup of any stack (herdsman `fromUnifiedBackup`). `Ok(None)` when there
-    /// is none.
+    /// herdsman deCONZ `getStoredBackup`: an open coordinator backup of any stack. `Ok(None)`
+    /// when there is none.
     pub fn load(path: &Path) -> Result<Option<Self>> {
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Some(json) = read_backup(path)? else {
             return Ok(None);
         };
-        let json: Json =
-            serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
-        let meta = &json["metadata"];
-        if meta["format"] != "zigpy/open-coordinator-backup" {
-            bail!("{}: unknown backup format", path.display());
+        Self::unified(&json, BackupFamily::Deconz).map(Some)
+    }
+
+    /// An open coordinator backup, worded as `family`'s adapter words a file of another format.
+    pub(crate) fn unified(json: &Json, family: BackupFamily) -> Result<Self> {
+        if !is_unified(json, family)? {
+            bail!(family.unknown_format());
         }
-        if meta["version"] != 1 {
-            bail!(
-                "{}: unsupported open coordinator backup version {}",
-                path.display(),
-                meta["version"]
-            );
-        }
-        let u: Unified = serde_json::from_value(json.clone())
-            .with_context(|| format!("invalid backup {}", path.display()))?;
-        let internal = &meta["internal"];
+        Self::from_unified(json)
+    }
+
+    /// herdsman `fromUnifiedBackup`.
+    fn from_unified(json: &Json) -> Result<Self> {
+        let u: Unified = serde_json::from_value(json.clone()).context("invalid backup")?;
+        let internal = &json["metadata"]["internal"];
         let specific = &json["stack_specific"];
         let stack = if let Some(ezsp) = specific.get("ezsp") {
             StackBackup::Ezsp {
@@ -185,7 +248,7 @@ impl CoordinatorBackup {
         } else {
             StackBackup::Other
         };
-        Ok(Some(Self {
+        Ok(Self {
             pan_id: u16::from_str_radix(&u.pan_id, 16).context("invalid pan_id")?,
             extended_pan_id: unhex(&u.extended_pan_id, "extended_pan_id")?,
             channel: u.channel,
@@ -202,34 +265,36 @@ impl CoordinatorBackup {
                 .iter()
                 .filter_map(BackupDevice::from_unified)
                 .collect(),
-        }))
+        })
     }
 
-    /// herdsman ember `getStoredBackup`: only EmberZNet backups of EZSP 12+, with their hashed
-    /// trust center link key; an older one is renamed to `.old`.
+    /// herdsman ember `getStoredBackup`, read at every start: only EmberZNet backups, with
+    /// their hashed trust center link key; another stack's stops the start, and one of an EZSP
+    /// version before 12 is renamed to `.old` and ignored.
     pub fn load_ezsp(path: &Path) -> Result<Option<(Self, [u8; 16])>> {
-        let Some(backup) = Self::load(path)? else {
+        const NOT_EMBER: &str = "[BACKUP] Current backup file is not for EmberZNet stack.";
+        let Some(json) = read_backup(path)? else {
             return Ok(None);
         };
-        match backup.stack {
-            StackBackup::Ezsp {
-                version,
-                hashed_tclk,
-            } if version >= OLDEST_SUPPORTED_EZSP_VERSION => Ok(Some((backup, hashed_tclk))),
-            StackBackup::Ezsp { .. } => {
-                let old = path.with_extension("json.old");
-                std::fs::rename(path, &old)?;
-                tracing::warn!(
-                    "Backup is from an unsupported EZSP version, renamed to {}",
-                    old.display()
-                );
-                Ok(None)
-            }
-            _ => {
-                tracing::warn!("Current backup file is not for EmberZNet stack, ignoring it");
-                Ok(None)
-            }
+        if !is_unified(&json, BackupFamily::Ember)? {
+            bail!(BackupFamily::Ember.unknown_format());
         }
+        let version = &json["metadata"]["internal"]["ezspVersion"];
+        if !js::truthy(&json["stack_specific"]["ezsp"]) || !js::truthy(version) {
+            bail!(NOT_EMBER);
+        }
+        if js::number(version) < f64::from(OLDEST_SUPPORTED_EZSP_VERSION) {
+            std::fs::rename(path, path.with_extension("json.old"))?;
+            tracing::warn!(
+                "[BACKUP] Current backup file is from an unsupported EZSP version. Renaming and ignoring."
+            );
+            return Ok(None);
+        }
+        let backup = Self::from_unified(&json)?;
+        let StackBackup::Ezsp { hashed_tclk, .. } = backup.stack else {
+            bail!(NOT_EMBER);
+        };
+        Ok(Some((backup, hashed_tclk)))
     }
 
     /// The backup as the `coordinator_backup.json` file at `path`.
@@ -292,127 +357,4 @@ pub fn backup_path(data_dir: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Shape of a backup written by zigbee-herdsman's ember adapter.
-    const HERDSMAN: &str = r#"{
-      "metadata": {"format": "zigpy/open-coordinator-backup", "version": 1, "source": "zigbee-herdsman@11.2.0",
-                   "internal": {"date": "2026-11-01T10:00:00.000Z", "ezspVersion": 13}},
-      "stack_specific": {"ezsp": {"hashed_tclk": "00112233445566778899aabbccddeeff"}},
-      "coordinator_ieee": "efcdab8967452301",
-      "pan_id": "1a62",
-      "extended_pan_id": "dddddddddddddddd",
-      "nwk_update_id": 0,
-      "security_level": 5,
-      "channel": 11,
-      "channel_mask": [11],
-      "network_key": {"key": "01030507090b0d0f00020406080a0c0d", "sequence_number": 0, "frame_counter": 12345},
-      "devices": []
-    }"#;
-
-    #[test]
-    fn reads_herdsman_backup_and_roundtrips() {
-        let dir = std::env::temp_dir().join(format!("z2m-rs-backup-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("coordinator_backup.json");
-        std::fs::write(&path, HERDSMAN).unwrap();
-        let (b, hashed_tclk) = CoordinatorBackup::load_ezsp(&path).unwrap().unwrap();
-        assert_eq!(hashed_tclk[..2], [0x00, 0x11]);
-        assert_eq!(
-            b.stack,
-            StackBackup::Ezsp {
-                version: 13,
-                hashed_tclk: [
-                    0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc,
-                    0xdd, 0xee, 0xff
-                ]
-            }
-        );
-        assert_eq!(b.pan_id, 0x1a62);
-        assert_eq!(b.extended_pan_id, [0xdd; 8]);
-        assert_eq!(b.network_key_frame_counter, 12345);
-        assert_eq!(b.coordinator_ieee[0], 0xef);
-        let network = crate::NetworkConfig {
-            pan_id: 0x1a62,
-            ext_pan_id: [0xdd; 8],
-            network_key: [1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13],
-            channel: 11,
-        };
-        assert!(b.matches(&network));
-        assert!(!b.matches(&crate::NetworkConfig {
-            channel: 15,
-            ..network.clone()
-        }));
-
-        b.file(&path).unwrap().write().unwrap();
-        assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    /// Shape of a backup written by zigbee-herdsman's zstack adapter.
-    const HERDSMAN_ZSTACK: &str = r#"{
-      "metadata": {"format": "zigpy/open-coordinator-backup", "version": 1, "source": "zigbee-herdsman@11.2.0",
-                   "internal": {"date": "2026-11-01T10:00:00.000Z", "znpVersion": 1}},
-      "stack_specific": {"zstack": {"tclk_seed": "0f0e0d0c0b0a09080706050403020100"}},
-      "coordinator_ieee": "00124b0012345678",
-      "pan_id": "1a62",
-      "extended_pan_id": "dddddddddddddddd",
-      "nwk_update_id": 0,
-      "security_level": 5,
-      "channel": 11,
-      "channel_mask": [11],
-      "network_key": {"key": "01030507090b0d0f00020406080a0c0d", "sequence_number": 0, "frame_counter": 4321},
-      "devices": [{"nwk_address": "5678", "ieee_address": "00124b0022222222", "is_child": true,
-                   "link_key": {"key": "000102030405060708090a0b0c0d0e0f", "rx_counter": 0, "tx_counter": 0}}]
-    }"#;
-
-    #[test]
-    fn zstack_backup_roundtrips_and_is_ignored_by_ember() {
-        let dir = std::env::temp_dir().join(format!("z2m-rs-backup-zstack-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("coordinator_backup.json");
-        std::fs::write(&path, HERDSMAN_ZSTACK).unwrap();
-        let b = CoordinatorBackup::load(&path).unwrap().unwrap();
-        let mut seed = [0u8; 16];
-        for (i, s) in seed.iter_mut().enumerate() {
-            *s = 15 - u8::try_from(i).unwrap();
-        }
-        assert_eq!(
-            b.stack,
-            StackBackup::Zstack {
-                version: Some(1),
-                tclk_seed: Some(seed)
-            }
-        );
-        assert_eq!(
-            b.coordinator_ieee,
-            [0x00, 0x12, 0x4b, 0x00, 0x12, 0x34, 0x56, 0x78]
-        );
-        assert_eq!(b.network_key_frame_counter, 4321);
-        // devices without their link keys
-        assert_eq!(
-            b.devices,
-            [BackupDevice {
-                ieee: [0x00, 0x12, 0x4b, 0x00, 0x22, 0x22, 0x22, 0x22],
-                nwk: Some(0x5678),
-                is_child: true,
-            }]
-        );
-        assert_eq!(b.devices[0].ieee_addr().to_string(), "0x00124b0022222222");
-        assert!(CoordinatorBackup::load_ezsp(&path).unwrap().is_none());
-        b.file(&path).unwrap().write().unwrap();
-        assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn channel_mask() {
-        assert_eq!(mask_from_channels(&[11, 15]), (1 << 11) | (1 << 15));
-        assert_eq!(
-            channels_from_mask(0x07fff800),
-            (11..=26).collect::<Vec<_>>()
-        );
-        assert_eq!(channels_from_mask(1 << 15), vec![15]);
-    }
-}
+mod tests;

@@ -14,7 +14,7 @@ use crate::HA_PROFILE;
 use crate::NetworkConfig;
 use crate::StackBackup;
 use crate::backup::CoordinatorBackup;
-use crate::test_support::ezsp::{network, simulator, simulator_with, start};
+use crate::test_support::ezsp::{network, simulator, simulator_with, start, try_start};
 use crate::test_support::{joined, next_message, temp_dir};
 
 /// The NCP's factory EUI64 in wire (little-endian) order.
@@ -70,6 +70,58 @@ async fn matching_network_is_resumed() {
     assert_eq!(a.info.extended_pan_id, "0xdddddddddddddddd");
     assert_eq!(a.info.coordinator_type, "EmberZNet");
     assert!(a.info.firmware.contains("7.4.4"), "{}", a.info.firmware);
+}
+
+/// S9 of docs/notes/hardening-plan.md: herdsman ember reads the backup at every start, a
+/// matching network included. Another stack's backup, or a file it can't read, stops the start,
+/// and the network on the stick is kept.
+#[tokio::test]
+async fn a_backup_that_cant_be_used_stops_the_start_and_keeps_the_network() {
+    let sim = ncp_with_network(network(), vec![]).await;
+    let before = sim.snapshot().network.unwrap();
+    let path = backup_path(&temp_dir("refused-backup"));
+    let zstack = CoordinatorBackup {
+        pan_id: 0x1a62,
+        extended_pan_id: [0xdd; 8],
+        channel: 11,
+        channel_mask: vec![11],
+        nwk_update_id: 0,
+        network_key: [7; 16],
+        network_key_sequence: 0,
+        network_key_frame_counter: 0,
+        security_level: 5,
+        coordinator_ieee: NCP_EUI64,
+        stack: StackBackup::Zstack {
+            version: Some(1),
+            tclk_seed: None,
+        },
+        devices: vec![],
+    };
+    zstack.file(&path).unwrap().write().unwrap();
+    let refused = async || {
+        let e = try_start(&sim, network(), &path)
+            .await
+            .err()
+            .expect("refused");
+        format!("{e:#}")
+    };
+    let e = refused().await;
+    assert!(
+        e.contains("[BACKUP] Current backup file is not for EmberZNet stack."),
+        "{e}"
+    );
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    let e = refused().await;
+    assert!(
+        e.contains("[BACKUP] Coordinator backup is corrupted."),
+        "{e}"
+    );
+    let after = sim.snapshot().network.expect("network kept");
+    assert_eq!(
+        (after.tc_root, after.pan_id),
+        (before.tc_root, before.pan_id)
+    );
 }
 
 #[tokio::test]

@@ -8,7 +8,9 @@ use zigbee_sim::SimDevice;
 
 use super::*;
 use crate::HA_PROFILE;
-use crate::test_support::deconz::{COORDINATOR, network, simulator, simulator_with, start};
+use crate::test_support::deconz::{
+    COORDINATOR, network, simulator, simulator_with, start, try_start,
+};
 use crate::test_support::{temp_dir, wait_for};
 
 const PLUG: u64 = 0x0017_8801_0203_0405;
@@ -63,6 +65,31 @@ async fn a_restart_resumes_the_network() {
     assert_eq!(
         (again.pan_id, again.extended_pan_id, again.network_key),
         (first.pan_id, first.extended_pan_id, first.network_key)
+    );
+}
+
+/// S9 of docs/notes/hardening-plan.md: herdsman deCONZ reads the backup when it starts; a file
+/// it can't read stops the start, and the stick's network is kept.
+#[tokio::test]
+async fn a_backup_that_cant_be_read_stops_the_start() {
+    let backup_path = temp_dir("deconz-unreadable").join("coordinator_backup.json");
+    let sim = simulator(vec![]);
+    drop(start(&sim, network(), &backup_path).await);
+    let first = sim.snapshot().network.unwrap();
+    std::fs::create_dir(&backup_path).unwrap();
+    let e = try_start(&sim, network(), &backup_path)
+        .await
+        .err()
+        .expect("refused");
+    let e = format!("{e:#}");
+    assert!(
+        e.contains("[BACKUP] Coordinator backup is corrupted."),
+        "{e}"
+    );
+    let after = sim.snapshot().network.unwrap();
+    assert_eq!(
+        (after.pan_id, after.network_key),
+        (first.pan_id, first.network_key)
     );
 }
 
