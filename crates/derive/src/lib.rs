@@ -12,6 +12,8 @@
 //!   variable, named as in zigbee2mqtt.
 //! * [`RequiresRestart`]: whether changing a setting takes effect only after a restart
 //!   (`restart_required` of zigbee2mqtt's `bridge/request/options`).
+//! * [`FileOnly`]: whether only `configuration.yaml` may set a setting, not
+//!   `bridge/request/options`.
 //! * [`SettingsDoc`]: the settings reference of the documentation site, from the fields' doc
 //!   comments.
 //! * [`log_modules!`]: a crate's module paths, the namespaces `advanced.log_namespaced_levels`
@@ -180,22 +182,58 @@ fn key_of(field: &syn::Field) -> syn::Result<String> {
 #[proc_macro_derive(RequiresRestart, attributes(restart))]
 pub fn derive_requires_restart(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    expand_restart(&input)
+    let flag = Flag {
+        attr: "restart",
+        derive: "RequiresRestart",
+        trait_path: quote! { crate::config::RequiresRestart },
+        method: quote! { requires_restart },
+    };
+    expand_flag(&input, &flag)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// The `#[restart]` / `#[restart(keys(..))]` attributes of a struct or field: (flagged, keys).
-fn restart_attrs(attrs: &[syn::Attribute]) -> syn::Result<(bool, Vec<String>)> {
+/// Implements `crate::config::FileOnly` for a settings struct: whether only
+/// `configuration.yaml` may set the setting at a path (keys relative to the struct), not
+/// `bridge/request/options`. `#[file_only]` on a field or the struct, as `#[restart]` of
+/// [`RequiresRestart`] (a flag covers everything below it, `keys(..)` names settings the
+/// struct doesn't model).
+#[proc_macro_derive(FileOnly, attributes(file_only))]
+pub fn derive_file_only(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let flag = Flag {
+        attr: "file_only",
+        derive: "FileOnly",
+        trait_path: quote! { crate::config::FileOnly },
+        method: quote! { file_only },
+    };
+    expand_flag(&input, &flag)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// A flag on settings, set by an attribute on fields or structs, answered by a trait method
+/// taking a path of keys.
+struct Flag {
+    /// The attribute (`restart`).
+    attr: &'static str,
+    /// The derive's name, for errors.
+    derive: &'static str,
+    trait_path: proc_macro2::TokenStream,
+    method: proc_macro2::TokenStream,
+}
+
+/// The `#[<attr>]` / `#[<attr>(keys(..))]` attributes of a struct or field: (flagged, keys).
+fn flag_attrs(attrs: &[syn::Attribute], flag: &Flag) -> syn::Result<(bool, Vec<String>)> {
     let (mut flagged, mut keys) = (false, vec![]);
-    for attr in attrs.iter().filter(|a| a.path().is_ident("restart")) {
+    for attr in attrs.iter().filter(|a| a.path().is_ident(flag.attr)) {
         if matches!(attr.meta, syn::Meta::Path(_)) {
             flagged = true;
             continue;
         }
         attr.parse_nested_meta(|meta| {
             if !meta.path.is_ident("keys") {
-                return Err(meta.error("RequiresRestart: expected `keys(..)`"));
+                return Err(meta.error(format!("{}: expected `keys(..)`", flag.derive)));
             }
             let content;
             syn::parenthesized!(content in meta.input);
@@ -208,34 +246,37 @@ fn restart_attrs(attrs: &[syn::Attribute]) -> syn::Result<(bool, Vec<String>)> {
     Ok((flagged, keys))
 }
 
-fn expand_restart(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
-    let fields = named_fields(input, "RequiresRestart")?;
-    let (whole, keys) = restart_attrs(&input.attrs)?;
+fn expand_flag(input: &DeriveInput, flag: &Flag) -> syn::Result<proc_macro2::TokenStream> {
+    let Flag {
+        trait_path, method, ..
+    } = flag;
+    let fields = named_fields(input, flag.derive)?;
+    let (whole, keys) = flag_attrs(&input.attrs, flag)?;
     let mut arms = vec![];
     let mut any = vec![quote! { #whole }, quote! { !KEYS.is_empty() }];
     for field in &fields.named {
-        let (flagged, field_keys) = restart_attrs(&field.attrs)?;
+        let (flagged, field_keys) = flag_attrs(&field.attrs, flag)?;
         if !field_keys.is_empty() {
             return Err(syn::Error::new_spanned(
                 field,
-                "RequiresRestart: `keys(..)` belongs on the struct",
+                format!("{}: `keys(..)` belongs on the struct", flag.derive),
             ));
         }
         let key = key_of(field)?;
         let ty = &field.ty;
         let below = quote! {
-            <#ty as crate::config::RequiresRestart>::requires_restart(rest)
+            <#ty as #trait_path>::#method(rest)
         };
         arms.push(quote! { #key => #flagged || #below, });
         any.push(quote! {
-            #flagged || <#ty as crate::config::RequiresRestart>::requires_restart(&[])
+            #flagged || <#ty as #trait_path>::#method(&[])
         });
     }
     let name = &input.ident;
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     Ok(quote! {
-        impl #impl_generics crate::config::RequiresRestart for #name #ty_generics #where_clause {
-            fn requires_restart(path: &[&str]) -> bool {
+        impl #impl_generics #trait_path for #name #ty_generics #where_clause {
+            fn #method(path: &[&str]) -> bool {
                 const KEYS: &[&str] = &[#(#keys),*];
                 if #whole {
                     return true;

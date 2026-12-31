@@ -20,10 +20,18 @@ pub(crate) trait RequiresRestart {
     fn requires_restart(path: &[&str]) -> bool;
 }
 
+/// Values: nothing below them, and no flag of their own (that is on the field holding them).
+/// [`super::FileOnly`] too, so a value type is listed once.
 macro_rules! values {
     ($($t:ty),* $(,)?) => {$(
         impl RequiresRestart for $t {
             fn requires_restart(_: &[&str]) -> bool {
+                false
+            }
+        }
+
+        impl super::FileOnly for $t {
+            fn file_only(_: &[&str]) -> bool {
                 false
             }
         }

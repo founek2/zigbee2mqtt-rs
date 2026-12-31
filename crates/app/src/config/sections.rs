@@ -5,11 +5,19 @@
 //! (`#[derive(SettingsDoc)]`): they are written for users.
 
 use serde::{Deserialize, Serialize};
-use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart, SettingsDoc};
+use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 /// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
 #[derive(
-    Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Serialize,
+    PartialEq,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct HealthSettings {
@@ -31,7 +39,15 @@ impl Default for HealthSettings {
 
 /// `homeassistant` (zigbee2mqtt settings): MQTT discovery for Home Assistant.
 #[derive(
-    Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Serialize,
+    PartialEq,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 #[restart]
@@ -65,7 +81,15 @@ impl Default for HomeAssistantSettings {
 /// `ota` (zigbee2mqtt settings). Updates only run on request; the automatic update *check* when
 /// a device asks for an image is off by default here (zigbee2mqtt: on).
 #[derive(
-    Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Serialize,
+    PartialEq,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct OtaSettings {
@@ -115,6 +139,7 @@ impl Default for OtaSettings {
     Default,
     EnvOverride,
     RequiresRestart,
+    FileOnly,
     SettingsDoc,
 )]
 #[serde(default)]
@@ -132,7 +157,15 @@ pub struct AvailabilitySettings {
 
 /// Routers / mains powered devices: pinged after `timeout` minutes without a message.
 #[derive(
-    Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Serialize,
+    PartialEq,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct ActiveAvailability {
@@ -162,7 +195,15 @@ impl Default for ActiveAvailability {
 
 /// End devices: offline after `timeout` minutes without a message.
 #[derive(
-    Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Serialize,
+    PartialEq,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct PassiveAvailability {

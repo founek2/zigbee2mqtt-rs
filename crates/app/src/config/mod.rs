@@ -17,6 +17,7 @@ use protocol::types::Ieee;
 mod advanced;
 mod env;
 mod error;
+mod file_only;
 mod info;
 mod logging;
 mod map_options;
@@ -32,6 +33,7 @@ use env::Applied;
 pub use env::EnvVars;
 pub(crate) use env::{EnvField, EnvOverrides};
 pub use error::{ConfigError, ConfigResult, FileOp};
+pub(crate) use file_only::FileOnly;
 pub use logging::SyslogSettings;
 pub use map_options::{GraphvizColors, MapOptions};
 pub use network::read_ref_files;
@@ -486,6 +488,17 @@ impl Config {
         if changed.is_empty() {
             return Ok(Changed::default());
         }
+        // a value set is a path of its own (`merge_yaml` goes into objects); removing one is
+        // allowed, the default takes its place
+        let file_only = changed.iter().find(|path| {
+            let keys: Vec<_> = path.split('.').collect();
+            Settings::file_only(&keys) && value_at(&self.raw, &keys).is_some()
+        });
+        if let Some(path) = file_only {
+            let message = format!("Setting '{path}' can only be set in configuration.yaml");
+            self.raw = before;
+            return Err(ConfigError::invalid(message));
+        }
         // a variable would win over the new value as soon as the settings are derived again
         if let Some(message) = self.env_overridden(&changed).map(|(path, var)| {
             format!(
@@ -545,6 +558,12 @@ impl Config {
                 .map(|a| (path.as_str(), a.var.as_str()))
         })
     }
+}
+
+/// The value at a path of keys, unless there is none or it is `null`.
+fn value_at<'a>(value: &'a serde_yaml::Value, keys: &[&str]) -> Option<&'a serde_yaml::Value> {
+    let found = keys.iter().try_fold(value, |value, key| value.get(key))?;
+    (!found.is_null()).then_some(found)
 }
 
 /// Merges `over` into the YAML `base`: objects key by key, anything else replaces the value,

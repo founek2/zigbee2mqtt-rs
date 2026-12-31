@@ -595,6 +595,18 @@ async fn options_and_bindings() {
         json!({"data": {}, "status": "error",
                "error": "advanced/last_seen must be equal to one of the allowed values"})
     );
+    // the frontend serves the files of `package_dir` without the token: only the file sets it
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"frontend": {"package_dir": "/"}}}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {}, "status": "error",
+               "error": "Setting 'frontend.package_dir' can only be set in configuration.yaml"})
+    );
     // settings zigbee2mqtt applies without a restart (no `requiresRestart` in its schema)
     let (r, _) = request_and(
         &mut ws,
@@ -655,6 +667,7 @@ async fn options_and_bindings() {
     let written = |y: &str| y.contains("log_level: info") && y.contains("interval: 5");
     let yaml = yaml_once(&dir, written).await;
     assert!(written(&yaml), "{yaml}");
+    assert!(!yaml.contains("package_dir"), "{yaml}");
     // like zigbee2mqtt, the changed device list is published before the response
     let (r, got, log) = request_logged(
         &mut ws,

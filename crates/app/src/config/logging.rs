@@ -5,14 +5,23 @@ use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as Json;
-use zigbee2mqtt_rs_derive::{RequiresRestart, SettingsDoc};
+use zigbee2mqtt_rs_derive::{FileOnly, RequiresRestart, SettingsDoc};
 
 use super::Config;
 
 /// `advanced.log_syslog` (winston-syslog's options; zigbee2mqtt passes them as they are). A
 /// missing option takes winston-syslog's default, which the methods give.
 #[derive(
-    Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    Default,
+    PartialEq,
+    Eq,
+    Deserialize,
+    Serialize,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 #[restart]

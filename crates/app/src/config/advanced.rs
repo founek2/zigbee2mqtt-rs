@@ -7,11 +7,11 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
-use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart, SettingsDoc};
+use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 use super::{LastSeen, LogLevel, LogOutput, Output, SyslogSettings};
 
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, SettingsDoc)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
 #[serde(default)]
 #[restart(keys("log_console_json", "adapter_delay", "timestamp_format"))]
 #[settings_doc(unsupported(

@@ -496,7 +496,13 @@ relied on the drain (ASH reset timing).
 
 ### X1. `frontend.package_dir` can be set through the API
 
-- [ ] not started
+- [x] fix(config): `frontend.package_dir` can only be set in `configuration.yaml`
+
+  A setting is marked with `#[file_only]` (`#[derive(FileOnly)]`, sharing the expansion of
+  `#[restart]`); `apply_options` refuses a request that sets or changes one ("Setting '..' can
+  only be set in configuration.yaml"), removing one is allowed. Only `frontend.package_dir` is
+  marked: it is the only setting of ours naming a path, and zigbee2mqtt's own path settings stay
+  changeable, as there.
 
 **Problem.** `apply_options` merges any key ([config/mod.rs:477](../../crates/app/src/config/mod.rs)).
 `bridge/request/options` with `{"options":{"frontend":{"package_dir":"/"}}}` and a

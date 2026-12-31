@@ -1,7 +1,7 @@
 //! `map_options` (zigbee2mqtt settings): the colors of the graphviz network map.
 
 use serde::{Deserialize, Serialize};
-use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart, SettingsDoc};
+use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 use protocol::types::DeviceType;
 
@@ -14,6 +14,7 @@ use protocol::types::DeviceType;
     Serialize,
     EnvOverride,
     RequiresRestart,
+    FileOnly,
     SettingsDoc,
 )]
 #[serde(default)]
@@ -31,6 +32,7 @@ pub struct MapOptions {
     Serialize,
     EnvOverride,
     RequiresRestart,
+    FileOnly,
     SettingsDoc,
 )]
 #[serde(default)]
@@ -48,6 +50,7 @@ pub struct GraphvizOptions {
     Serialize,
     EnvOverride,
     RequiresRestart,
+    FileOnly,
     SettingsDoc,
 )]
 #[serde(default)]
@@ -62,7 +65,15 @@ pub struct GraphvizColors {
 
 /// `map_options.graphviz.colors.fill`
 #[derive(
-    Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    PartialEq,
+    Deserialize,
+    Serialize,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct FillColors {
@@ -86,7 +97,15 @@ impl Default for FillColors {
 
 /// `map_options.graphviz.colors.font`
 #[derive(
-    Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    PartialEq,
+    Deserialize,
+    Serialize,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct FontColors {
@@ -110,7 +129,15 @@ impl Default for FontColors {
 
 /// `map_options.graphviz.colors.line`
 #[derive(
-    Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart, SettingsDoc,
+    Debug,
+    Clone,
+    PartialEq,
+    Deserialize,
+    Serialize,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
 )]
 #[serde(default)]
 pub struct LineColors {

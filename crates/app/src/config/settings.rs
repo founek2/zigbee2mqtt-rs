@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value as Json};
-use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart, SettingsDoc};
+use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 use super::{
     AdvancedSettings, AvailabilitySettings, HealthSettings, HomeAssistantSettings, OtaSettings,
@@ -15,7 +15,7 @@ use adapter::{AdapterKind, SerialConfig};
 use protocol::types::Ieee;
 
 /// `mqtt` (zigbee2mqtt settings).
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, SettingsDoc)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
 #[serde(default)]
 pub struct MqttSettings {
     /// The topic every message is published under: device states on `<base_topic>/<name>`,
@@ -99,7 +99,9 @@ impl Default for MqttSettings {
 }
 
 /// `serial` (zigbee2mqtt settings): the coordinator.
-#[derive(Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, SettingsDoc)]
+#[derive(
+    Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, FileOnly, SettingsDoc,
+)]
 #[serde(default)]
 #[restart]
 #[settings_doc(unsupported("disable_led"))]
@@ -139,7 +141,7 @@ impl SerialSettings {
 }
 
 /// `frontend` (zigbee2mqtt settings): the web UI and its WebSocket API.
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, SettingsDoc)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
 #[serde(default)]
 #[restart(keys("package", "ssl_cert", "ssl_key", "disable_ui_serving"))]
 #[settings_doc(unsupported(
@@ -174,6 +176,7 @@ pub struct FrontendSettings {
     /// from `--assets`.
     #[restart]
     #[settings_doc(own)]
+    #[file_only]
     pub package_dir: Option<PathBuf>,
     /// Seconds between WebSocket pings to the web UI; a client that didn't answer the previous
     /// ping is disconnected. `0` sends none.
@@ -197,7 +200,7 @@ impl Default for FrontendSettings {
 }
 
 /// `devices.<ieee>` (zigbee2mqtt settings).
-#[derive(Debug, Clone, Deserialize, Default, RequiresRestart, SettingsDoc)]
+#[derive(Debug, Clone, Deserialize, Default, RequiresRestart, FileOnly, SettingsDoc)]
 #[serde(default)]
 #[restart(keys("throttle", "debounce"))]
 pub struct DeviceSettings {
@@ -226,7 +229,9 @@ pub struct DeviceSettings {
 }
 
 /// The settings of `configuration.yaml` (zigbee2mqtt's settings schema and defaults).
-#[derive(Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, SettingsDoc)]
+#[derive(
+    Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, FileOnly, SettingsDoc,
+)]
 #[serde(default)]
 pub struct Settings {
     /// The MQTT broker.
@@ -366,7 +371,7 @@ impl Settings {
 }
 
 /// `groups.<id>` (zigbee2mqtt settings).
-#[derive(Debug, Clone, Deserialize, Default, RequiresRestart, SettingsDoc)]
+#[derive(Debug, Clone, Deserialize, Default, RequiresRestart, FileOnly, SettingsDoc)]
 #[serde(default)]
 #[restart(keys("off_state"))]
 pub struct GroupSettings {

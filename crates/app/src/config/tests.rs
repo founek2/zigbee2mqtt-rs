@@ -664,6 +664,37 @@ fn delivery_of_entity_states() {
     assert_eq!(c.group(5).delivery(), Delivery::default());
 }
 
+/// `bridge/request/options` can't set `frontend.package_dir`, whose files the frontend serves
+/// without the auth token: an error, nothing changed. Other frontend settings still change.
+#[test]
+fn options_that_only_the_file_may_set_are_rejected() {
+    let mut c = config_env(
+        "file-only",
+        "frontend:\n  port: 8080\nadvanced:\n  log_level: info\n",
+        &[],
+    );
+    for options in [
+        json!({"frontend": {"package_dir": "/"}}),
+        json!({"frontend": {"port": 8080, "package_dir": "/"}, "advanced": {"log_level": "debug"}}),
+    ] {
+        let err = c.apply_options(options.as_object().unwrap()).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Setting 'frontend.package_dir' can only be set in configuration.yaml"
+        );
+        assert_eq!(
+            c.settings.advanced.log_level,
+            LogLevel::Info,
+            "nothing changed"
+        );
+        assert_eq!(c.settings.frontend.package_dir, None);
+        assert!(!c.dirty);
+    }
+    let options = json!({"frontend": {"port": 9090}});
+    c.apply_options(options.as_object().unwrap()).unwrap();
+    assert_eq!(c.settings.frontend.port, 9090);
+}
+
 /// `bridge/request/options` can't change a setting a `ZIGBEE2MQTT_CONFIG_*` variable sets (the
 /// variable would win as soon as the settings are derived again): an error, nothing changed.
 #[test]
