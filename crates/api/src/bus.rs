@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use indexmap::IndexMap;
 use serde_json::{Value as Json, json};
-use tokio::sync::broadcast;
+use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::{broadcast, mpsc};
 
 use app::config::Delivery;
 
@@ -175,7 +176,10 @@ pub struct Bus {
     /// active subscriptions to topics outside `base_topic`
     external_filters: Mutex<BTreeSet<String>>,
     subscription_tx: broadcast::Sender<SubscriptionChange>,
-    external_tx: broadcast::Sender<ExternalMessage>,
+    /// to the reader of [`Self::external_messages`], if there is one
+    external_tx: Mutex<Option<mpsc::Sender<ExternalMessage>>>,
+    /// that reader is behind: messages are dropped
+    external_full: AtomicBool,
     mqtt: MqttStats,
     /// how many messages `tx` keeps for slow subscribers
     capacity: usize,
@@ -230,6 +234,10 @@ impl Default for Bus {
     }
 }
 
+/// How many external messages may wait for their reader: a broker sends the retained Home Assistant
+/// configs (some ten per device) in one burst. The queue takes memory only for what is in it.
+const EXTERNAL_CAPACITY: usize = 8192;
+
 impl Bus {
     pub fn new() -> Self {
         Self::with_capacity(1024)
@@ -239,13 +247,13 @@ impl Bus {
     pub fn with_capacity(capacity: usize) -> Self {
         let (tx, _) = broadcast::channel(capacity);
         let (subscription_tx, _) = broadcast::channel(16);
-        let (external_tx, _) = broadcast::channel(256);
         Self {
             retained: Mutex::new(IndexMap::new()),
             tx,
             external_filters: Mutex::default(),
             subscription_tx,
-            external_tx,
+            external_tx: Mutex::default(),
+            external_full: AtomicBool::default(),
             mqtt: MqttStats::default(),
             capacity,
             last_log: Mutex::default(),
@@ -336,14 +344,29 @@ impl Bus {
 
     /// Delivers a message received on an external subscription.
     pub fn receive_external(&self, topic: &str, payload: String) {
-        let _ = self.external_tx.send(ExternalMessage {
+        let reader = self.external_tx.lock().clone();
+        let Some(tx) = reader else {
+            return;
+        };
+        let message = ExternalMessage {
             topic: topic.to_string(),
             payload,
-        });
+        };
+        let full = matches!(tx.try_send(message), Err(TrySendError::Full(_)));
+        // once for all that are dropped in a row
+        if full && !self.external_full.swap(full, Ordering::Relaxed) {
+            tracing::warn!("Too many MQTT messages at once, they are dropped from '{topic}' on");
+        } else if !full {
+            self.external_full.store(false, Ordering::Relaxed);
+        }
     }
 
-    pub fn external_messages(&self) -> broadcast::Receiver<ExternalMessage> {
-        self.external_tx.subscribe()
+    /// The messages of the external subscriptions from now on. They have one reader (Home Assistant
+    /// discovery): the queue of the one before ends.
+    pub fn external_messages(&self) -> mpsc::Receiver<ExternalMessage> {
+        let (tx, rx) = mpsc::channel(EXTERNAL_CAPACITY);
+        *self.external_tx.lock() = Some(tx);
+        rx
     }
 
     /// The retained messages under `base_topic` that the frontend gets too.

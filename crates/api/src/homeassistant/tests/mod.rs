@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Map, Value as Json, json};
+use tokio::sync::broadcast;
 
 use super::*;
 use crate::bus::Published;
@@ -757,4 +758,5 @@ fn adjust_message_like_zigbee2mqtt() {
 }
 
 mod hooks;
+mod retained;
 mod zigbee2mqtt;

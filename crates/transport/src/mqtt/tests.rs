@@ -180,6 +180,14 @@ impl Client {
         panic!("not {connected} after 30 s");
     }
 
+    /// The connection is complete: publishes arrive (they wait for the retained messages of the
+    /// subscriptions).
+    async fn is_ready(&self, broker: &mut Broker) {
+        self.is_connected(true).await;
+        self.publish("ready", false);
+        broker.published_until("zigbee2mqtt/ready").await;
+    }
+
     fn publish(&self, topic: &str, retain: bool) {
         self.bus.publish(topic, "{}".into(), retain);
     }
@@ -233,7 +241,7 @@ async fn after_an_outage_the_broker_gets_the_retained_messages() {
     let mut broker = Broker::new(true).await;
     let client = run(&broker, Arc::new(Bus::new()));
     broker.connected(&["zigbee2mqtt/#"]).await;
-    client.is_connected(true).await;
+    client.is_ready(&mut broker).await;
 
     broker.online.send(false).unwrap();
     client.is_connected(false).await;
@@ -268,6 +276,41 @@ async fn every_retained_message_is_published_on_connect() {
     client.publish("last", false);
     let published = broker.published_until("zigbee2mqtt/last").await;
     assert_eq!(published.len(), MANY);
+}
+
+/// What is published while the retained messages of the subscriptions come in is sent after those
+/// of the bus: each once, in order, and however much it is.
+#[tokio::test]
+async fn publishes_right_after_the_connect_keep_their_order() {
+    let mut broker = Broker::new(true).await;
+    let bus = Arc::new(Bus::new());
+    bus.publish("door/availability", "online".into(), true);
+    let client = run(&broker, bus);
+    broker.connected(&["zigbee2mqtt/#"]).await;
+    let mut published = vec![
+        ("door/availability".to_string(), "offline", true),
+        ("door/availability".to_string(), "online", true),
+        ("remote/action".to_string(), "single", false),
+        ("remote/action".to_string(), "double", false),
+        ("old_name/availability".to_string(), "", true),
+    ];
+    // more than the bus keeps for a slow subscriber
+    published.extend((0..3 * MANY).map(|i| (format!("lamp{i}"), "{}", i % 2 == 0)));
+    for (topic, payload, retain) in &published {
+        client.bus.publish(topic, payload.to_string(), *retain);
+        tokio::task::yield_now().await;
+    }
+
+    published.insert(0, ("door/availability".to_string(), "online", true));
+    for (topic, payload, retain) in published {
+        match broker.next().await {
+            Packet::Publish(p) => assert_eq!(
+                (p.topic, &p.payload[..], p.retain),
+                (format!("zigbee2mqtt/{topic}"), payload.as_bytes(), retain)
+            ),
+            other => panic!("{other:?} instead of {topic}"),
+        }
+    }
 }
 
 /// A broker that starts after this program (the same machine booting) still gets the states
@@ -312,7 +355,7 @@ async fn the_stop_sends_what_is_on_the_bus_then_disconnects() {
     let mut broker = Broker::new(true).await;
     let client = run(&broker, Arc::new(Bus::new()));
     broker.connected(&["zigbee2mqtt/#"]).await;
-    client.is_connected(true).await;
+    client.is_ready(&mut broker).await;
     client.publish("lamp", false);
     client.publish("bridge/state", true);
     client

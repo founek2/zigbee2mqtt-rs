@@ -132,7 +132,7 @@ async fn run_mqtt(mqtt: Mqtt, inbound: mpsc::Sender<Inbound>, tasks: Tasks) {
                 bus.mqtt_stats().set_connected(false);
                 return;
             }
-            Ok(Incoming::Other) => {}
+            Ok(Incoming::Acknowledged | Incoming::Pinged | Incoming::Pong | Incoming::Other) => {}
             Err(_) if tasks.is_cancelled() => return,
             Err(e) => {
                 bus.mqtt_stats().set_connected(false);
@@ -146,5 +146,7 @@ async fn run_mqtt(mqtt: Mqtt, inbound: mpsc::Sender<Inbound>, tasks: Tasks) {
     }
 }
 
+#[cfg(test)]
+mod lost_acks;
 #[cfg(test)]
 mod tests;

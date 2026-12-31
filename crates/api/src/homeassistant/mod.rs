@@ -34,7 +34,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::mpsc;
 
 use crate::bus::{Bus, ExternalMessage, Scope};
 use adapter::NetworkInfo;
@@ -129,7 +129,7 @@ pub struct HomeAssistant {
     options: Options,
     bridge: BridgeEntity,
     /// Subscribed when created: the retained configs are read back from the start
-    mqtt: broadcast::Receiver<ExternalMessage>,
+    mqtt: mpsc::Receiver<ExternalMessage>,
 }
 
 impl HomeAssistant {
@@ -233,7 +233,7 @@ impl Discovery {
     async fn run(
         mut self,
         mut events: Events,
-        mut mqtt: broadcast::Receiver<ExternalMessage>,
+        mut mqtt: mpsc::Receiver<ExternalMessage>,
         mut delayed: mpsc::Receiver<Later>,
     ) {
         loop {
@@ -243,11 +243,8 @@ impl Discovery {
                     None => return,
                 },
                 message = mqtt.recv() => match message {
-                    Ok(m) => self.on_mqtt_message(&m.topic, &m.payload),
-                    Err(broadcast::error::RecvError::Lagged(n)) => {
-                        tracing::warn!("Home Assistant: {n} MQTT messages dropped");
-                    }
-                    Err(broadcast::error::RecvError::Closed) => return,
+                    Some(m) => self.on_mqtt_message(&m.topic, &m.payload),
+                    None => return,
                 },
                 Some(later) = delayed.recv() => self.on_later(later),
             }
