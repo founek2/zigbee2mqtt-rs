@@ -24,14 +24,21 @@ pub mod bundled {
 }
 
 /// `*.rhai` files below `dir` (one folder per brand, any depth), sorted. The vendors' base
-/// modules (`<vendor>/base/`) are imported by scripts, not definitions.
+/// modules (`<vendor>/base/`) are imported by scripts, not definitions. A link to a script is
+/// followed; a link to a directory isn't, so a link loop can't repeat the scripts.
 pub fn rhai_files(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut files = vec![];
     let mut dirs = vec![dir.to_path_buf()];
     while let Some(d) = dirs.pop() {
         for entry in std::fs::read_dir(&d).with_context(|| format!("reading {}", d.display()))? {
-            let path = entry?.path();
-            if path.is_dir() {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            let path = entry.path();
+            if kind.is_symlink() && path.is_dir() {
+                tracing::debug!("{}: a link to a directory, skipped", path.display());
+                continue;
+            }
+            if kind.is_dir() {
                 let base = path.file_name().is_some_and(|n| n == "base")
                     && path.parent().and_then(Path::parent) == Some(dir);
                 if !base {

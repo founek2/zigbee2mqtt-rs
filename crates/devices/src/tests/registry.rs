@@ -169,6 +169,26 @@ fn external_definitions_take_precedence_and_are_marked_external() {
     let _ = std::fs::remove_dir_all(native_dir);
 }
 
+/// A link to a directory isn't followed (a loop would repeat every script); a link to a
+/// script is.
+#[test]
+fn script_links_are_followed_directory_links_are_not() {
+    let root = std::env::temp_dir().join(format!("z2m-rs-rhai-links-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (dir, outside) = (root.join("devices"), root.join("outside"));
+    std::fs::create_dir_all(dir.join("brand")).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(dir.join("brand/a.rhai"), "").unwrap();
+    std::fs::write(outside.join("b.rhai"), "").unwrap();
+    std::os::unix::fs::symlink(outside.join("b.rhai"), dir.join("brand/b.rhai")).unwrap();
+    std::os::unix::fs::symlink(&dir, dir.join("brand/loop")).unwrap();
+    std::os::unix::fs::symlink(&outside, dir.join("other")).unwrap();
+
+    let files = rhai_files(&dir).unwrap();
+    assert_eq!(files, [dir.join("brand/a.rhai"), dir.join("brand/b.rhai")]);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn bundled_definitions_match_the_definitions_directory() {
     let names: Vec<&str> = bundled::BUNDLED.iter().map(|(n, _)| *n).collect();

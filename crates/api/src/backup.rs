@@ -7,15 +7,22 @@ use anyhow::{Context, Result};
 use flate2::Crc;
 use flate2::write::DeflateEncoder;
 
-/// The files below `dir`, as paths relative to it (sorted, `/` separated).
+/// The regular files below `dir`, as paths relative to it (sorted, `/` separated). Symbolic
+/// links are skipped, as zigbee2mqtt's `getAllFiles` does, so nothing outside `dir` gets in and
+/// a link loop ends; so are FIFOs, sockets and devices (which zigbee2mqtt fails on).
 fn files(dir: &Path) -> Result<Vec<(String, PathBuf)>> {
     let mut out = vec![];
     let mut pending = vec![dir.to_path_buf()];
     while let Some(d) = pending.pop() {
         for entry in std::fs::read_dir(&d).with_context(|| format!("reading {}", d.display()))? {
-            let path = entry?.path();
-            if path.is_dir() {
+            let entry = entry?;
+            // the entry itself, not what a link points to
+            let kind = entry.file_type()?;
+            let path = entry.path();
+            if kind.is_dir() {
                 pending.push(path);
+            } else if !kind.is_file() {
+                continue;
             } else if let Ok(rel) = path.strip_prefix(dir) {
                 let name = rel
                     .components()
@@ -113,6 +120,35 @@ pub fn data_zip(dir: &Path) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// zigbee2mqtt `getAllFiles` skips symbolic links: neither a linked file nor a linked
+    /// directory outside the data directory is backed up, a link back into it doesn't loop,
+    /// and a FIFO (which would block the read) is skipped too.
+    #[test]
+    fn links_and_special_files_are_not_backed_up() {
+        let root = std::env::temp_dir().join(format!("z2m-rs-backup-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (data, outside) = (root.join("data"), root.join("outside"));
+        std::fs::create_dir_all(data.join("sub")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(data.join("configuration.yaml"), "a: 1\n").unwrap();
+        std::fs::write(data.join("sub/state.json"), "{}").unwrap();
+        std::fs::write(outside.join("secret"), "x").unwrap();
+        let link = |to: &Path, name: &str| std::os::unix::fs::symlink(to, data.join(name)).unwrap();
+        link(&outside.join("secret"), "file_link");
+        link(&outside, "dir_link");
+        link(&data, "sub/loop");
+        let fifo = std::process::Command::new("mkfifo")
+            .arg(data.join("fifo"))
+            .status()
+            .unwrap();
+        assert!(fifo.success());
+
+        let names: Vec<String> = files(&data).unwrap().into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["configuration.yaml", "sub/state.json"]);
+        assert!(data_zip(&data).is_ok());
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn zip_entries_inflate_back() {

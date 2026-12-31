@@ -713,7 +713,11 @@ already has a case for invalid settings to extend.
 
 ### X10. The backup follows symbolic links
 
-- [ ] not started
+- [x] fix(backup): symbolic links are no longer followed into the backup
+
+  The backup walks with `DirEntry::file_type()`: links are skipped as in zigbee2mqtt, and so are
+  FIFOs, sockets and devices (zigbee2mqtt fails the backup on them). The scripts loader skips
+  links to directories (no loop) but keeps links to scripts, so linked definitions still load.
 
 **Problem.** `files` uses `path.is_dir()` and `std::fs::read`
 ([backup.rs:11-31](../../crates/api/src/backup.rs)); both follow links. A link in the data
