@@ -39,7 +39,8 @@ pub struct MqttSettings {
     #[restart]
     #[settings_doc(own)]
     pub enabled: bool,
-    /// Seconds between keepalive packets to the broker; `0` sends none.
+    /// Seconds between keepalive packets to the broker; `0` sends none. With `version: 5` the
+    /// keepalive can't be turned off: `0` becomes 65535 seconds, and less than 5 becomes 5.
     #[restart]
     pub keepalive: u64,
     /// The MQTT protocol version: `4` (MQTT 3.1.1) or `5` (MQTT 5). `3` (MQTT 3.1) isn't

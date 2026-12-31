@@ -89,7 +89,7 @@ pub(super) fn mqtt_options(s: &MqttSettings) -> Result<Options> {
         Some(5) => {
             use rumqttc::v5::mqttbytes::{QoS as QoS5, v5::LastWill as LastWill5};
             let mut o = rumqttc::v5::MqttOptions::new(client_id, server.host, server.port);
-            o.set_keep_alive(keep_alive);
+            o.set_keep_alive(v5_keep_alive(s.keepalive));
             // zigbee2mqtt `properties.maximumPacketSize`, also the incoming limit here
             let max = u32::try_from(s.maximum_packet_size).unwrap_or(u32::MAX);
             o.set_max_packet_size(Some(max));
@@ -104,6 +104,33 @@ pub(super) fn mqtt_options(s: &MqttSettings) -> Result<Options> {
         Some(v) => bail!("MQTT version {v} is not supported (use 4, MQTT 3.1.1, or 5)"),
     })
 }
+
+/// The keepalive of MQTT 5: rumqttc's MQTT 5 options take 5 seconds or more (`set_keep_alive`
+/// panics below), and its event loop pings at that interval whatever the value, so it can't be
+/// turned off. mqtt.js takes 0 (off) and 1..4 seconds: 0 becomes the longest keepalive a
+/// CONNECT carries, less than 5 seconds becomes 5.
+fn v5_keep_alive(secs: u64) -> Duration {
+    let secs = match secs {
+        0 => {
+            tracing::warn!(
+                "MQTT 5 keepalive can't be turned off, using {} seconds",
+                u16::MAX
+            );
+            u64::from(u16::MAX)
+        }
+        1..V5_MIN_KEEP_ALIVE => {
+            tracing::warn!(
+                "MQTT 5 keepalive must be {V5_MIN_KEEP_ALIVE} seconds or more, using {V5_MIN_KEEP_ALIVE}"
+            );
+            V5_MIN_KEEP_ALIVE
+        }
+        _ => secs.min(u64::from(u16::MAX)),
+    };
+    Duration::from_secs(secs)
+}
+
+/// rumqttc's lowest MQTT 5 keepalive (`v5::MqttOptions::set_keep_alive`).
+const V5_MIN_KEEP_ALIVE: u64 = 5;
 
 /// Incoming / outgoing packet limit of MQTT 3.1.1 (it has no `maximumPacketSize`).
 const MAX_PACKET: usize = 10 * 1024 * 1024;
@@ -188,6 +215,26 @@ mod tests {
         assert!(will.retain);
         s.maximum_packet_size = 2048;
         assert_eq!(v5(&s).max_packet_size(), Some(2048));
+    }
+
+    /// mqtt.js takes any keepalive, rumqttc's MQTT 5 options only 5 seconds or more.
+    #[test]
+    fn version_5_keepalive_below_rumqttc_minimum() {
+        let mut s = settings("mqtt://broker");
+        s.version = Some(5);
+        for (keepalive, expected) in [(0, 65535), (1, 5), (4, 5), (5, 5), (100_000, 65535)] {
+            s.keepalive = keepalive;
+            assert_eq!(
+                v5(&s).keep_alive(),
+                Duration::from_secs(expected),
+                "{keepalive}"
+            );
+        }
+        s.version = None;
+        s.keepalive = 0;
+        assert_eq!(v4(&s).keep_alive(), Duration::ZERO);
+        s.keepalive = 1;
+        assert_eq!(v4(&s).keep_alive(), Duration::from_secs(1));
     }
 
     #[test]
