@@ -13,7 +13,7 @@ definition supports OTA can be updated; their device page says so.
 1. Open the **OTA** page of the web UI.
 2. Press **Check** next to the device. It is asked for its firmware version, which is compared with the index.
 3. If a newer version exists, press **Update**. The image is downloaded, verified and sent to the device; the page
-   shows the progress and the remaining time. When the device restarts, it is interviewed again.
+   shows the progress and the remaining time. When the device restarts, it is configured again.
 
 An update can take from a few minutes to over an hour, depending on the image size and the network. Battery
 powered devices only take part while they are awake: wake them (press a button) if the check or the update doesn't
@@ -61,6 +61,9 @@ itself. Entries of your index win over the zigbee-OTA index. The index location 
 * Unlike zigbee2mqtt, zigbee2mqtt-rs doesn't check for new versions when a device asks for one
   (`disable_automatic_update_check` is `true` by default). Set it to `false` to see available updates without
   pressing **Check**.
+* Unlike zigbee2mqtt, zigbee2mqtt-rs doesn't interview the device again after an update (a sleeping device would
+  fail it). If the new firmware adds features that don't show up, interview the device again from its page in
+  the web UI.
 * The download of an index or an image is given up after five minutes, so a web server that doesn't answer can't
   block further updates of the device.
 * OTA updates have been tested against a simulated device only so far.

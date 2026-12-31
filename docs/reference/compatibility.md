@@ -37,13 +37,25 @@ Devices behave as with zigbee-herdsman-converters 26.139.0.
 | deCONZ (`deconz`) | against a simulator only |
 
 ::: details Known differences per adapter
+* **EmberZNet:** `stack_config.json` in the data directory isn't read. The coordinator keeps its manufacturer
+  code while a Lumi (Aqara) device joins; zigbee-herdsman reports Lumi's code to these devices, which may
+  otherwise lack features.
 * **Z-Stack:** when a frame isn't confirmed or answered, zigbee2mqtt-rs retries and pauses like zigbee-herdsman
   but skips its route discovery, network address check and association table rewrite. ZDO requests use
-  `ZDO_SEND_DATA`, which current Z-Stack 3.x.0 builds implement (older firmware hasn't been checked).
+  `ZDO_SEND_DATA`, which current Z-Stack 3.x.0 builds implement (older firmware hasn't been checked). No route
+  is discovered when an end device announces itself, a router's new network address isn't taken from the
+  coordinator's concentrator indication (it is learned from the router's next announce), and a message too
+  large for one frame is dropped (zigbee-herdsman fetches it with `AF_DATA_RETRIEVE`).
 * **deCONZ:** as in zigbee-herdsman, no transmit power setting, no leave notifications, no device list in the
   backup, and `deconz_options.json` isn't read. Unlike zigbee-herdsman, a lost port stops the program (its
   supervisor restarts it), and the backup holds the current frame counter.
-* **All:** per-device link keys aren't in the backup (zigbee-herdsman leaves them out by default too).
+* **EmberZNet and Z-Stack:** a changed `advanced.channel` is broadcast to the devices that are awake.
+  zigbee-herdsman broadcasts it to all devices, so that routers pass it on to their sleeping children; here a
+  battery device can take longer to follow.
+* **All:** per-device link keys aren't in the backup. zigbee-herdsman leaves them out for EmberZNet too, but
+  writes and restores them for Z-Stack. A `coordinator_backup.json` written by zigbee2mqtt loses them with the
+  first backup zigbee2mqtt-rs writes (keep a copy if you may go back), and a Z-Stack network restored onto
+  another stick comes without them and without the coordinator's list of children.
 :::
 
 How to set up each one: [Coordinators](../guide/coordinators.md).
@@ -76,16 +88,33 @@ the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
 * A changed `debounce` or `throttle` device option applies from the device's next message. zigbee2mqtt keeps
   the first value until a restart (it asks for one).
 * MQTT: `server_name` changes the name the broker's certificate is checked against, not the SNI (always the host).
-  MQTT 3.1 (`version: 3`) isn't supported.
+  MQTT 3.1 (`version: 3`) isn't supported. `mqtt.server` is an `mqtt://` or `mqtts://` address (also `tcp://`,
+  `ssl://`, `tls://`): WebSocket addresses (`ws://`, `wss://`), `user:password@` in the address and an IPv6
+  address in brackets aren't supported. With MQTT 3.1.1, `keepalive: 0` sends no keepalive (zigbee2mqtt: one
+  every 60 seconds).
+* A broker that can't be reached or refuses the login at start doesn't stop zigbee2mqtt-rs: it starts and tries
+  again every 5 seconds (zigbee2mqtt exits). After every reconnect the retained messages are published again;
+  zigbee2mqtt does that only when the broker has lost them.
+* The device and group options `filtered_attributes`, `filtered_cache` and `filtered_optimistic` have no effect:
+  every attribute is published and cached.
+* `frontend.host` can't be the path of a Unix socket.
 * Syslog: TLS isn't supported, messages are dropped (not queued) while a TCP connection is down, and RFC 5424
   timestamps are UTC.
 
+Starting and stopping:
+
+* There is no onboarding page: without a `configuration.yaml` zigbee2mqtt-rs exits with an error. The
+  `Z2M_ONBOARD_*` and `Z2M_WATCHDOG` variables have no effect; let a supervisor restart the program.
+* Friendly names aren't checked at start. zigbee2mqtt doesn't start with two devices or groups of the same
+  name, a name it wouldn't accept in a rename, or a device icon outside `device_icons/`.
+* A line of `database.db` that can't be read stops the start with the file and line number. zigbee-herdsman
+  skips the line.
+* A lost coordinator ends the program with exit code 1 (zigbee2mqtt: 2).
+
 ## Other differences
 
-* Device definitions can't override Home Assistant discovery payloads (zigbee-herdsman-converters'
-  `meta.overrideHaDiscoveryPayload`).
 * Like zigbee-herdsman, a partly failed interview of a Lumi end device or a Tuya `TS*` / `_TZ*` device counts as
-  successful. Configure steps that fail are logged, and the device is still marked configured.
+  successful. As in zigbee2mqtt, a device is marked configured only when every configure step succeeded.
 * Attribute values a device reports or answers are checked as zigbee-herdsman checks them: a value outside the
   attribute's limits is left out, and a value meaning "invalid" (such as 0x8000 from a temperature sensor without
   its probe) is `NaN`, which device scripts compute with as zigbee2mqtt's converters do. Most built-in converters
@@ -93,6 +122,53 @@ the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
   (`{"temperature": null}`).
 * Green Power follows zigbee-herdsman: commissioning (also with `permit_join`), decommissioning, channel requests
   and encrypted frames (the MIC isn't checked, as in zigbee-herdsman).
+
+Commands and state:
+
+* With Home Assistant enabled, zigbee2mqtt leaves `state` out of a `set` that changes the color or color
+  temperature of a light that is on (Home Assistant always sends it). zigbee2mqtt-rs sends the On command as
+  well.
+* The keys of a `set` are applied in the order of the payload, with `state` and `brightness` moved to the back
+  for `OFF` and to the front otherwise. zigbee2mqtt moves them the same way, but its sort also changes the order
+  of the other keys (`{"state": "ON", "brightness": 5}` is applied as brightness, then state). It shows only on
+  devices with a separate converter per key.
+* A `set` payload that is plain text becomes the `state`. zigbee2mqtt takes only `on`, `off`, `toggle`, `open`,
+  `close`, `stop`, `lock` and `unlock` and logs anything else as invalid.
+* `last_seen` as `ISO_8601_local` has milliseconds (`2019-03-01T16:32:45.941+01:00`); zigbee2mqtt's has none.
+* `last_seen` isn't updated by a device's answers to requests (a write or configure reporting response, a
+  default response) or by its read requests, only by its reports and commands.
+* A read of several attributes fails only when the device refuses all of them. zigbee-herdsman fails it when
+  one is refused.
+* After an OTA update the device is configured again but not interviewed again. zigbee2mqtt does both.
+
+Binding:
+
+* When a bound remote sends a command, zigbee2mqtt reads the new state of the lights bound to it (Philips Hue
+  and similar bulbs that don't report). zigbee2mqtt-rs doesn't, so their state stays as it was until they
+  report or are read.
+* zigbee2mqtt sets up reporting on a device that is added to a bound group and turns reporting off when a bind
+  or group membership no longer needs it. zigbee2mqtt-rs changes reporting only through the requests in the
+  [API reference](api.md).
+
+The network:
+
+* A message from a network address that belongs to no known device is dropped. zigbee-herdsman asks that
+  address for its IEEE address and updates the device. A device whose address changed is therefore recognised
+  again only when it announces itself (power cycle, rejoin).
+* A group message that a Lumi router repeats for another Xiaomi device is taken as the router's own.
+  zigbee-herdsman assigns it to the device it came from.
+
+::: details Protocol details
+* The IAS zone enroll response has a new sequence number (zigbee-herdsman: the request's).
+* A default response carries the manufacturer code of the frame it answers (zigbee-herdsman: the cluster's), and
+  a read response is sent from the coordinator's endpoint 1 unless the definition says otherwise
+  (zigbee-herdsman: from the endpoint the request was sent to).
+* Malformed attribute values: a string longer than the rest of the frame is dropped with the attributes after
+  it (zigbee-herdsman: cut to what is there), and so is an attribute of an unknown type. A frame that ends in
+  the middle of a value still delivers the attributes before it (zigbee-herdsman: none).
+* Attributes of the types time of day and date are numbers, not zigbee-herdsman's objects (`{hours, minutes,
+  ..}`, `{year, month, ..}`).
+:::
 
 ## How it is checked
 
