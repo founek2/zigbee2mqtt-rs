@@ -817,7 +817,15 @@ names of zigbee2mqtt's table (supported or not), ignore the rest.
 
 ### F1. Configure reporting responses are read in 3-byte records
 
-- [ ] not started
+- [x] fix(zigbee): a configure reporting response with success records, or a default response, is a success
+
+  `zcl::StatusRecords` (`Write`, `ConfigureReporting`) replaces `parse_status_records`: its
+  response command, and herdsman's `parse` (a first SUCCESS is the whole answer, else 3-byte
+  or 4-byte records). Also found: a successful default response to Configure Reporting
+  (herdsman's waitress takes it) was read as status records (`06 00` as status 0x06); the
+  configure path now checks records only in a `configReportRsp`, as the write path does for
+  `writeRsp`. A failure without its attribute (`86`) stays a failure (herdsman can't parse
+  it and times out).
 
 **Problem.** `parse_status_records` ([frame.rs:315-320](../../crates/protocol/src/zcl/frame.rs))
 is `payload.chunks(3).map(|c| c[0])` for write responses (3-byte records) and configure

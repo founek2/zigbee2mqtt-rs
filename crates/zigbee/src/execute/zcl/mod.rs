@@ -488,10 +488,11 @@ impl Zigbee {
 
     async fn zcl_write(&self, t: &ZclTarget<'_>, w: &Records<'_>) -> Result<()> {
         let req = t.records(RecordCommand::write(&t.options), w)?;
+        let kind = zcl::StatusRecords::Write;
         if let Some(f) = self.zcl_request(req).await?
-            && f.header.command == cmd::WRITE_RSP
+            && f.header.command == kind.command()
         {
-            zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
+            zcl::ZclStatusError::check(kind.statuses(&f.payload), || {
                 format!("write {}", t.cluster_name)
             })?;
         }
@@ -571,8 +572,12 @@ impl Zigbee {
             )?);
         }
         let req = t.global(cmd::CONFIGURE_REPORTING, payload, manufacturer_code);
-        if let Some(f) = self.zcl_request(req).await? {
-            zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
+        // herdsman's waitress also takes a default response, whose failure `zcl_request` reports
+        let kind = zcl::StatusRecords::ConfigureReporting;
+        if let Some(f) = self.zcl_request(req).await?
+            && f.header.command == kind.command()
+        {
+            zcl::ZclStatusError::check(kind.statuses(&f.payload), || {
                 let names: Vec<&str> = items.iter().map(|i| i.attribute.as_str()).collect();
                 format!("configure reporting {}/{}", t.cluster_name, names.join(","))
             })?;

@@ -311,12 +311,43 @@ fn is_analog(data_type: u8) -> bool {
     matches!(data_type, 0x20..=0x2f | 0x38..=0x3a | 0xe0..=0xe2)
 }
 
-/// Status codes of write / configure reporting responses (an all-success response is just `[0x00]`).
-pub fn parse_status_records(payload: &[u8]) -> Vec<u8> {
-    if payload.len() == 1 {
-        return vec![payload[0]];
+/// The responses made of status records: herdsman's `writeRsp` and `configReportRsp`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusRecords {
+    /// Write Attributes Response: status, attribute
+    Write,
+    /// Configure Reporting Response: status, direction, attribute
+    ConfigureReporting,
+}
+
+impl StatusRecords {
+    /// The command of the response.
+    pub fn command(self) -> u8 {
+        match self {
+            Self::Write => cmd::WRITE_RSP,
+            Self::ConfigureReporting => cmd::CONFIGURE_REPORTING_RSP,
+        }
     }
-    payload.chunks(3).map(|c| c[0]).collect()
+
+    fn record_len(self) -> usize {
+        match self {
+            Self::Write => 3,
+            Self::ConfigureReporting => 4,
+        }
+    }
+
+    /// The statuses of the response's records. herdsman's `parse`: a first status SUCCESS is
+    /// the whole answer (the records of successful attributes are left out, and an all-success
+    /// response is one SUCCESS without attribute), else every record is a failure.
+    pub fn statuses(self, payload: &[u8]) -> Vec<u8> {
+        match payload.first() {
+            None => vec![],
+            Some(0) => vec![0],
+            Some(_) => (payload.chunks(self.record_len()))
+                .map(|record| record[0])
+                .collect(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -451,5 +482,37 @@ mod tests {
         assert_eq!(ids, [0x0000, 0x0010, 0x4001]);
         assert_eq!(records[1].1, [0x10, 0x00, dt::CHAR_STR, 2, b'a', b'b']);
         assert_eq!(records.iter().map(|(_, b)| b.len()).sum::<usize>(), p.len());
+    }
+
+    /// herdsman's `writeRsp.parse` and `configReportRsp.parse`.
+    #[test]
+    fn status_records_as_herdsman_reads_them() {
+        use super::StatusRecords::{ConfigureReporting, Write};
+        let cases: [(StatusRecords, &[u8], &[u8]); 8] = [
+            (Write, &[0x00], &[0x00]),
+            (ConfigureReporting, &[0x00], &[0x00]),
+            // a success record per attribute: the first SUCCESS is the answer
+            (ConfigureReporting, &[0x00, 0x00, 0x03, 0x40], &[0x00]),
+            (
+                ConfigureReporting,
+                &[0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x06, 0x00],
+                &[0x00],
+            ),
+            (Write, &[0x00, 0x03, 0x40, 0x00, 0x04, 0x40], &[0x00]),
+            // failures: every record
+            (Write, &[0x86, 0x03, 0x40, 0x87, 0x04, 0x40], &[0x86, 0x87]),
+            (
+                ConfigureReporting,
+                &[0x86, 0x00, 0x03, 0x40, 0x8c, 0x00, 0x04, 0x40],
+                &[0x86, 0x8c],
+            ),
+            // a failure without its attribute (herdsman can't parse it) stays a failure
+            (ConfigureReporting, &[0x86], &[0x86]),
+        ];
+        for (kind, payload, statuses) in cases {
+            assert_eq!(kind.statuses(payload), statuses, "{kind:?} {payload:02x?}");
+        }
+        assert_eq!(Write.command(), cmd::WRITE_RSP);
+        assert_eq!(ConfigureReporting.command(), cmd::CONFIGURE_REPORTING_RSP);
     }
 }

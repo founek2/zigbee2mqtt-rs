@@ -29,9 +29,9 @@ pub use commands::{
 pub use custom_payload::CustomClusterPayload;
 pub use foundation::encode_foundation;
 pub use frame::{
-    Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,
-    encode_read_response, encode_write, parse_read_reporting_config_response, parse_read_response,
-    parse_report, parse_status_records, write_records,
+    Frame, Header, StatusRecords, cmd, encode_configure_reporting, encode_read,
+    encode_read_reporting_config, encode_read_response, encode_write,
+    parse_read_reporting_config_response, parse_read_response, parse_report, write_records,
 };
 pub use reader::Reader;
 pub use restrictions::AttributeRules;

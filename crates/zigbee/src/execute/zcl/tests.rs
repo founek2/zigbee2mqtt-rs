@@ -344,6 +344,80 @@ async fn a_reporting_of_several_attributes_is_one_frame() {
     assert_eq!(frames[0][4..], expected);
 }
 
+/// herdsman `configureReporting`: the response is `configReportRsp` (a first SUCCESS is the
+/// whole answer, whatever records follow) or a default response, which its waitress also
+/// takes; `checkStatus` fails on any other status, and the reporting is then not saved.
+#[tokio::test(start_paused = true)]
+async fn a_reporting_response_is_read_as_herdsman_reads_it() {
+    const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+    let record = json!({
+        "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6], "outClusterList": []}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let sleepy = Sleepy::default();
+    let (c, _host) = test_core_on("reporting-response", &[record], Some(sleepy.link()));
+    sleepy.wake(true);
+    let report =
+        ZclAction::configure_reporting("genOnOff", ReportingItem::new("onOff", 0, 3600, json!(0)));
+    let options = ZclOptions::default();
+    let reportings = || {
+        c.device(IEEE)
+            .unwrap()
+            .endpoint(1)
+            .unwrap()
+            .configured_reportings
+            .len()
+    };
+    // the device's answer to the frame sent: (command, payload)
+    let cases: [(u8, &[u8], Option<&str>); 4] = [
+        (
+            cmd::CONFIGURE_REPORTING_RSP,
+            &[0x8c, 0x00, 0x00, 0x00],
+            Some("configure reporting genOnOff/onOff failed (Status 'UNREPORTABLE_ATTRIBUTE')"),
+        ),
+        // a success record per attribute (3-byte records would read 0x03 as a status)
+        (
+            cmd::CONFIGURE_REPORTING_RSP,
+            &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x40],
+            None,
+        ),
+        (cmd::CONFIGURE_REPORTING_RSP, &[0x00], None),
+        // a default response to Configure Reporting
+        (cmd::DEFAULT_RSP, &[cmd::CONFIGURE_REPORTING, 0x00], None),
+    ];
+    for (command, payload, error) in cases {
+        let answer = async {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            let sent = sleepy.take_delivered();
+            // global, server to client, disable default response; the request's transaction
+            let mut data = vec![0x18, sent[0][1], command];
+            data.extend_from_slice(payload);
+            c.handle_event(adapter::AdapterEvent::Message {
+                sender: 0x1234,
+                profile: 0x0104,
+                cluster: 6,
+                src_endpoint: 1,
+                lqi: 200,
+                group: 0,
+                broadcast: false,
+                data,
+            });
+        };
+        let (result, ()) = tokio::join!(c.execute_zcl(IEEE, &report, &options), answer);
+        match error {
+            Some(error) => {
+                assert_eq!(format!("{:#}", result.unwrap_err()), error);
+                assert_eq!(reportings(), 0, "not saved");
+            }
+            None => {
+                result.unwrap_or_else(|e| panic!("{payload:02x?}: {e:#}"));
+                assert_eq!(reportings(), 1, "{payload:02x?}");
+            }
+        }
+    }
+}
+
 /// A Shelly BLU TRV, which takes the room temperature as a report of a bound sensor.
 fn trv() -> serde_json::Value {
     json!({
