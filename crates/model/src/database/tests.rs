@@ -105,6 +105,29 @@ fn roundtrip_preserves_unknown_fields() {
     assert_eq!(back, orig);
 }
 
+/// herdsman `toDatabaseEntry` writes an interview that runs as `PENDING`; what the file holds
+/// is read as it is (herdsman `fromDatabaseEntry`), `IN_PROGRESS` included.
+#[test]
+fn an_interview_in_progress_is_stored_as_pending() {
+    let line = |state: &str| {
+        LINE.replace(
+            r#""interviewState":"SUCCESSFUL""#,
+            &format!(r#""interviewState":"{state}""#),
+        )
+    };
+    assert_ne!(line("X"), LINE, "the test line has an interview state");
+    let mut d: DeviceRecord = serde_json::from_str(LINE).unwrap();
+    d.interview_state = Some(InterviewState::InProgress);
+    let written = serde_json::to_value(&d).unwrap();
+    assert_eq!(written["interviewState"], "PENDING");
+    let read: DeviceRecord = serde_json::from_str(&line("IN_PROGRESS")).unwrap();
+    assert_eq!(read.interview_state, Some(InterviewState::InProgress));
+    for state in ["PENDING", "SUCCESSFUL", "FAILED"] {
+        let d: DeviceRecord = serde_json::from_str(&line(state)).unwrap();
+        assert_eq!(serde_json::to_value(&d).unwrap()["interviewState"], state);
+    }
+}
+
 /// A Green Power device as herdsman's `Device.create("GreenPower", ..)` and its first
 /// message (`createEndpoint(242)`) save it.
 #[test]

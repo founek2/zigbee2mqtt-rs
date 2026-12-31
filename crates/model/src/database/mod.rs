@@ -232,7 +232,8 @@ pub struct DeviceRecord {
     pub zcl_version: Option<u64>,
     #[serde(default)]
     pub interview_completed: bool,
-    #[serde(default)]
+    /// an interview that runs is written as `PENDING` ([`stored_interview_state`])
+    #[serde(default, serialize_with = "stored_interview_state")]
     pub interview_state: Option<InterviewState>,
     #[serde(default)]
     pub meta: Map<String, Json>,
@@ -270,6 +271,19 @@ pub enum InterviewState {
     InProgress,
     Successful,
     Failed,
+}
+
+/// herdsman `toDatabaseEntry`: an interview that runs is written as pending, so a file left by
+/// a stop during one doesn't hold a device "already in progress" forever.
+fn stored_interview_state<S: serde::Serializer>(
+    state: &Option<InterviewState>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let stored = state.map(|s| match s {
+        InterviewState::InProgress => InterviewState::Pending,
+        s => s,
+    });
+    stored.serialize(serializer)
 }
 
 /// herdsman's name of the device's poll control check-in interval.

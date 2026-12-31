@@ -919,7 +919,14 @@ connect still clears a stale retained config.
 
 ### F5. `interviewState: "IN_PROGRESS"` is written to `database.db`
 
-- [ ] not started
+- [x] fix(model): an interview that runs is written to database.db as pending, as zigbee-herdsman does
+
+  Write only (decided by the user): `InProgress` is serialised as `PENDING`; the file is read
+  as it is, as herdsman does, so `bridge/devices` stays zigbee2mqtt's on the same file (the
+  snapshot test has an `IN_PROGRESS` device). A file left by an older zigbee2mqtt-rs shows the
+  device interviewing until its next interview (our interview lock is in memory, not the
+  file). `interviewCompleted` keeps its value during an interview (herdsman writes `false`);
+  it is read only without `interviewState`.
 
 **Problem.** `start_interview` sets `InProgress` with `Change::Structural`
 ([interview/mod.rs:109-119](../../crates/zigbee/src/interview/mod.rs)) and it is serialised as
