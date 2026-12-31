@@ -252,7 +252,10 @@ unacknowledged frames are both resent on a NAK; six timeouts are fatal.
 
 ### S6. Files are replaced without fsync, lose their mode and replace a symlink
 
-- [ ] not started
+- [x] fix(model): files are synced to disk, and keep their mode and symlink when replaced
+
+  A new file has the default mode, as zigbee2mqtt's (the owner's choice), not 0600. A leftover
+  `database.db.tmp` is overwritten, not moved aside as herdsman does.
 
 **Problem.** `FileWrite::write` ([util.rs:30-35](../../crates/model/src/util.rs)) is
 `std::fs::write(<path>.tmp)` then `rename`. It serves `database.db`, `configuration.yaml`, the
@@ -561,7 +564,7 @@ secret file gets the new value.
 
 ### X6. Written files lose their mode
 
-Fixed with S6.
+- [x] Fixed with S6.
 
 ### X7. A section without `enabled` is enabled
 

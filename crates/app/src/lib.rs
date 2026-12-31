@@ -70,6 +70,7 @@ pub use events::{AppEvent, Event, Events};
 pub use extension::{Extension, ExtensionCx, Extensions};
 pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
+pub use persist::check_database;
 
 use crate::config::{Config, DeviceSettings, Settings};
 use adapter::{Adapter, NetworkInfo};

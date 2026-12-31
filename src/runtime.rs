@@ -249,7 +249,10 @@ impl Built {
         }
 
         let registry = load_registry(&options, config.settings().advanced.enable_external_js)?;
-        let mut db = Database::load(&options.data.join("database.db"))?;
+        let db_path = options.data.join("database.db");
+        let mut db = Database::load(&db_path)?;
+        // before the adapter starts: a network reset clears the database on purpose
+        app::check_database(&db_path, &db, &config);
         let backup_file = adapter::backup_path(&options.data);
         let network = open_network(&options, &mut config, &mut db, &backup_file).await?;
 

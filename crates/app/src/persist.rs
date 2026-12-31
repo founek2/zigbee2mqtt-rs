@@ -18,7 +18,8 @@ use tokio::time::Instant;
 use anyhow::{Context, Result};
 
 use super::App;
-use model::database::Change;
+use crate::config::Config;
+use model::database::{Change, Database};
 use model::util::{FileWrite, until};
 
 /// How long structural changes of the database are collected before it is written. herdsman
@@ -204,10 +205,54 @@ fn write_files(what: &str, files: &Result<Vec<FileWrite>>) -> bool {
     written.is_ok()
 }
 
+/// Logs an error at start when `database.db` exists without a device while
+/// `configuration.yaml` lists some: the database was likely lost (a power loss during a write
+/// left it empty), and the next write would make that final. The start goes on, as
+/// zigbee-herdsman's with an empty database.
+pub fn check_database(path: &std::path::Path, db: &Database, config: &Config) {
+    if let Some(message) = lost_database(path, db, config) {
+        tracing::error!("{message}");
+    }
+}
+
+fn lost_database(path: &std::path::Path, db: &Database, config: &Config) -> Option<String> {
+    let configured = config.settings().devices.len();
+    (configured > 0 && db.devices().len() == 0 && path.exists()).then(|| {
+        format!(
+            "{} holds no device, but configuration.yaml lists {configured}: the database may \
+             have been lost. Restore it from a backup before the devices are paired again",
+            path.display()
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use protocol::types::Ieee;
+
+    #[test]
+    fn an_empty_database_next_to_configured_devices_is_reported() {
+        let dir = super::super::test_support::test_dir("lost-database");
+        let (yaml, db_path) = (dir.join("configuration.yaml"), dir.join("database.db"));
+        let devices = "devices:\n  '0x00158d0001234567':\n    friendly_name: lamp\n";
+        std::fs::write(&yaml, format!("homeassistant: false\n{devices}")).unwrap();
+        let config = Config::load(&yaml).unwrap();
+        let missing = Database::load(&db_path).unwrap();
+        assert_eq!(
+            lost_database(&db_path, &missing, &config),
+            None,
+            "a new network"
+        );
+        std::fs::write(&db_path, "").unwrap();
+        let empty = Database::load(&db_path).unwrap();
+        let message = lost_database(&db_path, &empty, &config).expect("reported");
+        assert!(message.contains("configuration.yaml lists 1"), "{message}");
+        std::fs::write(&yaml, "homeassistant: false\n").unwrap();
+        let unconfigured = Config::load(&yaml).unwrap();
+        assert_eq!(lost_database(&db_path, &empty, &unconfigured), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     /// The coordinator, the device every test database holds.
     const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);
