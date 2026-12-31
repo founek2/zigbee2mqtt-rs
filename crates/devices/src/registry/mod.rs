@@ -333,21 +333,19 @@ impl Registry {
                     names.iter().for_each(|n| _ = data.remove(n));
                     None
                 }
-                FzImpl::Decode(_) => {
-                    decoded_report(fz, msg).map(|report| self.run_converters(def, &report, meta))
-                }
-                FzImpl::Native(f) => f(msg, meta),
-                FzImpl::Script(s) => match script::call_fz(&self.engine, s, msg, meta) {
-                    Ok(p) => p,
-                    Err(e) => {
+                FzImpl::Decode(_) => fz_contained(|| decoded_report(fz, msg))
+                    .map(|report| self.run_converters(def, &report, meta)),
+                FzImpl::Native(f) => fz_contained(|| f(msg, meta)),
+                FzImpl::Script(s) => fz_contained(|| {
+                    script::call_fz(&self.engine, s, msg, meta).unwrap_or_else(|e| {
+                        let cluster = &msg.cluster;
                         tracing::error!(
-                            "{}: fromZigbee script for {} failed: {e}",
-                            def.model,
-                            msg.cluster
+                            "{}: fromZigbee script for {cluster} failed: {e}",
+                            def.model
                         );
                         None
-                    }
-                },
+                    })
+                }),
             };
             if let Some(p) = result {
                 payload.extend(p);
@@ -385,11 +383,12 @@ impl Registry {
         value: &Json,
         set: &SetMeta,
     ) -> Result<SetResult, ConvertError> {
-        let mut result = match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
-            Some(SetImpl::Native(f)) => f(key, value, set),
-            Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, set),
-            None => return Err(ConvertError::NoConvert(Verb::Set)),
-        }?;
+        let convert = || match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
+            Some(SetImpl::Native(f)) => Ok(f(key, value, set)?),
+            Some(SetImpl::Script(s)) => Ok(script::call_set(&self.engine, s, key, value, set)?),
+            None => Err(ConvertError::NoConvert(Verb::Set)),
+        };
+        let mut result = tz_contained(convert)?;
         if set.definition_flag(|f| f.disable_default_response) {
             for a in &mut result.actions {
                 match a {
@@ -444,14 +443,29 @@ impl Registry {
         key: &str,
         set: &SetMeta,
     ) -> Result<Vec<Action>, ConvertError> {
-        Ok(
-            match def.to_zigbee.get(index).and_then(|t| t.get.as_ref()) {
-                Some(GetImpl::Native(f)) => f(key, set),
-                Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, set),
-                None => return Err(ConvertError::NoConvert(Verb::Get)),
-            }?,
-        )
+        let convert = || match def.to_zigbee.get(index).and_then(|t| t.get.as_ref()) {
+            Some(GetImpl::Native(f)) => Ok(f(key, set)?),
+            Some(GetImpl::Script(s)) => Ok(script::call_get(&self.engine, s, key, set)?),
+            None => Err(ConvertError::NoConvert(Verb::Get)),
+        };
+        tz_contained(convert)
     }
+}
+
+/// A fromZigbee converter's result; a panic is logged as zigbee2mqtt logs a converter's
+/// exception (`receive.ts`, its stray `}` included), and the other converters still run.
+fn fz_contained<T>(convert: impl FnOnce() -> Option<T>) -> Option<T> {
+    model::util::catch_panic(convert).unwrap_or_else(|message| {
+        tracing::error!("Exception while calling fromZigbee converter: {message}}}");
+        None
+    })
+}
+
+/// A toZigbee conversion; a panic fails the key with its message, as an exception of
+/// `convertSet` / `convertGet` does in zigbee2mqtt (`publish.ts`).
+fn tz_contained<T>(convert: impl FnOnce() -> Result<T, ConvertError>) -> Result<T, ConvertError> {
+    model::util::catch_panic(convert)
+        .unwrap_or_else(|message| Err(ConvertError::Failed(anyhow::anyhow!(message))))
 }
 
 /// The attribute report an [`FzImpl::Decode`] converter finds in `msg`.

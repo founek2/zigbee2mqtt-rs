@@ -47,6 +47,7 @@ Contents:
 | # | Question | Recommendation | Blocks |
 |---|---|---|---|
 | D1 | What should a panic do: abort the process (`panic = "abort"`), or stop cleanly and exit with an error? | Stop cleanly (S1): state and database are saved, and a converter panic is contained like a converter exception in zigbee2mqtt | S1 |
+|  | **Decided 2026-12-31: stop cleanly.** |  |  |
 | D2 | A section given as an object without `enabled` (`frontend: {port: 8080}`): keep "enabled" (zigbee2mqtt 1.x), or follow zigbee2mqtt 2.x (disabled)? | Follow 2.x. It is a breaking change (`fix!`), and `examples/configuration.yaml` relies on the old meaning | X7 |
 | D3 | A 1.x `configuration.yaml` (no `version`): port zigbee2mqtt's migration, or refuse to start with a message? | Port the migration. Refusing is the smaller first step and already closes the open join policy | X8 |
 | D4 | Schema ranges: validate with a JSON schema crate against `assets/`' schema at run time, or with attributes on the settings structs, checked against the schema in a test? | Attributes and a test, like `RequiresRestart` | X9 |
@@ -68,7 +69,13 @@ Contents:
 
 ### S1. A panic in a task leaves the process running
 
-- [ ] not started
+- [x] fix: a panic in a task stops the program cleanly, a converter's is contained
+
+  Done without step 4: once any panic is fatal, the adapter's receiver is gone only when the
+  program stops, and the clean stop after a panic in the event loop still disables joining and
+  writes the coordinator backup through the adapter, which an adapter that stopped on the lost
+  receiver would refuse. Configure is data (`Vec<Action>`), nothing to contain; the dynamic
+  exposes are contained (a panicking one is left out and logged).
 
 **Problem.** `Tasks::spawn` drops the `JoinHandle` ([tasks.rs](../../crates/model/src/tasks.rs)),
 there is no panic hook and no `panic = "abort"`. All adapter events are consumed by one task

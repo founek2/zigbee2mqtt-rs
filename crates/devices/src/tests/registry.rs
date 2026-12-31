@@ -383,3 +383,52 @@ fn a_group_takes_its_keys_as_they_are() {
     assert_eq!(reg.find_converter_for_group(&def, "state"), on_off);
     assert_eq!(reg.find_converter_for_group(&def, "state_l1"), None);
 }
+
+/// zigbee2mqtt `receive.ts` catches a converter's exception and runs the other converters, and
+/// `publish.ts` fails the key: a panicking converter is contained in the same way (S1).
+#[test]
+fn a_panicking_converter_is_contained() {
+    let reg = registry();
+    let dev = device("01MINIZB");
+    let def = def_of(&reg, &dev, "ZBMINI");
+    let mut body = (*def.body).clone();
+    let on_off = (body.from_zigbee.iter())
+        .position(|fz| fz.cluster == "genOnOff")
+        .expect("genOnOff converter");
+    let panicking = body.from_zigbee[on_off]
+        .clone()
+        .with_convert(|_, _| panic!("converter bug"));
+    body.from_zigbee.insert(on_off, panicking);
+    body.to_zigbee.insert(
+        0,
+        ToZigbee::new(["state"])
+            .on_set(|_, _, _| panic!("set bug"))
+            .on_get(|_, _| panic!("get bug")),
+    );
+    body.dynamic_exposes.push(DynamicExposes {
+        index: 0,
+        exposes: Arc::new(|_, _| panic!("exposes bug")),
+    });
+    let broken = Definition {
+        body: Arc::new(body),
+        ..(*def).clone()
+    };
+    for _ in 0..2 {
+        let report = msg("genOnOff", "attributeReport", json!({"onOff": 1}));
+        assert_eq!(convert(&reg, &broken, &dev, report), json!({"state": "ON"}));
+    }
+    let set = set_with(
+        &reg,
+        &broken,
+        &dev,
+        json!({}),
+        json!({"state": "ON"}),
+        "state",
+    );
+    assert_eq!(set.err().map(|e| e.to_string()).as_deref(), Some("set bug"));
+    let meta_dev = Arc::new(dev.test_copy());
+    let meta = Meta::new(&broken, &meta_dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
+    let get = reg.run_get(&broken, 0, "state", &meta);
+    assert_eq!(get.err().map(|e| e.to_string()).as_deref(), Some("get bug"));
+    assert_eq!(broken.exposes_for(None).len(), def.exposes_for(None).len());
+}

@@ -120,6 +120,7 @@ fn parse_args(
 // lock stays uncontended (blocking file writes go to the blocking pool)
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
+    log_panics();
     let options = match parse_args(
         std::env::args().skip(1),
         std::env::var_os("ZIGBEE2MQTT_DATA"),
@@ -138,6 +139,17 @@ async fn main() -> Result<()> {
         std::process::exit(1);
     }
     result
+}
+
+/// Logs a panic (message and location) as an error, so it reaches the log file and
+/// `bridge/logging`, before the default hook writes it to stderr. A panic in a tracked task
+/// then stops the program (`Tasks::panicked`); a converter's is contained.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!("{info}");
+        default(info);
+    }));
 }
 
 /// `validate`: a line per script on stdout, then exits with 0 when all load, 1 when one

@@ -23,13 +23,14 @@ protocol = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "sync", "time", "parking_lot"] }
+# a panic in a tracked task stops the program
+futures = { workspace = true }
 # tracked tasks and cancellation for an ordered shutdown
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-futures = { workspace = true }
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "test-util"] }
 
 [lints]
 workspace = true

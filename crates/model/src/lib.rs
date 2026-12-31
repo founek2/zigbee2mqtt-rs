@@ -21,7 +21,7 @@
 //! * [`database`]: typed records of `database.db` (devices, endpoints, groups, bindings,
 //!   configured reportings). Fields it doesn't know are kept and written back unchanged, so the
 //!   database can be handed back to zigbee2mqtt.
-//! * [`util`]: writing a file atomically (through `<path>.tmp`), time.
+//! * [`util`]: writing a file atomically (through `<path>.tmp`), time, catching a panic.
 //! * [`tasks`]: tracked tasks. Each component spawns through its own, so the shutdown can cancel
 //!   them and wait for them in zigbee2mqtt's order.
 //! * [`time_service`]: herdsman's `getTimeClusterAttributes()`, the genTime attributes of the

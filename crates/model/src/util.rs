@@ -98,6 +98,25 @@ pub fn capitalize(s: &str) -> String {
     })
 }
 
+/// Runs `f`, catching a panic: its message as the error. For code that contains a panic as
+/// zigbee2mqtt contains an exception (a converter); any other panic stops the program
+/// ([`crate::tasks::Tasks`]). The panic hook has logged it with its location already.
+pub fn catch_panic<T>(f: impl FnOnce() -> T) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|p| panic_message(&*p))
+}
+
+/// The message of a caught panic (`panic!` with a literal or a formatted message).
+pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    match (
+        payload.downcast_ref::<&str>(),
+        payload.downcast_ref::<String>(),
+    ) {
+        (Some(s), _) => (*s).to_string(),
+        (_, Some(s)) => s.clone(),
+        _ => "panic".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

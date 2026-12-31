@@ -521,7 +521,13 @@ impl Definition {
     ) -> Vec<Expose> {
         let mut out = body.exposes.clone();
         for d in body.dynamic_exposes.iter().rev() {
-            let items = (d.exposes)(device, options);
+            // a panic leaves these exposes out (logged), the definition is still published
+            let items = model::util::catch_panic(|| (d.exposes)(device, options)).unwrap_or_else(
+                |message| {
+                    tracing::error!("Exception while calling exposes: {message}");
+                    Vec::new()
+                },
+            );
             let at = d.index.min(out.len());
             out.splice(at..at, items);
         }

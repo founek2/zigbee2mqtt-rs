@@ -4,10 +4,17 @@
 //! Not tracked on purpose: the adapter's own tasks (they live as long as its port), the log
 //! forwarder and the log level follower (logging works until the process ends) and
 //! `spawn_blocking` file writes (their caller awaits them).
+//!
+//! A panic in a tracked task is fatal: it cancels [`Tasks::panicked`], shared by every
+//! component, and the program stops cleanly with an error, so its supervisor restarts it
+//! (zigbee2mqtt: an uncaught exception ends the process). Converters contain their own panics
+//! ([`crate::util::catch_panic`]).
 
 use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
+use futures::FutureExt;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
@@ -17,6 +24,8 @@ use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 pub struct Tasks {
     tracker: TaskTracker,
     token: CancellationToken,
+    /// Cancelled when a task of any component panics: one token for the whole tree.
+    panic: CancellationToken,
 }
 
 impl Tasks {
@@ -29,6 +38,7 @@ impl Tasks {
         Self {
             tracker: TaskTracker::new(),
             token: self.token.child_token(),
+            panic: self.panic.clone(),
         }
     }
 
@@ -38,6 +48,7 @@ impl Tasks {
         F: Future<Output = ()> + Send + 'static,
     {
         let token = self.token.clone();
+        let task = self.fatal_on_panic(task);
         self.tracker.spawn(async move {
             tokio::select! {
                 () = token.cancelled() => {}
@@ -52,7 +63,25 @@ impl Tasks {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.tracker.spawn(task)
+        self.tracker.spawn(self.fatal_on_panic(task))
+    }
+
+    /// `task`, which cancels [`Self::panicked`] when it panics (the panic hook logs it).
+    fn fatal_on_panic<F>(&self, task: F) -> impl Future<Output = ()> + Send + 'static
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let panic = self.panic.clone();
+        async move {
+            if AssertUnwindSafe(task).catch_unwind().await.is_err() {
+                panic.cancel();
+            }
+        }
+    }
+
+    /// Resolves once a task of any component of the tree has panicked.
+    pub async fn panicked(&self) {
+        self.panic.cancelled().await;
     }
 
     /// Counts as a task of the component while it is held: for a task spawned elsewhere (a
@@ -117,6 +146,32 @@ mod tests {
         assert!(looping.is_finished());
         assert_eq!(component.wait(Duration::from_secs(5)).await, 0);
         assert!(rx.await.is_ok(), "ran to its end");
+    }
+
+    #[tokio::test]
+    async fn a_panic_in_any_component_is_seen_by_all_and_cancels_none() {
+        let root = Tasks::new();
+        let (a, b) = (root.child(), root.child());
+        let running = b.spawn(std::future::pending());
+        let panicking = a.child().spawn(async { panic!("converter bug") });
+        assert!(panicking.await.is_ok(), "caught, the task ends");
+        for tasks in [&root, &a, &b] {
+            tokio::time::timeout(Duration::from_secs(1), tasks.panicked())
+                .await
+                .expect("seen by every component");
+        }
+        assert!(!running.is_finished() && !b.is_cancelled() && !a.is_cancelled());
+        let to_end = Tasks::new();
+        to_end.spawn_to_end(async { panic!("request bug") });
+        tokio::time::timeout(Duration::from_secs(1), to_end.panicked())
+            .await
+            .expect("also for a task run to its end");
+        let ended = Tasks::new();
+        ended.spawn(async {}).await.unwrap();
+        assert!(
+            !ended.panic.is_cancelled(),
+            "a task that ends isn't a panic"
+        );
     }
 
     #[tokio::test]

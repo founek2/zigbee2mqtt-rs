@@ -99,11 +99,14 @@ enum Stop {
     Restart,
     /// The coordinator's port is gone.
     AdapterDisconnected(String),
+    /// A task panicked (logged by the panic hook): zigbee2mqtt ends on an uncaught exception.
+    Panicked,
 }
 
 /// Runs until Ctrl+C / SIGTERM. `bridge/request/restart` stops cleanly and starts the program
 /// again in place (same arguments), like zigbee2mqtt's restart. A lost adapter stops the
-/// program with an error, like zigbee2mqtt, so its supervisor (systemd, Docker) restarts it.
+/// program with an error, like zigbee2mqtt, so its supervisor (systemd, Docker) restarts it;
+/// so does a panic in a task, after a clean stop.
 pub async fn run(options: Options) -> Result<()> {
     let built = Built::new(options).await?;
     let restart = built.bridge.restart_requested();
@@ -122,6 +125,7 @@ pub async fn run(options: Options) -> Result<()> {
         }
         () = restart.notified() => Stop::Restart,
         reason = adapter_disconnected(&mut events) => Stop::AdapterDisconnected(reason),
+        () = running.tasks.core.panicked() => Stop::Panicked,
         never = &mut watchdog => match never {},
     };
     // zigbee2mqtt also says STOPPING=1 before restarting in its process; systemd would then
@@ -140,6 +144,7 @@ pub async fn run(options: Options) -> Result<()> {
         Stop::Signal => Ok(()),
         Stop::Restart => Err(restart_in_place()),
         Stop::AdapterDisconnected(reason) => bail!("Adapter disconnected, stopping ({reason})"),
+        Stop::Panicked => bail!("A task panicked, stopped"),
     }
 }
 
@@ -189,7 +194,8 @@ struct Built {
     log: LogGuard,
 }
 
-/// The tasks of each component, stopped in zigbee2mqtt's order by [`Running::stop`].
+/// The tasks of each component, stopped in zigbee2mqtt's order by [`Running::stop`]. They share
+/// one [`Tasks::panicked`]: a panic in any of them stops the program.
 struct Components {
     /// The core and the application (event loop, timers, persistence, backups)
     core: Tasks,
