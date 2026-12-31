@@ -109,7 +109,6 @@ impl App {
         z.registry().route(&def, &dev, endpoint, "")?;
         let empty = Json::String(String::new());
         let message: Payload = keys.iter().map(|k| (k.clone(), empty.clone())).collect();
-        let mut used = vec![];
         let mut errors = vec![];
         for key in &keys {
             let routed = match z.registry().route(&def, &dev, endpoint, key) {
@@ -119,12 +118,7 @@ impl App {
                     continue;
                 }
             };
-            if let Some(index) = routed.converter {
-                if used.contains(&(routed.target, index)) {
-                    continue;
-                }
-                used.push((routed.target, index));
-            }
+            // every key, even of a converter used already (zigbee2mqtt skips those only for `set`)
             let actions = match self.get_actions_with(&dev, &def, &routed, &message) {
                 Ok(a) => a,
                 Err(e) => {

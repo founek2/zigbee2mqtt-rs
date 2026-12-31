@@ -15,6 +15,7 @@ use adapter::test_support::{temp_dir, wait_for};
 use protocol::types::Ieee;
 
 mod ezsp;
+mod get;
 mod groups;
 mod interview;
 mod join;

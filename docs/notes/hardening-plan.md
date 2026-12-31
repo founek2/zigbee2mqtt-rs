@@ -845,7 +845,12 @@ both commands.
 
 ### F2. `/get` with several keys of one converter reads only the first
 
-- [ ] not started
+- [x] fix(app): a get of several keys of one converter reads each of them
+
+  The skip is gone from `get_on`: every key calls its converter's `convertGet`, as in
+  zigbee2mqtt (`publish.ts` skips a used converter only for `set`). Test:
+  `sim_tests/get.rs`, a `get` of `state` and `brightness` on the simulated light, whose values
+  were changed without a report, reads both.
 
 **Problem.** `get_on` skips a converter it has used ([set_get.rs:122-127](../../crates/app/src/set_get.rs)),
 like `set_on`. `{"state":"","brightness":""}` on a light reads `onOff` only.
