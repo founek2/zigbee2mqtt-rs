@@ -1,6 +1,6 @@
 //! Messages from MQTT: Home Assistant status and the retained discovery configs.
 
-use serde_json::{Map, Value as Json};
+use serde_json::Value as Json;
 
 use super::{Discovery, Entity, hash};
 use crate::bus::{Body, Scope};
@@ -18,24 +18,13 @@ impl Discovery {
                 // no state of the extension: a task of its own
                 let (cx, bus) = (self.cx.clone(), self.bus.clone());
                 let delay = self.options.timings.online_republish_delay;
-                let (devices, groups) = (self.device_ids(), self.group_ids());
                 self.cx.spawn(async move {
                     tokio::time::sleep(delay).await;
+                    // so Home Assistant marks the entities available before their states come
                     let online = crate::bridge::online_payload(true);
                     let online = Body::verbatim(online);
                     bus.publish_with("bridge/state", online, Delivery::retained(1), Scope::All);
-                    for ieee in devices {
-                        bus.room().await;
-                        if !cx.state(ieee).is_empty() {
-                            cx.publish_state(ieee, Map::new());
-                        }
-                    }
-                    for id in groups {
-                        bus.room().await;
-                        if !cx.group_state(id).is_empty() {
-                            cx.publish_group_state(id, Map::new());
-                        }
-                    }
+                    cx.publish_cached_states();
                 });
             }
             return;

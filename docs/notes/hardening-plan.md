@@ -884,7 +884,15 @@ like `set_on`. `{"state":"","brightness":""}` on a light reads `onOff` only.
 
 ### F4. Home Assistant: endpoint topics and the read-back at start
 
-- [ ] not started
+- [x] fix(homeassistant): endpoint topics follow the cached states at start, and discovery waits for MQTT
+
+  `App::publish_cached_states` emits each cached state as a change (zigbee2mqtt's
+  `publishEntityState(.., "publishCached")`), for the start (`publish_cached_states_at_start`,
+  after `extensions.start()`) and for Home Assistant's `online`, whose own loop it replaces; the
+  bridge's `publish_cached_states` is gone (its publisher already waits for MQTT room). The bus
+  has an "MQTT subscribed" signal (`set_mqtt_subscribed`, set by the publisher after its
+  subscriptions at a connect); with MQTT enabled the extension's read-back window starts on it,
+  once. Tests: `cached_states_are_published_at_start` (app), `homeassistant/tests/start.rs`.
 
 **Problem.**
 * `publish_cached_states` publishes to the bus without a `StateChanged` event

@@ -180,3 +180,41 @@ async fn without_cache_state_only_the_update_is_published() {
         json!({"smoke": false, "battery": 90})
     );
 }
+
+/// zigbee2mqtt's start: with `cache_state_send_on_startup` and `cache_state` every cached state
+/// is published (`publishEntityState(.., "publishCached")`), devices then groups, as a change
+/// the bridge and the extensions see; with either off nothing is.
+#[tokio::test]
+async fn cached_states_are_published_at_start() {
+    for (advanced, sent) in [
+        ("{}", true),
+        ("{cache_state_send_on_startup: false}", false),
+        ("{cache_state: false}", false),
+    ] {
+        let yaml = format!(
+            "homeassistant:\n  enabled: false\nadvanced: {advanced}\ngroups:\n  '5':\n    friendly_name: hall\n"
+        );
+        let c = smoke_sensor(&format!("cached-{sent}-{}", advanced.len()), &yaml);
+        let smoke = Payload::from_iter([("smoke".to_string(), json!(false))]);
+        c.publish_state(IEEE, smoke.clone());
+        let on = Payload::from_iter([("state".to_string(), json!("ON"))]);
+        c.publish_group_state(5, on.clone());
+        let mut events = c.subscribe("test");
+        c.publish_cached_states_at_start();
+        let states: Vec<(EntityId, Payload)> = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|e| match e {
+                Event::App(AppEvent::StateChanged { ieee, state }) => Some((ieee.into(), state)),
+                Event::App(AppEvent::GroupStateChanged { id, state }) => {
+                    Some((EntityId::Group(id), state))
+                }
+                _ => None,
+            })
+            .collect();
+        let expected = if sent {
+            vec![(EntityId::Device(IEEE), smoke), (EntityId::Group(5), on)]
+        } else {
+            vec![]
+        };
+        assert_eq!(states, expected, "{advanced}");
+    }
+}

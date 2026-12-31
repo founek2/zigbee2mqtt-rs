@@ -301,6 +301,46 @@ impl App {
         self.sync_groups_from_member(ieee, &update);
     }
 
+    /// zigbee2mqtt `publishEntityState(entity, state, "publishCached")` for every device
+    /// (the coordinator aside) and group with a cached state: the state goes out as a change
+    /// of it, to the bridge and every extension; groups don't follow their members.
+    pub fn publish_cached_states(&self) {
+        let records = self.zigbee.devices();
+        let (devices, groups) = {
+            let inner = self.lock();
+            let devices: Vec<(Ieee, Payload)> = (records.iter())
+                .filter(|d| !d.is_coordinator())
+                .filter_map(|d| Some((d.ieee_addr, Payload::clone(inner.states.get(d.ieee_addr)?))))
+                .collect();
+            let groups: Vec<(u16, Payload)> = (inner.config.settings().groups.keys())
+                .filter_map(|id| {
+                    let id = id.parse::<u16>().ok()?;
+                    Some((id, Payload::clone(inner.states.get(EntityId::Group(id))?)))
+                })
+                .collect();
+            (devices, groups)
+        };
+        for (ieee, state) in devices {
+            self.emit(AppEvent::StateChanged { ieee, state });
+        }
+        for (id, state) in groups {
+            self.emit(AppEvent::GroupStateChanged { id, state });
+        }
+    }
+
+    /// zigbee2mqtt `advanced.cache_state_send_on_startup` (with `cache_state`): the cached
+    /// states, once the extensions are started.
+    pub fn publish_cached_states_at_start(&self) {
+        let send = {
+            let inner = self.lock();
+            let a = &inner.config.settings().advanced;
+            a.cache_state && a.cache_state_send_on_startup
+        };
+        if send {
+            self.publish_cached_states();
+        }
+    }
+
     /// [`Self::publish_state`] without updating the device's groups (the update comes from one).
     fn publish_member_state(&self, ieee: Ieee, update: Payload) {
         self.lock().held.published(ieee, &update);

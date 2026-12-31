@@ -214,6 +214,11 @@ impl ExtensionCx {
         self.app.publish_state(ieee, update);
     }
 
+    /// [`App::publish_cached_states`]
+    pub fn publish_cached_states(&self) {
+        self.app.publish_cached_states();
+    }
+
     /// Changes the state of every device in place, without publishing it.
     pub fn edit_states(&self, f: impl FnMut(&mut Payload)) {
         self.app.edit_states(f);

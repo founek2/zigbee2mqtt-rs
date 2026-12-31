@@ -222,41 +222,6 @@ impl Bridge {
         }
     }
 
-    /// zigbee2mqtt `advanced.cache_state_send_on_startup`: the cached state of every device and
-    /// group, published at start, as fast as MQTT takes them.
-    pub(super) async fn publish_cached_states(&self) {
-        let records = self.app.zigbee().devices();
-        let (send, devices, groups) = self.app.read(|v| {
-            let a = &v.config.settings().advanced;
-            let devices: Vec<_> = (records.iter())
-                .filter(|d| !d.is_coordinator())
-                .filter_map(|d| Some((d.ieee_addr, Payload::clone(v.states.get(d.ieee_addr)?))))
-                .collect();
-            let groups: Vec<_> = (v.config.settings().groups.keys())
-                .filter_map(|id| {
-                    let id = id.parse::<u16>().ok()?;
-                    Some((id, Payload::clone(v.states.get(EntityId::Group(id))?)))
-                })
-                .collect();
-            (
-                a.cache_state && a.cache_state_send_on_startup,
-                devices,
-                groups,
-            )
-        });
-        if !send {
-            return;
-        }
-        for (ieee, state) in devices {
-            self.bus.room().await;
-            self.publish_device_state(ieee, state);
-        }
-        for (id, state) in groups {
-            self.bus.room().await;
-            self.publish_group_state(id, state);
-        }
-    }
-
     /// Device states sent to a newly connected WebSocket client.
     pub fn all_states(&self) -> Vec<(String, Json)> {
         let records = self.app.zigbee().devices();

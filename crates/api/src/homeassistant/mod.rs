@@ -227,7 +227,17 @@ impl Discovery {
             "Discovering entities to Home Assistant in {}s",
             self.options.timings.discover_wait.as_secs()
         );
-        self.after(self.options.timings.discover_wait, Later::DiscoverAll);
+        let wait = self.options.timings.discover_wait;
+        if !self.cx.settings().mqtt.enabled {
+            return self.after(wait, Later::DiscoverAll);
+        }
+        // zigbee2mqtt starts the timer after subscribing, and only once MQTT is connected
+        let (bus, later) = (self.bus.clone(), self.later.clone());
+        self.cx.spawn(async move {
+            bus.mqtt_subscribed().await;
+            tokio::time::sleep(wait).await;
+            let _ = later.send(Later::DiscoverAll).await;
+        });
     }
 
     async fn run(

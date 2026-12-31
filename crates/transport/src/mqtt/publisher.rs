@@ -79,6 +79,7 @@ impl Publisher {
         if let Err(e) = self.subscribe().await {
             tracing::error!("MQTT subscribe failed: {e}");
         }
+        self.bus.set_mqtt_subscribed();
         self.publish_retained().await;
         for p in self.held.take().unwrap_or_default().into_values() {
             self.send(&p).await;

@@ -359,6 +359,8 @@ impl Built {
             (tasks.core).spawn(async move { app.remove_unwelcome_devices().await });
         }
         extensions.start();
+        // zigbee2mqtt sends them once the extensions are started, which see them too
+        app.publish_cached_states_at_start();
         tracing::info!(
             "Device definitions: {} indexed, scripts compiled for paired devices: {}",
             zigbee.registry().index().len(),

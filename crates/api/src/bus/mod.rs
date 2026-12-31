@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use indexmap::IndexMap;
 use serde_json::{Value as Json, json};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 use app::config::Delivery;
 
@@ -188,6 +188,8 @@ pub struct Bus {
     last_log: Mutex<String>,
     /// how far the MQTT publisher is behind
     backlog: Backlog,
+    /// MQTT is connected and its subscriptions are made (once, at the first connect)
+    mqtt_subscribed: watch::Sender<bool>,
 }
 
 /// MQTT connection figures for `bridge/health`, updated by the MQTT transport.
@@ -257,11 +259,25 @@ impl Bus {
             capacity,
             last_log: Mutex::default(),
             backlog: Backlog::default(),
+            mqtt_subscribed: watch::Sender::new(false),
         }
     }
 
     pub fn mqtt_stats(&self) -> &MqttStats {
         &self.mqtt
+    }
+
+    /// Set by the MQTT transport once it is connected and subscribed (zigbee2mqtt starts its
+    /// extensions only then).
+    pub fn set_mqtt_subscribed(&self) {
+        self.mqtt_subscribed.send_replace(true);
+    }
+
+    /// Returns once MQTT is connected and subscribed ([`Self::set_mqtt_subscribed`]).
+    pub async fn mqtt_subscribed(&self) {
+        let mut subscribed = self.mqtt_subscribed.subscribe();
+        // the sender lives as long as the bus
+        let _ = subscribed.wait_for(|s| *s).await;
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Arc<Published>> {

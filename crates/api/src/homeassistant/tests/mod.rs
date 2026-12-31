@@ -785,4 +785,5 @@ fn adjust_message_like_zigbee2mqtt() {
 
 mod hooks;
 mod many;
+mod start;
 mod zigbee2mqtt;

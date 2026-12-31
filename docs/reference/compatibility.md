@@ -98,8 +98,8 @@ the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
   address in brackets aren't supported. With MQTT 3.1.1, `keepalive: 0` sends no keepalive (zigbee2mqtt: one
   every 60 seconds).
 * A broker that can't be reached or refuses the login at start doesn't stop zigbee2mqtt-rs: it starts and tries
-  again every 5 seconds (zigbee2mqtt exits). After every reconnect the retained messages are published again;
-  zigbee2mqtt does that only when the broker has lost them.
+  again every 5 seconds (zigbee2mqtt exits). Home Assistant discovery waits for the first connection. After every
+  reconnect the retained messages are published again; zigbee2mqtt does that only when the broker has lost them.
 * The device and group options `filtered_attributes`, `filtered_cache` and `filtered_optimistic` have no effect:
   every attribute is published and cached.
 * `frontend.host` can't be the path of a Unix socket.

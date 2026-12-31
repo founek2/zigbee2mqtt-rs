@@ -98,8 +98,6 @@ impl Bridge {
         let this = self.clone();
         // the scripts are read off the runtime's thread
         (self.tasks).spawn(async move { this.publish_converters().await });
-        let this = self.clone();
-        (self.tasks).spawn(async move { this.publish_cached_states().await });
         self.spawn_health();
         self.spawn_publisher(events);
         let this = self.clone();
