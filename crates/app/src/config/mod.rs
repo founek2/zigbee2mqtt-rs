@@ -21,6 +21,7 @@ mod file_only;
 mod info;
 mod logging;
 mod map_options;
+mod migration;
 mod network;
 mod reference;
 mod refs;
@@ -38,6 +39,7 @@ pub use error::{ConfigError, ConfigResult, FileOp};
 pub(crate) use file_only::FileOnly;
 pub use logging::SyslogSettings;
 pub use map_options::{GraphvizColors, MapOptions};
+pub use migration::migrate_if_necessary;
 use network::settings_of;
 pub(crate) use reference::SettingsDoc;
 pub use reference::{DocField, SettingReference, Status, settings_reference};
@@ -100,6 +102,19 @@ fn entry_key<'a, T>(
     let named = || entries.iter().find(|(_, entry)| name(entry) == Some(id));
     let (key, _) = entries.get_key_value(id).or_else(named)?;
     Some(key)
+}
+
+/// The document of `configuration.yaml` (an empty file is an empty mapping).
+fn read_raw(path: &Path) -> ConfigResult<serde_yaml::Value> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| ConfigError::file(FileOp::Read, path, e))?;
+    let raw: serde_yaml::Value =
+        serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, path, e))?;
+    Ok(if raw.is_null() {
+        serde_yaml::Value::Mapping(Default::default())
+    } else {
+        raw
+    })
 }
 
 /// Each device's settings merged with `device_options`, derived once per change of the
@@ -166,15 +181,7 @@ impl Config {
 
     /// [`Config::load`] with the given `ZIGBEE2MQTT_CONFIG_*` variables.
     pub fn load_with_env(path: &Path, env: EnvVars) -> ConfigResult<Self> {
-        let text =
-            std::fs::read_to_string(path).map_err(|e| ConfigError::file(FileOp::Read, path, e))?;
-        let raw: serde_yaml::Value =
-            serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, path, e))?;
-        let raw = if raw.is_null() {
-            serde_yaml::Value::Mapping(Default::default())
-        } else {
-            raw
-        };
+        let raw = read_raw(path)?;
         let refs = RefFiles::load(&raw, &env, path)?;
         let (settings, applied) = settings_of(&raw, path, &env, &refs)?;
         let settings = Arc::new(settings);

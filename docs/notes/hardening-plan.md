@@ -50,6 +50,7 @@ Contents:
 |  | **Decided 2026-12-31: stop cleanly.** |  |  |
 | D2 | A section given as an object without `enabled` (`frontend: {port: 8080}`): keep "enabled" (zigbee2mqtt 1.x), or follow zigbee2mqtt 2.x (disabled)? | Follow 2.x. It is a breaking change (`fix!`), and `examples/configuration.yaml` relies on the old meaning | X7 |
 | D3 | A 1.x `configuration.yaml` (no `version`): port zigbee2mqtt's migration, or refuse to start with a message? | Port the migration. Refusing is the smaller first step and already closes the open join policy | X8 |
+|  | **Decided 2026-12-31: port the migration; X7 then follows 2.x for every file.** |  |  |
 | D4 | Schema ranges: validate with a JSON schema crate against `assets/`' schema at run time, or with attributes on the settings structs, checked against the schema in a test? | Attributes and a test, like `RequiresRestart` | X9 |
 |  | **Decided 2026-12-31: derive attributes of the `validator` crate on the settings structs; `SettingsDoc` documents them, and a test checks them against zigbee2mqtt's schema.** |  |  |
 | D5 | The incoming packet limit of MQTT 3.1.1 (10 MiB today, none in zigbee2mqtt) | Raise it to the protocol's maximum, keep the outgoing check | X11 |
@@ -657,7 +658,15 @@ with X8's migration a 1.x file keeps working. A `fix!` commit with a `BREAKING C
 
 ### X8. A 1.x `configuration.yaml` is read without migration
 
-- [ ] not started, needs D3
+- [x] fix(config): an older configuration.yaml is migrated at start as zigbee2mqtt does
+
+  D3 decided by the user: port the migration. `config/migration/` runs zigbee2mqtt's four steps
+  (rules as data, its notes word for word) on the document before the settings are read, from
+  `runtime.rs` like zigbee2mqtt's onboarding: a backup per step, the notes files, `version: 5`
+  written; another version is refused with zigbee2mqtt's text. The icon step shares
+  `device_icon.rs` with `device/options`; the OTA step also clears `update` in `state-v2.json`.
+  Tests: the cases of zigbee2mqtt's `settingsMigration.test.ts`. The notes and a failed state
+  file are logged once logging runs (zigbee2mqtt writes them to the console).
 
 **Problem.** There is no `version` handling. A file without `version` starts with its 1.x keys
 ignored and no warning: `whitelist` and `ban` (so the join policy is open), `advanced.baudrate`

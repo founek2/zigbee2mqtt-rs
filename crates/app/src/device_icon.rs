@@ -49,20 +49,34 @@ pub(crate) fn match_base64(value: &str) -> Option<Base64Icon<'_>> {
     })
 }
 
-/// Saves `icon` in `data_dir`; the path to put in the option (`device_icons/<md5>.<extension>`).
-pub(crate) async fn save(data_dir: &Path, icon: &Base64Icon<'_>) -> std::io::Result<String> {
+/// The path to put in the option (`device_icons/<md5>.<extension>`) and the file to write.
+fn icon_file(data_dir: &Path, icon: &Base64Icon<'_>) -> (String, FileWrite) {
     let setting = format!(
         "device_icons/{}.{}",
         md5_hex(icon.data.as_bytes()),
         icon.extension
     );
-    let file = data_dir.join(&setting);
-    if let Some(dir) = file.parent() {
+    let file = FileWrite::new(data_dir.join(&setting), base64_decode(icon.data));
+    (setting, file)
+}
+
+/// Saves `icon` in `data_dir`; the path to put in the option (`device_icons/<md5>.<extension>`).
+pub(crate) async fn save(data_dir: &Path, icon: &Base64Icon<'_>) -> std::io::Result<String> {
+    let (setting, file) = icon_file(data_dir, icon);
+    if let Some(dir) = file.path().parent() {
         tokio::fs::create_dir_all(dir).await?;
     }
-    FileWrite::new(file, base64_decode(icon.data))
-        .write_async()
-        .await?;
+    file.write_async().await?;
+    Ok(setting)
+}
+
+/// [`save`] at startup (the settings migration).
+pub(crate) fn save_now(data_dir: &Path, icon: &Base64Icon<'_>) -> std::io::Result<String> {
+    let (setting, file) = icon_file(data_dir, icon);
+    if let Some(dir) = file.path().parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    file.write()?;
     Ok(setting)
 }
 

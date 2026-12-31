@@ -231,11 +231,20 @@ struct Running {
 
 impl Built {
     async fn new(options: Options) -> Result<Self> {
-        let mut config = Config::load(&options.data.join("configuration.yaml"))?;
+        let config_path = options.data.join("configuration.yaml");
+        // zigbee2mqtt onboarding: an older configuration.yaml is migrated first
+        let migrated = app::config::migrate_if_necessary(&config_path)?;
+        let mut config = Config::load(&config_path)?;
         let tasks = Components::new();
         let bus = Arc::new(Bus::new());
         let (log_level, log) = init_logging(&config, &bus)?;
         tracing::info!("Starting zigbee2mqtt-rs {}", model::VERSION);
+        for error in &migrated.errors {
+            tracing::error!("{error}");
+        }
+        for notes in &migrated.notes {
+            tracing::info!("Migration notes written in {}", notes.display());
+        }
         // checked (TLS files read) before the adapter runs: invalid settings stop the start
         let mqtt = (config.settings().mqtt.enabled)
             .then(|| mqtt::Mqtt::new(config.settings().mqtt.clone(), bus.clone()))

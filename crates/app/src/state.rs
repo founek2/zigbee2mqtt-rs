@@ -4,7 +4,8 @@
 //!
 //! zigbee2mqtt's `state.json` (`{ieee: {property: value}}`) is only read, when there is no
 //! `state-v2.json` yet (a zigbee2mqtt data directory): its properties get the file's
-//! modification time. It is never written.
+//! modification time. It is never written here (the settings migration to version 5 clears its
+//! OTA states, as zigbee2mqtt's does).
 //!
 //! [`StateCache`] also holds what else is kept per device between messages: the converters'
 //! store (herdsman-converters `globalStore`) and the time of the last message (`elapsed`).
