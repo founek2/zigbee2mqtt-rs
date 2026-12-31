@@ -66,6 +66,25 @@ async fn permit_join_opens_the_network() {
     assert!(!sim.snapshot().permit_join);
 }
 
+/// herdsman `permitJoin(time, 0)`: through the coordinator only the coordinator opens.
+#[tokio::test]
+async fn permit_join_through_the_coordinator_opens_only_the_coordinator() {
+    let sim = simulator(vec![]);
+    let (adapter, _events) = start(
+        &sim,
+        network(),
+        &temp_dir("znp-permit-coordinator").join("coordinator_backup.json"),
+    )
+    .await;
+    crate::test_support::permit_join_scopes(
+        &adapter,
+        &sim,
+        0x0012_4b00_0000_0a01,
+        0x0012_4b00_0000_0a02,
+    )
+    .await;
+}
+
 /// A new adapter (fresh simulator) with the same configuration and a matching
 /// `coordinator_backup.json` gets the network back instead of forming a new one.
 #[tokio::test(start_paused = true)]

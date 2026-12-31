@@ -69,6 +69,45 @@ pub async fn joined(adapter: &dyn crate::Adapter, sim: &Simulator, ieee: u64) ->
     .expect("the device joins")
 }
 
+/// zigbee-herdsman's `permitJoin(time, 0)` against `permitJoin(time)`: opening the whole network
+/// opens the router `router` too (a Mgmt_Permit_Joining_req broadcast); opening it through the
+/// coordinator opens the coordinator alone, broadcasts nothing, and `newcomer` joins through it.
+pub async fn permit_join_scopes(
+    adapter: &dyn crate::Adapter,
+    sim: &Simulator,
+    router: u64,
+    newcomer: u64,
+) {
+    sim.add_device(SimDevice::plug(SimIeee(router)));
+    joined(adapter, sim, router).await;
+    // the broadcast reaches the routers already in the network
+    let open = adapter.permit_join(60, crate::JoinScope::Network).await;
+    open.expect("the network opens");
+    let router_open = wait_for(5, || {
+        (sim.snapshot().open_routers == [SimIeee(router)]).then_some(())
+    });
+    router_open
+        .await
+        .expect("the whole network opens the router");
+    let close = adapter.permit_join(0, crate::JoinScope::Network).await;
+    close.expect("joining closes");
+
+    let open = adapter.permit_join(60, crate::JoinScope::Coordinator).await;
+    open.expect("the coordinator opens");
+    let s = sim.snapshot();
+    assert!(s.permit_join, "the coordinator is open");
+    assert_eq!(s.open_routers, [], "nothing was broadcast");
+    sim.add_device(SimDevice::plug(SimIeee(newcomer)));
+    let joins = wait_for(5, || {
+        let joined = sim.snapshot().joined;
+        joined.iter().any(|(i, _)| i.0 == newcomer).then_some(())
+    });
+    joins
+        .await
+        .expect("the newcomer joins through the coordinator");
+    assert_eq!(sim.snapshot().open_routers, [], "the router stays closed");
+}
+
 /// The next message `wanted` takes, within `within`.
 pub async fn next_message(
     events: &mut tokio::sync::mpsc::Receiver<crate::AdapterEvent>,

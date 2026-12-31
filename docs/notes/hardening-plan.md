@@ -519,7 +519,13 @@ one for a setting that an environment variable sets. Start the list with
 
 ### X2. Permit join through the coordinator opens the whole network
 
-- [ ] not started
+- [x] fix(zigbee): permit join through the coordinator opens only the coordinator, as in zigbee-herdsman
+
+  `JoinScope::Coordinator`: EmberZNet calls `permitJoining` without the broadcast, Z-Stack sends
+  the Mgmt_Permit_Joining_req as a unicast to 0x0000, deCONZ sets only its own permit join.
+  Closing (`0`, and the expiry of the timer) still closes the whole network, as herdsman's
+  `permitJoin(0)` does. Tested on the three simulated coordinators
+  (`test_support::permit_join_scopes`) and through the application (`sim_tests::join`).
 
 **Problem.** `permit_join` filters a coordinator `via` out and uses `JoinScope::Network`
 ([management.rs:43-45, 63-74](../../crates/zigbee/src/management.rs)); `JoinScope` has no

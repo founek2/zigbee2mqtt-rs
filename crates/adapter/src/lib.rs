@@ -187,11 +187,14 @@ pub struct Multicast<'a> {
 /// encryption.
 pub const ZIGBEE_DIRECT_CLUSTER: u16 = 0x003d;
 
-/// Where [`Adapter::permit_join`] opens joining.
+/// Where [`Adapter::permit_join`] opens joining (zigbee-herdsman's `networkAddress`: undefined,
+/// 0, or a router's).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinScope {
-    /// The coordinator and every router.
+    /// The coordinator and every router (a Mgmt_Permit_Joining_req broadcast).
     Network,
+    /// The coordinator alone: nothing is broadcast.
+    Coordinator,
     /// One router: the adapter only prepares the trust center for the joining device
     /// (EmberZNet: the transient key and join policy), the controller then sends that router
     /// its Mgmt_Permit_Joining_req.

@@ -227,6 +227,25 @@ async fn permit_join_opens_and_closes_the_network() {
     assert!(sim.snapshot().joined.is_empty(), "joining closed");
 }
 
+/// herdsman `permitJoin(time, 0)`: through the coordinator only the coordinator opens.
+#[tokio::test]
+async fn permit_join_through_the_coordinator_opens_only_the_coordinator() {
+    let sim = simulator(vec![]);
+    let (adapter, _events) = start(
+        &sim,
+        network(),
+        &backup_path(&temp_dir("permit-coordinator")),
+    )
+    .await;
+    crate::test_support::permit_join_scopes(
+        &adapter,
+        &sim,
+        0x0012_4b00_0000_0a01,
+        0x0012_4b00_0000_0a02,
+    )
+    .await;
+}
+
 const PLUG: u64 = 0x0012_4b00_0000_0001;
 const ON_OFF: u16 = 0x0006;
 

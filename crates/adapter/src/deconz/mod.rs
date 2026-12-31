@@ -224,9 +224,12 @@ impl DeconzAdapter {
 
     /// herdsman `permitJoin` without a router: the coordinator's `STK_PERMIT_JOIN`, then
     /// Mgmt_Permit_Joining_req (trust center significance 1) to every router.
-    async fn permit(&self, seconds: u8) -> Result<()> {
+    async fn permit(&self, seconds: u8, scope: JoinScope) -> Result<()> {
         self.driver.write(param::PERMIT_JOIN, &[seconds]).await?;
         tracing::debug!("Permit joining on coordinator for {seconds} sec.");
+        if scope == JoinScope::Coordinator {
+            return Ok(());
+        }
         let seq = self.next_transaction();
         let request = ApsRequest {
             request_id: seq,
@@ -330,8 +333,8 @@ impl Adapter for DeconzAdapter {
             if seconds != 0 {
                 self.join_permitted.store(true, Ordering::Relaxed);
             }
-            if scope == JoinScope::Network {
-                self.permit(seconds).await?;
+            if scope != JoinScope::Router {
+                self.permit(seconds, scope).await?;
             }
             self.join_permitted.store(seconds != 0, Ordering::Relaxed);
             Ok(())

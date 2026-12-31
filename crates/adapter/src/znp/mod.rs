@@ -179,12 +179,16 @@ impl ZnpAdapter {
     }
 
     /// zigbee-herdsman `permitJoin`: Mgmt_Permit_Joining_req broadcast to every router (the
-    /// coordinator included), trust center significance 1.
-    async fn permit(&self, seconds: u8) -> Result<()> {
+    /// coordinator included), or to the coordinator alone (0x0000), trust center significance 1.
+    async fn permit(&self, seconds: u8, scope: JoinScope) -> Result<()> {
+        let (addr_mode, destination) = match scope {
+            JoinScope::Coordinator => (addr_mode::SHORT, 0x0000),
+            _ => (addr_mode::BROADCAST, BROADCAST_ROUTERS),
+        };
         self.znp
             .request_ok(Request::ZdoMgmtPermitJoin {
-                addr_mode: addr_mode::BROADCAST,
-                destination: BROADCAST_ROUTERS,
+                addr_mode,
+                destination,
                 duration: seconds,
                 tc_significance: 1,
             })
@@ -236,7 +240,7 @@ impl Adapter for ZnpAdapter {
         crate::boxed(async move {
             self.inter_pan.check(interpan::LOCKED)?;
             match scope {
-                JoinScope::Network => self.permit(seconds).await,
+                JoinScope::Network | JoinScope::Coordinator => self.permit(seconds, scope).await,
                 JoinScope::Router => Ok(()),
             }
         })

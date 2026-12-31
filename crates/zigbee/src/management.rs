@@ -32,8 +32,8 @@ impl Zigbee {
     }
 
     /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
-    /// the whole network, or only through the router `via` (IEEE address; the coordinator opens
-    /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
+    /// the whole network, or only through `via` (IEEE address): the coordinator alone, or one
+    /// router. `0` closes joining on the whole network.
     pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> CoreResult<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
         let via = match via {
@@ -45,6 +45,7 @@ impl Zigbee {
             .map(|dev| (dev.nwk_addr, self.display_name(dev)));
         // herdsman opens Green Power commissioning through the device given, the coordinator
         // included
+        let coordinator = via.as_ref().is_some_and(|dev| dev.is_coordinator());
         let proxies = via.map_or(Proxies::All, |dev| Proxies::One(dev.nwk_addr));
         let via_name = router
             .as_ref()
@@ -61,6 +62,7 @@ impl Zigbee {
             self.green_power_permit_join(0, Proxies::All).await?;
         }
         match router {
+            None if coordinator => link.permit_join(secs, JoinScope::Coordinator).await?,
             Some((nwk, _)) => {
                 link.permit_join(secs, JoinScope::Router).await?;
                 let rsp = self

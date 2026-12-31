@@ -316,18 +316,19 @@ impl EzspAdapter {
         .await
     }
 
-    /// zigbee-herdsman `permitJoin`: transient well-known key + join policy, then (for the whole
-    /// network) permit joining on the coordinator and all routers.
+    /// zigbee-herdsman `permitJoin`: transient well-known key + join policy, then (for the
+    /// coordinator or the whole network) permit joining on the coordinator, and for the whole
+    /// network on all routers too.
     pub async fn permit_join(&self, seconds: u8, scope: JoinScope) -> Result<()> {
         self.inter_pan.check(interpan::LOCKED)?;
-        let coordinator = scope == JoinScope::Network;
+        let coordinator = scope != JoinScope::Router;
         self.request(|reply| Request::PermitJoin {
             seconds,
             coordinator,
             reply,
         })
         .await?;
-        if !coordinator {
+        if scope != JoinScope::Network {
             return Ok(());
         }
         let payload = zdo::mgmt_permit_join_req(self.next_zdo_seq(), seconds);

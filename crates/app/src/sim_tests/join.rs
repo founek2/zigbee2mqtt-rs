@@ -53,3 +53,25 @@ async fn permit_join_via_a_router_leaves_the_coordinator_closed() {
     c.zigbee().permit_join(0, None).await.unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// zigbee2mqtt `permitJoin(time, device)` with the coordinator as the device: herdsman's
+/// `permitJoin(time, 0)` opens the coordinator alone, the routers stay closed.
+#[tokio::test(start_paused = true)]
+async fn permit_join_via_the_coordinator_leaves_the_routers_closed() {
+    let dir = temp_dir("znp-permit-coordinator");
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
+    interviewed(&c, Ieee(PLUG)).await;
+    c.zigbee().permit_join(0, None).await.unwrap();
+
+    let coordinator = Ieee(sim.snapshot().ieee.0);
+    c.zigbee().permit_join(60, Some(coordinator)).await.unwrap();
+    let s = sim.snapshot();
+    assert!(s.permit_join, "the coordinator is open");
+    assert_eq!(s.open_routers, [], "the routers stay closed");
+    c.zigbee().permit_join(0, None).await.unwrap();
+    assert!(!sim.snapshot().permit_join);
+    let _ = std::fs::remove_dir_all(dir);
+}
