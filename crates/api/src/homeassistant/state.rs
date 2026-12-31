@@ -3,6 +3,7 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Discovery, Entity};
+use app::config::Output;
 use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
@@ -65,7 +66,10 @@ impl Discovery {
         if has_definition {
             let value = js::string(action);
             self.publish_device_trigger(ieee, "action", &value, false);
-            self.bus.publish(&format!("{name}/action"), value, false);
+            // with the other outputs the bridge publishes it, as an attribute
+            if self.cx.settings().advanced.output == Output::Json {
+                self.bus.publish(&format!("{name}/action"), value, false);
+            }
         }
     }
 

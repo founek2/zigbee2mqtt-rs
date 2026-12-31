@@ -372,6 +372,33 @@ async fn actions_become_device_triggers() {
     );
 }
 
+/// zigbee2mqtt `onPublishEntityState`: `<name>/action` is republished only with
+/// `advanced.output: json`; with the other outputs the bridge publishes it as an attribute, and
+/// a second message would fire each device trigger twice. The setting is read when the action
+/// comes.
+#[tokio::test]
+async fn the_action_topic_is_republished_only_for_json_output() {
+    let mut s = setup(
+        "action-output",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\nadvanced:\n  output: attribute_and_json\n",
+        &[record(PLUG, SP_EUC01, "LUMI")],
+    );
+    s.spawn();
+    wait().await;
+    s.drain();
+    for (output, expected) in [("attribute_and_json", 0), ("json", 1), ("attribute", 0)] {
+        let options = Map::from_iter([("advanced".to_string(), json!({ "output": output }))]);
+        s.app.apply_options(&options).await.unwrap();
+        let action = Map::from_iter([("action".to_string(), json!("single"))]);
+        s.app.publish_state(ieee(PLUG), action);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let republished = (s.drain().iter())
+            .filter(|p| !p.is_external() && p.topic == format!("{PLUG}/action"))
+            .count();
+        assert_eq!(republished, expected, "{output}");
+    }
+}
+
 /// zigbee2mqtt runs `onPublishEntityState` only when the receive extension's throttled
 /// `publish` happens: a device with `throttle` gets its derived topics (here `<name>/action`,
 /// as `<name>/<endpoint>`) once per window, and at its end the state held back.

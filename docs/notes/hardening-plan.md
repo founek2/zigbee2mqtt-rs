@@ -864,7 +864,12 @@ like `set_on`. `{"state":"","brightness":""}` on a light reads `onOff` only.
 
 ### F3. Home Assistant: `<name>/action` is published twice with `attribute_and_json`
 
-- [ ] not started
+- [x] fix(homeassistant): an action is republished on its own topic only with json output
+
+  As zigbee2mqtt: only with `advanced.output: json`, read from the live settings when the
+  action comes. `attribute` had the same double message as `attribute_and_json`. Test:
+  `the_action_topic_is_republished_only_for_json_output`, each output in turn through
+  `apply_options`.
 
 **Problem.** The extension publishes `<name>/action` always
 ([homeassistant/state.rs:68](../../crates/api/src/homeassistant/state.rs)); with
