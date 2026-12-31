@@ -1,6 +1,7 @@
 # Example configuration for zigbee2mqtt-rs: copy it to data/configuration.yaml.
 # Same format as zigbee2mqtt's; every setting is described in the settings reference:
 # https://founek2.github.io/zigbee2mqtt-rs/reference/settings
+version: 5
 mqtt:
   base_topic: zigbee2mqtt
   server: mqtt://localhost:1883
@@ -13,6 +14,7 @@ serial:
   # or deconz (ConBee, RaspBee)
   adapter: ember
 frontend:
+  enabled: true
   port: 8080
   # auth_token: change_me
   # url: http://zigbee.local:8080   # public URL, linked from Home Assistant's device pages

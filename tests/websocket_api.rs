@@ -319,7 +319,7 @@ async fn availability_like_zigbee2mqtt() {
     let _ = std::fs::remove_dir_all(&dir);
     let port = free_port();
     // the door (battery, passive) gets a huge timeout, the plug (mains, active) was last seen long ago
-    let extra = "    availability:\n      timeout: 999999999\navailability: true\n";
+    let extra = "    availability:\n      timeout: 999999999\navailability:\n  enabled: true\n";
     let _server = start(&dir, port, extra);
     let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
     let got = wait_all(

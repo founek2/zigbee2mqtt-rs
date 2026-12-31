@@ -228,39 +228,29 @@ fn invalid_options_are_rejected() {
 }
 
 #[test]
-fn homeassistant_bool_or_object() {
+fn homeassistant_is_an_object() {
     assert!(!settings("{}").homeassistant.enabled);
-    let s = settings("homeassistant: true").homeassistant;
+    let s = settings("homeassistant:\n  enabled: true").homeassistant;
     assert!(s.enabled);
     assert_eq!(s.discovery_topic, "homeassistant");
     assert_eq!(s.status_topic, "homeassistant/status");
     let s = settings("homeassistant:\n  discovery_topic: ha\n  legacy_action_sensor: true")
         .homeassistant;
-    assert!(s.enabled, "an object without `enabled` is enabled");
+    assert!(!s.enabled, "zigbee2mqtt 2.x: off without `enabled: true`");
     assert_eq!(
         (s.discovery_topic.as_str(), s.legacy_action_sensor),
         ("ha", true)
     );
-    assert!(
-        !settings("homeassistant:\n  enabled: false")
-            .homeassistant
-            .enabled
-    );
 }
 
 #[test]
-fn frontend_settings_bool_or_object() {
+fn frontend_is_an_object() {
     assert!(!settings("{}").frontend.enabled);
-    assert!(settings("frontend: true").frontend.enabled);
+    assert!(settings("frontend:\n  enabled: true").frontend.enabled);
     let f = settings("frontend:\n  port: 8081").frontend;
     assert!(
-        f.enabled && f.port == 8081,
-        "an object without `enabled` is enabled"
-    );
-    assert!(
-        !settings("frontend:\n  enabled: false\n  port: 8081")
-            .frontend
-            .enabled
+        !f.enabled && f.port == 8081,
+        "zigbee2mqtt 2.x: off without `enabled: true`"
     );
 }
 

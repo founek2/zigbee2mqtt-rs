@@ -44,7 +44,7 @@ async fn every_config_of_300_plugs_reaches_mqtt() {
         .collect();
     let s = setup(
         "many",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &records,
     );
     let publisher = slow_publisher(&s.bus);

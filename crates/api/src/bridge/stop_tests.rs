@@ -13,7 +13,7 @@ use crate::bus::Inbound;
 /// `bridge/state` offline comes last.
 #[tokio::test(start_paused = true)]
 async fn stop_answers_requests_then_publishes_snapshots_then_goes_offline() {
-    let (bridge, bus, dir) = test_bridge("bridge-stop", "homeassistant: false\n");
+    let (bridge, bus, dir) = test_bridge("bridge-stop", "homeassistant:\n  enabled: false\n");
     let (tx, rx) = mpsc::channel(4);
     bridge.start(bridge.app.subscribe("bridge-test"), rx);
     let mut published = bus.subscribe();

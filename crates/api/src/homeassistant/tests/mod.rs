@@ -163,7 +163,7 @@ const SP_EUC01: &str = "lumi.plug.maeu01";
 async fn devices_and_bridge_are_discovered_after_the_wait() {
     let mut s = setup(
         "discover",
-        "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\ndevices:\n  '0x00158d0001234567':\n    friendly_name: Living room plug\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\navailability:\n  enabled: true\nadvanced:\n  last_seen: ISO_8601\ndevices:\n  '0x00158d0001234567':\n    friendly_name: Living room plug\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     s.spawn();
@@ -278,7 +278,7 @@ async fn devices_and_bridge_are_discovered_after_the_wait() {
 async fn retained_configs_are_kept_or_cleared_at_startup() {
     let mut s = setup(
         "startup",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     // a first run publishes everything
@@ -334,7 +334,7 @@ async fn retained_configs_are_kept_or_cleared_at_startup() {
 async fn actions_become_device_triggers() {
     let mut s = setup(
         "trigger",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     s.spawn();
@@ -380,7 +380,7 @@ async fn throttled_states_reach_home_assistant_once_per_window() {
     let mut s = setup(
         "throttle",
         &format!(
-            "homeassistant: true\nmqtt:\n  enabled: false\ndevices:\n  '{PLUG}':\n    throttle: 1\n"
+            "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\ndevices:\n  '{PLUG}':\n    throttle: 1\n"
         ),
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
@@ -443,7 +443,7 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
     let mut s = setup(
         "remove",
         &format!(
-            "homeassistant: true\nmqtt:\n  enabled: false\ndevices:\n  '{other}':\n    friendly_name: hidden\n    homeassistant: false\n"
+            "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\ndevices:\n  '{other}':\n    friendly_name: hidden\n    homeassistant: false\n"
         ),
         &[
             record(PLUG, SP_EUC01, "LUMI"),
@@ -478,7 +478,7 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
 async fn home_assistant_coming_online_republishes_states() {
     let mut s = setup(
         "online",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     s.app.publish_state(
@@ -512,7 +512,7 @@ async fn home_assistant_coming_online_republishes_states() {
 async fn rename_with_homeassistant_rename_clears_first() {
     let mut s = setup(
         "rename",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     s.spawn();
@@ -544,7 +544,7 @@ async fn scenes_are_discovered_and_rediscovered_when_changed() {
         json!({"scenes": {"5_0": {"name": "Movie  Night", "state": {}}, "1_3": {"state": {}}}});
     let mut s = setup(
         "scenes",
-        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n",
         &[plug.to_string()],
     );
     s.spawn();
@@ -587,7 +587,7 @@ fn group_setup(name: &str, extra: &str, members: &[&str]) -> Setup {
     setup(
         name,
         &format!(
-            "homeassistant: true\nmqtt:\n  enabled: false\n{extra}groups:\n  '1':\n    friendly_name: Plugs\n  '2':\n    friendly_name: Empty\n"
+            "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n{extra}groups:\n  '1':\n    friendly_name: Plugs\n  '2':\n    friendly_name: Empty\n"
         ),
         &[
             record(PLUG, SP_EUC01, "LUMI"),
@@ -600,7 +600,7 @@ fn group_setup(name: &str, extra: &str, members: &[&str]) -> Setup {
 
 #[tokio::test]
 async fn groups_with_members_are_discovered() {
-    let mut s = group_setup("groups", "availability: true\n", &[PLUG, PLUG2]);
+    let mut s = group_setup("groups", "availability:\n  enabled: true\n", &[PLUG, PLUG2]);
     s.spawn();
     wait().await;
     let published = s.external();
@@ -645,7 +645,7 @@ async fn groups_with_members_are_discovered() {
 
 #[tokio::test(start_paused = true)]
 async fn group_members_changes_rename_and_removal() {
-    let config = "homeassistant: true\nmqtt:\n  enabled: false\n";
+    let config = "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\n";
     let mut s = setup_on_sim("groups-change", config, &[PLUG, PLUG2]).await;
     s.app.add_group("Plugs", Some(1)).unwrap();
     let zigbee = s.app.zigbee();

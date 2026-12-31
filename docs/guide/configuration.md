@@ -22,6 +22,8 @@ Every setting, with its default and what it does: [Settings reference](../refere
 - **Environment variables** override settings: `ZIGBEE2MQTT_CONFIG_` and the setting's path in capitals
   (`ZIGBEE2MQTT_CONFIG_SERIAL_PORT`, `ZIGBEE2MQTT_CONFIG_MQTT_SERVER`); the reference names each. They are never
   written to `configuration.yaml`, and a setting a variable sets can't be changed in the web UI.
+- **`frontend`, `homeassistant` and `availability`** are off unless they have `enabled: true`, as in zigbee2mqtt 2.x
+  (`frontend: true` is refused; an older file is migrated, see below).
 - **Older files** (zigbee2mqtt 1.x, or a `version` below 5) are migrated at start: see
   [Migrating an older file](#migrating-an-older-file).
 - **Secrets** can live in `secret.yaml` next to `configuration.yaml`: `password: '!secret password'`.

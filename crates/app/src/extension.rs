@@ -304,7 +304,7 @@ mod tests {
     /// `stop` ends every extension's tasks, its pending `setTimeout`s included.
     #[tokio::test(start_paused = true)]
     async fn stop_ends_the_tasks_and_timeouts_of_every_extension() {
-        let app = controller_with("extensions", "homeassistant: false\n", &[]);
+        let app = controller_with("extensions", "homeassistant:\n  enabled: false\n", &[]);
         let extensions = Extensions::new(app, Tasks::new());
         let fired = Arc::new(AtomicBool::new(false));
         let (a, _) = extensions.context("a");

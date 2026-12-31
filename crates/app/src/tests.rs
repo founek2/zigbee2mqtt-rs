@@ -33,7 +33,7 @@ async fn forget_leaves_nothing_behind() {
         "endpoints": {}, "interviewCompleted": true, "meta": {}
     });
     let yaml = format!(
-        "homeassistant: false\ndevices:\n  '{ieee}':\n    friendly_name: remote\n    throttle: 60\n"
+        "homeassistant:\n  enabled: false\ndevices:\n  '{ieee}':\n    friendly_name: remote\n    throttle: 60\n"
     );
     let group = json!({
         "id": 3, "type": "Group", "groupID": 5, "meta": {},
@@ -85,7 +85,7 @@ async fn changed_poll_interval_restarts_the_poll() {
         "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F", "epList": [1],
         "endpoints": {}, "interviewCompleted": true, "meta": {}
     });
-    let c = controller_with("polls", "homeassistant: false\n", &[record]);
+    let c = controller_with("polls", "homeassistant:\n  enabled: false\n", &[record]);
     let polls = || c.zigbee().pending_timers(EntityId::Device(ieee));
     c.zigbee().start_devices();
     assert_eq!(polls(), 1);
@@ -126,7 +126,7 @@ fn published(events: &mut Events) -> Vec<Payload> {
 async fn elapsed_since_the_previous_message() {
     let c = smoke_sensor(
         "elapsed",
-        "homeassistant: false\nadvanced:\n  elapsed: true\n  last_seen: epoch\n",
+        "homeassistant:\n  enabled: false\nadvanced:\n  elapsed: true\n  last_seen: epoch\n",
     );
     assert_eq!(Host::elapsed(&*c, IEEE, false, true), None, "no previous");
     assert!(Host::elapsed(&*c, IEEE, false, true).is_some_and(|ms| ms >= 0));
@@ -146,7 +146,7 @@ async fn elapsed_since_the_previous_message() {
 async fn no_elapsed_for_unpublished_messages() {
     let c = smoke_sensor(
         "elapsed-unpublished",
-        "homeassistant: false\nadvanced:\n  elapsed: true\n",
+        "homeassistant:\n  enabled: false\nadvanced:\n  elapsed: true\n",
     );
     assert_eq!(Host::elapsed(&*c, IEEE, false, true), None);
     assert_eq!(Host::elapsed(&*c, IEEE, false, true), None);
@@ -162,7 +162,7 @@ async fn no_elapsed_for_unpublished_messages() {
 /// state is still cached.
 #[tokio::test]
 async fn without_cache_state_only_the_update_is_published() {
-    let yaml = "homeassistant: false\nadvanced:\n  cache_state: false\n";
+    let yaml = "homeassistant:\n  enabled: false\nadvanced:\n  cache_state: false\n";
     let c = smoke_sensor("nocache", yaml);
     let mut events = c.subscribe("test");
     c.publish_state(

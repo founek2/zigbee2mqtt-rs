@@ -155,7 +155,7 @@ mod tests {
         let z = zip(&[
             (
                 "configuration.yaml".into(),
-                b"homeassistant: false\n".repeat(20),
+                b"homeassistant:\n  enabled: false\n".repeat(20),
             ),
             ("sub/state.json".into(), b"{}".to_vec()),
         ])
@@ -174,7 +174,7 @@ mod tests {
             &mut inflated,
         )
         .unwrap();
-        assert_eq!(inflated, b"homeassistant: false\n".repeat(20));
+        assert_eq!(inflated, b"homeassistant:\n  enabled: false\n".repeat(20));
         let mut crc = Crc::new();
         crc.update(&inflated);
         assert_eq!(u32::from_le_bytes(z[14..18].try_into().unwrap()), crc.sum());

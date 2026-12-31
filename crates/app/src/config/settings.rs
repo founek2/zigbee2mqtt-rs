@@ -167,7 +167,7 @@ impl SerialSettings {
     "notification_filter"
 ))]
 pub struct FrontendSettings {
-    /// Serves the web UI and its WebSocket API. `frontend: true` is the same.
+    /// Serves the web UI and its WebSocket API.
     #[restart]
     pub enabled: bool,
     /// The HTTP port.
@@ -266,21 +266,21 @@ pub struct Settings {
     #[validate(nested)]
     pub serial: SerialSettings,
     /// The web UI (zigbee2mqtt's frontend, served by zigbee2mqtt-rs) and its WebSocket API.
-    #[serde(deserialize_with = "bool_or_object")]
+    #[serde(deserialize_with = "object")]
     #[validate(nested)]
     pub frontend: FrontendSettings,
     /// The Zigbee network, logging and how state is kept and published.
     #[validate(nested)]
     pub advanced: AdvancedSettings,
     /// Whether devices and groups are online, published on their `availability` topic.
-    #[serde(deserialize_with = "bool_or_object")]
+    #[serde(deserialize_with = "object")]
     #[validate(nested)]
     pub availability: AvailabilitySettings,
     /// Firmware updates of the devices.
     #[validate(nested)]
     pub ota: OtaSettings,
     /// Home Assistant MQTT discovery.
-    #[serde(deserialize_with = "bool_or_object")]
+    #[serde(deserialize_with = "object")]
     pub homeassistant: HomeAssistantSettings,
     /// `bridge/health`: statistics of the process, MQTT and the devices.
     #[validate(nested)]
@@ -441,55 +441,21 @@ impl GroupSettings {
     }
 }
 
-/// A section that can be enabled with `true`: `<section>: true` / `false`, or an object.
-trait Toggle: Default + DeserializeOwned {
-    fn set_enabled(&mut self, enabled: bool);
-}
-
-impl Toggle for FrontendSettings {
-    fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-}
-
-impl Toggle for HomeAssistantSettings {
-    fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-}
-
-impl Toggle for AvailabilitySettings {
-    fn set_enabled(&mut self, enabled: bool) {
-        self.enabled = enabled;
-    }
-}
-
-/// `<section>: true`, or an object; an object without `enabled` means enabled (zigbee2mqtt's
-/// settings migration `changeToObject`), `enabled: false` stays.
-fn bool_or_object<'de, D: serde::Deserializer<'de>, T: Toggle>(d: D) -> Result<T, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Section {
-        Bool(bool),
-        Object(serde_yaml::Mapping),
-    }
-    Ok(match Section::deserialize(d)? {
-        Section::Bool(enabled) => {
-            let mut t = T::default();
-            t.set_enabled(enabled);
-            t
+/// `frontend`, `homeassistant` and `availability`: an object, off without `enabled: true`
+/// (zigbee2mqtt 2.x; the settings migration turns the `true` / `false` and `enabled`-less
+/// objects of older files into that). Anything else is read as the defaults, and the schema
+/// check refuses it (`<section> must be object`, `config/schema.rs`).
+fn object<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + DeserializeOwned,
+{
+    match serde_yaml::Value::deserialize(d)? {
+        value @ serde_yaml::Value::Mapping(_) => {
+            serde_yaml::from_value(value).map_err(serde::de::Error::custom)
         }
-        Section::Object(mut m) => {
-            let enabled = m
-                .remove("enabled")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
-            let mut t: T = serde_yaml::from_value(serde_yaml::Value::Mapping(m))
-                .map_err(serde::de::Error::custom)?;
-            t.set_enabled(enabled);
-            t
-        }
-    })
+        _ => Ok(T::default()),
+    }
 }
 
 #[cfg(test)]
@@ -500,21 +466,25 @@ mod tests {
         serde_yaml::from_str(yaml).unwrap()
     }
 
+    /// zigbee2mqtt 2.x: the sections are off unless `enabled: true`
     #[test]
-    fn sections_enabled_by_true_or_an_object() {
-        let s = settings("availability: true\nhomeassistant: false\nfrontend: {port: 8081}\n");
-        assert!(s.availability.enabled);
-        assert_eq!(s.availability.passive.timeout, 1500.0, "defaults");
-        assert!(!s.homeassistant.enabled);
-        assert!(s.frontend.enabled, "an object without `enabled`");
-        assert_eq!(s.frontend.port, 8081);
-        let s = settings("availability: {enabled: false, passive: {timeout: 60}}\n");
-        assert!(!s.availability.enabled);
-        assert_eq!(s.availability.passive.timeout, 60.0);
-        let s = settings("availability: {active: {timeout: 5}}\n");
-        assert!(
-            s.availability.enabled,
-            "an object without `enabled`, like the other sections"
+    fn sections_are_off_without_enabled() {
+        let s = settings(
+            "availability: {active: {timeout: 5}}\nhomeassistant: {discovery_topic: ha}\nfrontend: {port: 8081}\n",
         );
+        assert!(!s.availability.enabled);
+        assert_eq!(s.availability.active.timeout, 5.0);
+        assert!(!s.homeassistant.enabled);
+        assert_eq!(s.homeassistant.discovery_topic, "ha");
+        assert!(!s.frontend.enabled);
+        assert_eq!(s.frontend.port, 8081);
+        let s = settings(
+            "availability: {enabled: true}\nhomeassistant: {enabled: true}\nfrontend: {enabled: true}\n",
+        );
+        assert!(s.availability.enabled && s.homeassistant.enabled && s.frontend.enabled);
+        assert_eq!(s.availability.passive.timeout, 1500.0, "defaults");
+        // refused by the schema check; read as the defaults
+        let s = settings("availability: true\nhomeassistant: true\nfrontend: true\n");
+        assert!(!s.availability.enabled && !s.homeassistant.enabled && !s.frontend.enabled);
     }
 }

@@ -198,10 +198,20 @@ fn ordered(mut errors: Vec<PathError>) -> Vec<String> {
         .collect()
 }
 
-/// The schema errors of `settings` (not the required keys, which [`Config::required_errors`]
+/// `homeassistant`, `frontend` and `availability` given as anything but an object (zigbee2mqtt
+/// 1.x took `true` / `false`; the settings migration turns them into objects).
+fn object_sections(raw: &serde_yaml::Value) -> Vec<PathError> {
+    ["homeassistant", "frontend", "availability"]
+        .into_iter()
+        .filter(|section| raw.get(section).is_some_and(|v| !v.is_mapping()))
+        .map(|section| (vec![section.to_owned()], "must be object".to_owned()))
+        .collect()
+}
+
+/// The schema errors of `settings` and its document `raw` (not the required keys, which [`Config::required_errors`]
 /// finds in the document).
-fn schema_errors(settings: &Settings) -> Vec<PathError> {
-    let mut out = vec![];
+fn schema_errors(settings: &Settings, raw: &serde_yaml::Value) -> Vec<PathError> {
+    let mut out = object_sections(raw);
     if let Err(errors) = settings.validate() {
         collect(&errors, &mut vec![], &mut out);
     }
@@ -212,8 +222,8 @@ fn schema_errors(settings: &Settings) -> Vec<PathError> {
 
 /// zigbee2mqtt `apply`: the first schema error of the changed settings, required keys left
 /// out (zigbee2mqtt's filter of the `required` keyword).
-pub(super) fn first_error(settings: &Settings) -> ConfigResult<()> {
-    match ordered(schema_errors(settings)).into_iter().next() {
+pub(super) fn first_error(settings: &Settings, raw: &serde_yaml::Value) -> ConfigResult<()> {
+    match ordered(schema_errors(settings, raw)).into_iter().next() {
         Some(error) => Err(ConfigError::invalid(error)),
         None => Ok(()),
     }
@@ -223,7 +233,7 @@ impl Config {
     /// zigbee2mqtt `settings.validate()` at start: every error of the schema; when there is
     /// none, its other checks (friendly names, device icons, MQTT retention).
     pub fn validate(&self) -> ConfigResult<()> {
-        let mut errors = schema_errors(&self.settings);
+        let mut errors = schema_errors(&self.settings, &self.raw);
         errors.extend(self.required_errors());
         let errors = ordered(errors);
         if !errors.is_empty() {

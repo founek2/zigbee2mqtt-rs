@@ -28,10 +28,12 @@ const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);
 
 /// `devices.js` runs zigbee2mqtt's extension with the same settings.
 const DEFAULT_CONFIG: &str = "\
-homeassistant: true
+homeassistant:
+  enabled: true
 mqtt:
   enabled: false
-availability: true
+availability:
+  enabled: true
 advanced:
   last_seen: ISO_8601
 ";

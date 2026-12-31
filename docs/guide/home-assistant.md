@@ -15,7 +15,7 @@ homeassistant:
   enabled: true
 ```
 
-`homeassistant: true` works too. The other options (discovery and status topics, event entities, the legacy action
+As in zigbee2mqtt 2.x, `homeassistant: true` isn't accepted: `enabled: true` turns it on. The other options (discovery and status topics, event entities, the legacy action
 sensor) are in the [Settings reference](../reference/settings.md#homeassistant).
 
 ## What you get

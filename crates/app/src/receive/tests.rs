@@ -21,7 +21,7 @@ fn app(name: &str, options: &str) -> Arc<App> {
         "manufName": "Philips", "modelId": "unknown", "epList": [1],
         "endpoints": {}, "interviewCompleted": true, "meta": {}
     });
-    let yaml = format!("homeassistant: false\ndevice_options:\n{options}");
+    let yaml = format!("homeassistant:\n  enabled: false\ndevice_options:\n{options}");
     controller_with(name, &yaml, &[record])
 }
 

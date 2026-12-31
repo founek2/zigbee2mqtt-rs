@@ -248,7 +248,7 @@ mod tests {
         });
         let (bridge, bus, dir) = super::super::bridge::test_support::test_bridge_with(
             "health-first",
-            "homeassistant: false\n",
+            "homeassistant:\n  enabled: false\n",
             &[record],
         );
         let mut rx = bus.subscribe();
@@ -303,7 +303,7 @@ mod tests {
     async fn health_keys_in_zigbee2mqtts_order() {
         let (bridge, _bus, dir) = super::super::bridge::test_support::test_bridge(
             "health-order",
-            "homeassistant: false\n",
+            "homeassistant:\n  enabled: false\n",
         );
         let text = serde_json::to_string(&bridge.health()).unwrap();
         let health: Json = serde_json::from_str(&text).unwrap();
@@ -340,7 +340,7 @@ mod tests {
     async fn reset_on_check_clears_the_counters_after_a_check() {
         let (bridge, bus, dir) = super::super::bridge::test_support::test_bridge(
             "health-reset",
-            "homeassistant: false\n",
+            "homeassistant:\n  enabled: false\n",
         );
         let a = Ieee(0x0012_4b00_0000_0001);
         let check = || serde_json::to_value(bridge.check_health()).unwrap();

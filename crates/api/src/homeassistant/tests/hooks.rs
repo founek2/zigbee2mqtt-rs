@@ -11,7 +11,7 @@ async fn the_definition_changes_its_payloads_before_the_user() {
     let mut s = setup(
         "ha-hook",
         &format!(
-            "homeassistant: true\nmqtt:\n  enabled: false\ndevices:\n  '{SIREN}':\n    friendly_name: siren\n    homeassistant:\n      switch_alarm_switch:\n        payload_off: 'NO'\n"
+            "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\ndevices:\n  '{SIREN}':\n    friendly_name: siren\n    homeassistant:\n      switch_alarm_switch:\n        payload_off: 'NO'\n"
         ),
         &[record(SIREN, "TS0601", "_TZE200_nlrfgpny")],
     );

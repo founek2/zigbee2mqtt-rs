@@ -56,7 +56,6 @@ impl Default for HealthSettings {
 #[restart]
 pub struct HomeAssistantSettings {
     /// Publishes Home Assistant's MQTT discovery messages, so devices and groups show up there.
-    /// `homeassistant: true` is the same.
     pub enabled: bool,
     /// The topic prefix of the discovery messages (Home Assistant's `discovery_prefix`).
     pub discovery_topic: String,
@@ -155,8 +154,8 @@ impl Default for OtaSettings {
 #[restart]
 pub struct AvailabilitySettings {
     /// Publishes `online` / `offline` on `<base_topic>/<name>/availability` for each device and
-    /// group. `availability: true` is the same. A device's own `availability: false` (or an
-    /// object with its own timeouts) overrides it.
+    /// group. A device's own `availability: false` (or an object with its own timeouts)
+    /// overrides it.
     pub enabled: bool,
     /// Devices that are always awake (routers, mains powered).
     #[validate(nested)]

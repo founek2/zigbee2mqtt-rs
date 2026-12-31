@@ -285,8 +285,10 @@ mod tests {
 
     #[tokio::test]
     async fn requests_are_routed_by_name() {
-        let (bridge, _bus, dir) =
-            crate::bridge::test_support::test_bridge("routes", "homeassistant: false\n");
+        let (bridge, _bus, dir) = crate::bridge::test_support::test_bridge(
+            "routes",
+            "homeassistant:\n  enabled: false\n",
+        );
         // any payload, names matched in any case
         let r = bridge.handle_request("Health_Check", &json!("")).await;
         assert_eq!(r.unwrap(), json!({"healthy": true}));
@@ -308,8 +310,10 @@ mod tests {
     /// `device/configure` threw).
     #[tokio::test]
     async fn invalid_payloads_of_zigbee2mqtt_2_14_4() {
-        let (bridge, _bus, dir) =
-            crate::bridge::test_support::test_bridge("invalid-2144", "homeassistant: false\n");
+        let (bridge, _bus, dir) = crate::bridge::test_support::test_bridge(
+            "invalid-2144",
+            "homeassistant:\n  enabled: false\n",
+        );
         let not_json = json!("not json");
         for (name, payload) in [
             ("device/bind", &not_json),

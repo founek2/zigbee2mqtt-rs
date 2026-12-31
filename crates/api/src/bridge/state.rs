@@ -296,7 +296,7 @@ mod tests {
     /// a renamed group's old topic cleared first.
     #[tokio::test]
     async fn availability_topics_like_zigbee2mqtt() {
-        let yaml = "homeassistant: false\ngroups:\n  '5':\n    friendly_name: room\n";
+        let yaml = "homeassistant:\n  enabled: false\ngroups:\n  '5':\n    friendly_name: room\n";
         let (bridge, bus, dir) = super::super::test_support::test_bridge("availability", yaml);
         let mut rx = bus.subscribe();
         let lamp = Ieee(0x0012_4b00_0000_0001);
@@ -384,7 +384,7 @@ mod tests {
     async fn qos_and_retention_of_the_entity() {
         use crate::bus::Scope;
 
-        let yaml = "homeassistant: false\nmqtt:\n  version: 5\nadvanced:\n  output: attribute_and_json\n\
+        let yaml = "homeassistant:\n  enabled: false\nmqtt:\n  version: 5\nadvanced:\n  output: attribute_and_json\n\
                     devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n    qos: 1\n    retention: 37\n\
                     groups:\n  '5':\n    friendly_name: room\n    retain: true\n    qos: 2\n    retention: 10\n";
         let (bridge, bus, dir) = super::super::test_support::test_bridge("retention", yaml);
@@ -440,7 +440,7 @@ mod tests {
                 "endpoints": {}, "interviewCompleted": true, "meta": {}
             }),
         ];
-        let yaml = "homeassistant: false\ndevices:\n  '0xc4d8c8fffe121215':\n    friendly_name: Kuchyň \"kouř\"\ngroups:\n  '5':\n    friendly_name: room\n";
+        let yaml = "homeassistant:\n  enabled: false\ndevices:\n  '0xc4d8c8fffe121215':\n    friendly_name: Kuchyň \"kouř\"\ngroups:\n  '5':\n    friendly_name: room\n";
         let dir = test_dir("frames");
         let app = controller_in(&dir, yaml, &records);
         let (ota_extension, ota) = Ota::new(&dir);

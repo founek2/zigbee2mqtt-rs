@@ -244,3 +244,25 @@ fn the_checks_use_the_schema_s_values() {
         (json!(1), json!(65534))
     );
 }
+
+/// zigbee2mqtt 2.x: `homeassistant`, `availability` and `frontend` are objects (ajv's errors in
+/// the schema's order); the settings migration turns the booleans of older files into objects.
+#[test]
+fn sections_must_be_objects() {
+    let yaml = "version: 5\nmqtt:\n  server: x\nfrontend: true\nhomeassistant: true\navailability: false\n";
+    assert_eq!(
+        start_errors("objects", yaml),
+        [
+            "homeassistant must be object",
+            "availability must be object",
+            "frontend must be object",
+        ]
+    );
+    let (dir, mut c) = config("objects-apply", "mqtt:\n  server: x\n");
+    let e = c
+        .apply_options(json!({"availability": true}).as_object().unwrap())
+        .unwrap_err();
+    assert_eq!(e.to_string(), "availability must be object");
+    assert!(c.take_dirty().unwrap().is_empty(), "nothing is written");
+    let _ = std::fs::remove_dir_all(dir);
+}

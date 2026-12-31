@@ -529,7 +529,7 @@ impl Config {
         }
         // zigbee2mqtt `apply`: the changed settings must match the schema, or nothing changes
         let (candidate, _) = settings_of(&self.raw, &self.path, &self.env, &self.refs)?;
-        schema::first_error(&candidate)?;
+        schema::first_error(&candidate, &self.raw)?;
         self.changed()?;
         Ok(self.restart_if_needed::<Settings>(changed))
     }

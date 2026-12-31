@@ -49,6 +49,7 @@ Contents:
 | D1 | What should a panic do: abort the process (`panic = "abort"`), or stop cleanly and exit with an error? | Stop cleanly (S1): state and database are saved, and a converter panic is contained like a converter exception in zigbee2mqtt | S1 |
 |  | **Decided 2026-12-31: stop cleanly.** |  |  |
 | D2 | A section given as an object without `enabled` (`frontend: {port: 8080}`): keep "enabled" (zigbee2mqtt 1.x), or follow zigbee2mqtt 2.x (disabled)? | Follow 2.x. It is a breaking change (`fix!`), and `examples/configuration.yaml` relies on the old meaning | X7 |
+|  | **Decided 2026-12-31: follow 2.x, with X8's migration for older files.** |  |  |
 | D3 | A 1.x `configuration.yaml` (no `version`): port zigbee2mqtt's migration, or refuse to start with a message? | Port the migration. Refusing is the smaller first step and already closes the open join policy | X8 |
 |  | **Decided 2026-12-31: port the migration; X7 then follows 2.x for every file.** |  |  |
 | D4 | Schema ranges: validate with a JSON schema crate against `assets/`' schema at run time, or with attributes on the settings structs, checked against the schema in a test? | Attributes and a test, like `RequiresRestart` | X9 |
@@ -637,7 +638,14 @@ secret file gets the new value.
 
 ### X7. A section without `enabled` is enabled
 
-- [ ] not started, needs D2
+- [x] fix(config): frontend, homeassistant and availability are off unless enabled, as in zigbee2mqtt 2.x
+
+  D2: 2.x, for every file, since X8 migrates the older ones (their `true` / `false` and
+  `enabled`-less objects become `{enabled: ..}`). `bool_or_object` and `Toggle` are gone: the
+  three sections are objects; anything else is refused by the schema check (`<section> must be
+  object`, at start and in `bridge/request/options`). `examples/configuration.yaml` has
+  `version: 5` and `frontend.enabled: true`. Not a `fix!`: only a file that already says
+  `version: 5` and relied on the 1.x meaning changes (noted in the commit body).
 
 **Problem.** `bool_or_object` reads a missing `enabled` as `true`
 ([settings.rs:445-448](../../crates/app/src/config/settings.rs), also `:397`):

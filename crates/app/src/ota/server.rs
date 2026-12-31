@@ -256,7 +256,11 @@ mod tests {
         let ieee = Ieee(0x0015_8d00_0123_4567);
         let record = json!({"id": 2, "type": "Router", "ieeeAddr": ieee, "nwkAddr": 2,
             "epList": [1], "endpoints": {}, "interviewCompleted": true, "meta": {}});
-        let c = controller_with("ota-sessions", "homeassistant: false\n", &[record]);
+        let c = controller_with(
+            "ota-sessions",
+            "homeassistant:\n  enabled: false\n",
+            &[record],
+        );
         let (cx, _events) = extension(&c, "test");
         let mut server = Server::new(cx, std::env::temp_dir());
         let request = |server: &mut Server, request| {
@@ -317,7 +321,8 @@ mod tests {
     #[tokio::test]
     async fn automatic_checks_follow_a_changed_interval() {
         // automatic checks are off by default here
-        let yaml = "homeassistant: false\nota:\n  disable_automatic_update_check: false\n";
+        let yaml =
+            "homeassistant:\n  enabled: false\nota:\n  disable_automatic_update_check: false\n";
         let c = controller_with("ota-interval", yaml, &[]);
         let (cx, _events) = extension(&c, "test");
         let mut server = Server::new(cx, std::env::temp_dir());

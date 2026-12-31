@@ -60,7 +60,6 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Publishing `bridge/devices`, `bridge/groups`, `bridge/definitions`, `bridge/info` (coalesced), and the `bridge/event`s / `bridge/response`s that must follow them | `crates/api/src/bridge/coalesce.rs`: `mark` + `Snapshots`, `publish_event`, `publish_response` | |
 | Device / group `set` / `get` | `crates/api/src/requests/mod.rs`: `set_get` → `App::set_on` / `get_on` / `set_group` / `get_group` | |
 | `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `crates/app/src/config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
-| Settings that are `true` / `false` or an object | `crates/app/src/config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
 | A `configuration.yaml` of an older version (zigbee2mqtt's settings migration) | `crates/app/src/config/migration/`: `migrate_if_necessary`, the steps as data in `steps.rs` | |
 | Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `crates/app/src/config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
 | Settings liveness: read a setting where it is used, so a change applies right away | `App::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `ExtensionCx::settings()` in extensions, `config.settings()` under the lock; never a copy taken at spawn | |

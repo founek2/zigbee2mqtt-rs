@@ -24,7 +24,7 @@ impl Config {
             m.remove("password");
         }
         config["ota"] = serde_json::to_value(&self.settings.ota).unwrap_or_default();
-        // `availability: true` is shown with its defaults
+        // the availability settings in effect, with their defaults
         config["availability"] =
             serde_json::to_value(&self.settings.availability).unwrap_or_default();
         match config.get_mut("frontend") {

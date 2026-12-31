@@ -112,9 +112,8 @@ Starting and stopping:
   `Z2M_ONBOARD_*` and `Z2M_WATCHDOG` variables have no effect; let a supervisor restart the program.
 * The settings are checked at start and in `bridge/request/options` against zigbee2mqtt's schema, with ajv's
   messages. The differences: `mqtt.server` isn't required when `mqtt.enabled` is `false`, the keys of
-  `advanced.log_namespaced_levels` aren't checked (they are zigbee2mqtt-rs's module paths), `availability` and
-  `frontend` may still be `true` / `false`, and the errors within one section come in the order of the settings
-  reference rather than the schema's.
+  `advanced.log_namespaced_levels` aren't checked (they are zigbee2mqtt-rs's module paths), and the errors within
+  one section come in the order of the settings reference rather than the schema's.
 * A line of `database.db` that can't be read stops the start with the file and line number. zigbee-herdsman
   skips the line.
 * A lost coordinator ends the program with exit code 1 (zigbee2mqtt: 2).

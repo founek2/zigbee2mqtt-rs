@@ -61,7 +61,7 @@ async fn started(app: &Arc<App>) -> (Extensions, Events) {
 
 #[tokio::test(start_paused = true)]
 async fn group_availability_follows_members() {
-    let yaml = "homeassistant: false\navailability: true\ngroups:\n  '1':\n    friendly_name: Plugs\n  '2':\n    friendly_name: Empty\n";
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\ngroups:\n  '1':\n    friendly_name: Plugs\n  '2':\n    friendly_name: Empty\n";
     let records = [
         sensor(PLUG, 2),
         sensor(PLUG2, 3),
@@ -96,7 +96,7 @@ async fn group_availability_follows_members() {
 /// its groups follow.
 #[tokio::test(start_paused = true)]
 async fn a_passive_device_goes_offline_after_its_timeout() {
-    let yaml = "homeassistant: false\navailability:\n  enabled: true\n  passive:\n    timeout: 1\ngroups:\n  '1':\n    friendly_name: Sensors\n";
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n  passive:\n    timeout: 1\ngroups:\n  '1':\n    friendly_name: Sensors\n";
     let app = controller_with(
         "availability-passive",
         yaml,
@@ -126,7 +126,7 @@ async fn a_passive_device_goes_offline_after_its_timeout() {
 async fn nothing_is_emitted_before_the_start() {
     let app = controller_with(
         "availability-start",
-        "homeassistant: false\navailability: true\n",
+        "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n",
         &[sensor(PLUG, 2)],
     );
     let mut events = app.subscribe("test");
@@ -146,7 +146,7 @@ async fn nothing_is_emitted_before_the_start() {
 /// coordinator here) marks it offline.
 #[tokio::test(start_paused = true)]
 async fn a_failed_ping_marks_an_active_device_offline() {
-    let yaml = "homeassistant: false\navailability:\n  enabled: true\n  active:\n    timeout: 1\n    max_jitter: 0\n";
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n  active:\n    timeout: 1\n    max_jitter: 0\n";
     let mut plug = sensor(PLUG, 2);
     plug["type"] = json!("Router");
     plug["powerSource"] = json!("Mains (single phase)");
@@ -169,7 +169,7 @@ async fn a_failed_ping_marks_an_active_device_offline() {
 /// the old `online` and publishes nothing: a deliberate difference.
 #[tokio::test(start_paused = true)]
 async fn a_removed_device_is_published_again_when_paired_again() {
-    let yaml = "homeassistant: false\navailability: true\n";
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n";
     let app = controller_with("availability-removed", yaml, &[sensor(PLUG, 2)]);
     seen(&app, PLUG, 0);
     let mut events = app.subscribe("test");
@@ -195,7 +195,7 @@ async fn a_removed_device_is_published_again_when_paired_again() {
 /// a reconnect, so a device paired again starts afresh.
 #[tokio::test(start_paused = true)]
 async fn a_device_that_leaves_loses_its_pending_state_read() {
-    let yaml = "homeassistant: false\navailability: true\n";
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n";
     let app = controller_with("availability-left", yaml, &[sensor(PLUG, 2)]);
     let (cx, _) = extension(&app, "availability");
     let (mut tracker, _timeouts) = Tracker::new(cx);

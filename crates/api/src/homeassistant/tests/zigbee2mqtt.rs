@@ -122,7 +122,7 @@ async fn assert_matches_zigbee2mqtt(
 ) {
     let mut records: Vec<String> = devices.iter().map(device_record).collect();
     let mut config = String::from(
-        "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\nfrontend:\n  url: http://z2m.local\ngroups:\n",
+        "homeassistant:\n  enabled: true\nmqtt:\n  enabled: false\navailability:\n  enabled: true\nadvanced:\n  last_seen: ISO_8601\nfrontend:\n  url: http://z2m.local\ngroups:\n",
     );
     for (id, name, members) in groups {
         config.push_str(&format!("  '{id}':\n    friendly_name: {name}\n"));

@@ -225,7 +225,7 @@ mod tests {
         /// A publisher on its own event channel (nothing is published at start).
         fn new(name: &str) -> Self {
             let (bridge, bus, dir) =
-                super::super::test_support::test_bridge(name, "homeassistant: false\n");
+                super::super::test_support::test_bridge(name, "homeassistant:\n  enabled: false\n");
             let rx = bus.subscribe();
             let events = EventHub::default();
             bridge.spawn_publisher(events.subscribe("bridge"));
@@ -398,7 +398,7 @@ mod tests {
     async fn group_options_publish_info() {
         let (bridge, bus, dir) = super::super::test_support::test_bridge(
             "coalesce-group-options",
-            "homeassistant: false\ngroups:\n  '1':\n    friendly_name: living\n    retain: true\n",
+            "homeassistant:\n  enabled: false\ngroups:\n  '1':\n    friendly_name: living\n    retain: true\n",
         );
         bridge.spawn_publisher(bridge.app.subscribe("bridge"));
         let mut rx = bus.subscribe();
@@ -419,8 +419,10 @@ mod tests {
     /// by the caller.
     #[tokio::test(start_paused = true)]
     async fn without_a_publisher_the_caller_publishes() {
-        let (bridge, bus, dir) =
-            super::super::test_support::test_bridge("coalesce-direct", "homeassistant: false\n");
+        let (bridge, bus, dir) = super::super::test_support::test_bridge(
+            "coalesce-direct",
+            "homeassistant:\n  enabled: false\n",
+        );
         let mut rx = bus.subscribe();
         bridge.mark(Snapshots::GROUPS);
         bridge

@@ -129,8 +129,11 @@ mod tests {
             "modelId": "SP-120", "epList": [1], "endpoints": {}, "interviewCompleted": true,
             "meta": {}
         });
-        let (bridge, bus, dir) =
-            test_bridge_external("converters", "homeassistant: false\n", &[record]);
+        let (bridge, bus, dir) = test_bridge_external(
+            "converters",
+            "homeassistant:\n  enabled: false\n",
+            &[record],
+        );
         let mut rx = bus.subscribe();
         let zigbee = bridge.app.zigbee().clone();
         let source = || {

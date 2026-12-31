@@ -236,7 +236,11 @@ mod tests {
         let dir = super::super::test_support::test_dir("lost-database");
         let (yaml, db_path) = (dir.join("configuration.yaml"), dir.join("database.db"));
         let devices = "devices:\n  '0x00158d0001234567':\n    friendly_name: lamp\n";
-        std::fs::write(&yaml, format!("homeassistant: false\n{devices}")).unwrap();
+        std::fs::write(
+            &yaml,
+            format!("homeassistant:\n  enabled: false\n{devices}"),
+        )
+        .unwrap();
         let config = Config::load(&yaml).unwrap();
         let missing = Database::load(&db_path).unwrap();
         assert_eq!(
@@ -248,7 +252,7 @@ mod tests {
         let empty = Database::load(&db_path).unwrap();
         let message = lost_database(&db_path, &empty, &config).expect("reported");
         assert!(message.contains("configuration.yaml lists 1"), "{message}");
-        std::fs::write(&yaml, "homeassistant: false\n").unwrap();
+        std::fs::write(&yaml, "homeassistant:\n  enabled: false\n").unwrap();
         let unconfigured = Config::load(&yaml).unwrap();
         assert_eq!(lost_database(&db_path, &empty, &unconfigured), None);
         let _ = std::fs::remove_dir_all(dir);
@@ -258,7 +262,7 @@ mod tests {
     const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);
 
     fn controller(dir: &std::path::Path) -> Arc<App> {
-        controller_with(dir, "homeassistant: false\n")
+        controller_with(dir, "homeassistant:\n  enabled: false\n")
     }
 
     fn controller_with(dir: &std::path::Path, yaml: &str) -> Arc<App> {
@@ -329,7 +333,7 @@ mod tests {
         assert!(!dir.join("state.json").exists(), "never written");
         let _ = std::fs::remove_dir_all(&dir);
 
-        let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
+        let yaml = "homeassistant:\n  enabled: false\nadvanced:\n  cache_state_persistent: false\n";
         let c = controller_with(&dir, yaml);
         c.publish_state(Ieee(1), update.as_object().unwrap().clone());
         c.persist_all().await;
@@ -410,7 +414,7 @@ mod tests {
             let dir = std::env::temp_dir()
                 .join(format!("z2m-rs-persist-iv{seconds}-{}", std::process::id()));
             let yaml = format!(
-                "homeassistant: false\nadvanced:\n  cache_state_save_interval: {seconds}\n"
+                "homeassistant:\n  enabled: false\nadvanced:\n  cache_state_save_interval: {seconds}\n"
             );
             let c = controller_with(&dir, &yaml);
             let update = serde_json::json!({"state": "ON"});
