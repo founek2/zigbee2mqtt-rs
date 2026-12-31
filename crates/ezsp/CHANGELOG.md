@@ -30,6 +30,9 @@ project "implemented" and "seen to work on a device" are different claims.
 
 ### Changed
 
+- `Callback::TrustCenterJoin::decision` is a `JoinDecision` (`EmberJoinDecision`, with
+  `DENY_JOIN` and the other values of `zigbee-herdsman`) instead of a `u8`. **Not yet verified
+  on hardware** (a denied join).
 - A link that fails stays failed, as in `zigbee-herdsman`'s `ash.ts`: once connected, an
   RSTACK (the NCP reset on its own) is `AshError::NcpReset` and an ERROR frame
   `AshError::NcpError`, both worded as `zigbee-herdsman` logs them, and six expiries of the

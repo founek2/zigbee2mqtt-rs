@@ -110,12 +110,18 @@ impl Mesh {
         let Some(device) = self.devices.get(&ieee) else {
             return;
         };
-        if self.joined.contains_key(&ieee) || !self.admits(device) {
+        if !self.up || self.joined.contains_key(&ieee) {
             return;
         }
         let Some(parent) = self.entrance(device) else {
             return;
         };
+        if !self.admits(device) {
+            if !self.allow_joins {
+                self.deny(ieee, parent);
+            }
+            return;
+        }
         let nwk = self.assign_nwk();
         let joined = Joined {
             nwk,
@@ -129,6 +135,18 @@ impl Mesh {
         self.joined.insert(ieee, joined);
         tracing::info!(%ieee, nwk = format!("{nwk:#06x}"), "sim: device joined");
         self.announce_join(ieee, false);
+    }
+
+    /// The trust center's policy refuses `ieee`, which reached the network through `parent`
+    /// (`None`: the coordinator): the host hears of it, and the device stays out.
+    fn deny(&mut self, ieee: Ieee, parent: Option<Ieee>) {
+        let event = MeshEvent::Denied {
+            nwk: self.next_nwk,
+            ieee,
+            parent: parent.and_then(|p| self.nwk_of(p)).unwrap_or(0),
+        };
+        tracing::info!(%ieee, "sim: the trust center denied the join");
+        self.tell(Duration::ZERO, HostEvent::Mesh(event));
     }
 
     /// The host hears of a join, then of the device's announce.

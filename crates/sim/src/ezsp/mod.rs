@@ -121,6 +121,13 @@ impl EzspFront {
         let v = ProtocolVersion(self.protocol);
         match event {
             joined @ MeshEvent::Joined { .. } => joined_callbacks(joined),
+            MeshEvent::Denied { nwk, ieee, parent } => vec![Callback::TrustCenterJoin {
+                node_id: nwk,
+                ieee,
+                status: ids::device_update::UNSECURED_JOIN,
+                decision: ids::join_decision::DENY_JOIN,
+                parent,
+            }],
             MeshEvent::Left { nwk, ieee } => vec![Callback::TrustCenterJoin {
                 node_id: nwk,
                 ieee,

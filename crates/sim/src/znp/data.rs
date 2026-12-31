@@ -122,7 +122,8 @@ impl ZnpFront {
                 endpoint,
                 trans_id,
             }],
-            MeshEvent::Sent { .. } => Vec::new(),
+            // Z-Stack reports no refused join
+            MeshEvent::Sent { .. } | MeshEvent::Denied { .. } => Vec::new(),
         }
     }
 

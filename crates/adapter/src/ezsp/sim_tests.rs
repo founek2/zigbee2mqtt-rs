@@ -246,6 +246,30 @@ async fn permit_join_through_the_coordinator_opens_only_the_coordinator() {
     .await;
 }
 
+/// herdsman `onTrustCenterJoin`: a device the trust center denies (it reached the network
+/// through a router still open, after joining closed on the coordinator and the policy went back
+/// to rejoins only) is no joined device.
+#[tokio::test]
+async fn a_join_the_trust_center_denied_is_not_reported() {
+    const NEWCOMER: u64 = 0x0012_4b00_0000_0a02;
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (a, mut events) = start(&sim, network(), &backup_path(&temp_dir("denied"))).await;
+    joined(&a, &sim, PLUG).await;
+    // the broadcast reaches the routers already in the network
+    a.permit_join(60, JoinScope::Network).await.unwrap();
+    assert_eq!(sim.snapshot().open_routers, [SimIeee(PLUG)]);
+    a.permit_join(0, JoinScope::Coordinator).await.unwrap();
+    assert!(!sim.snapshot().permit_join);
+    while events.try_recv().is_ok() {}
+
+    sim.add_device(SimDevice::plug(SimIeee(NEWCOMER)));
+    let newcomer = |e: &AdapterEvent| matches!(e, AdapterEvent::DeviceJoined { ieee, .. } if ieee.0 == NEWCOMER);
+    let reported = next_message(&mut events, Duration::from_millis(500), newcomer).await;
+    assert!(reported.is_none(), "{reported:?}");
+    let joined = sim.snapshot().joined;
+    assert!(!joined.iter().any(|(i, _)| i.0 == NEWCOMER), "{joined:?}");
+}
+
 const PLUG: u64 = 0x0012_4b00_0000_0001;
 const ON_OFF: u16 = 0x0006;
 

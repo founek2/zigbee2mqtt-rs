@@ -103,6 +103,13 @@ pub(crate) enum MeshEvent {
         /// It came back with the network key it has.
         rejoin: bool,
     },
+    /// The trust center's policy refused a device that reached the network through `parent`
+    /// (0: the coordinator).
+    Denied {
+        nwk: NodeId,
+        ieee: Ieee,
+        parent: NodeId,
+    },
     /// A device left.
     Left { nwk: NodeId, ieee: Ieee },
     /// A frame reached the coordinator.

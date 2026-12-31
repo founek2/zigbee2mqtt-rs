@@ -14,7 +14,7 @@ use crate::ezsp::error::EzspError;
 use crate::ezsp::frame::FrameId;
 use crate::ezsp::version::ProtocolVersion;
 use crate::types::aps::ApsFrame;
-use crate::types::network::{DeviceUpdate, Eui64, NodeId};
+use crate::types::network::{DeviceUpdate, Eui64, JoinDecision, NodeId};
 use crate::types::status::SlStatus;
 
 mod green_power;
@@ -54,7 +54,7 @@ pub enum Callback {
         /// What happened: arrival, rejoin, or departure.
         device_update: DeviceUpdate,
         /// What the trust centre decided.
-        decision: u8,
+        decision: JoinDecision,
         /// The parent it joined through.
         parent_node_id: NodeId,
     },
@@ -195,7 +195,7 @@ impl Callback {
                 node_id: NodeId::decode(&mut input)?,
                 eui64: Eui64::decode(&mut input)?,
                 device_update: DeviceUpdate(input.u8()?),
-                decision: input.u8()?,
+                decision: JoinDecision(input.u8()?),
                 parent_node_id: NodeId::decode(&mut input)?,
             }),
             FrameId::MESSAGE_SENT_HANDLER => {
@@ -373,7 +373,7 @@ mod tests {
                 node_id: NodeId(25287),
                 eui64: Eui64::new(0xa4c1_3814_2d62_ffff),
                 device_update: DeviceUpdate::STANDARD_SECURITY_SECURED_REJOIN,
-                decision: 0,
+                decision: JoinDecision::USE_PRECONFIGURED_KEY,
                 parent_node_id: NodeId::COORDINATOR,
             }
         );

@@ -577,7 +577,14 @@ known device that rejoins is asked to leave.
 
 ### X4. EmberZNet: a join the trust center denied is reported as a join
 
-- [ ] not started
+- [x] fix(ezsp): a join the trust center denied is no longer reported as a join
+
+  `TrustCenterJoin::decision` is a typed `JoinDecision`; the actor logs herdsman's warning for
+  `DENY_JOIN` instead of a `DeviceJoined`. The simulated NCP reports a denied join for a device
+  that comes in through a router still open while the policy allows rejoins only (as after
+  joining closed on the coordinator), and keeps it out. herdsman's manufacturer code workaround
+  for some joining devices (`WORKAROUND_JOIN_MANUF_IEEE_PREFIX_TO_CODE`) is still missing; it
+  isn't part of this item.
 
 **Problem.** The `TrustCenterJoin` handler ignores the policy decision
 ([actor.rs:420-435](../../crates/adapter/src/ezsp/actor.rs)); the callback carries it

@@ -469,6 +469,25 @@ impl DeviceUpdate {
     pub const STANDARD_SECURITY_UNSECURED_REJOIN: Self = Self(3);
 }
 
+/// `EmberJoinDecision`: what the trust centre decided about a joining device, as a
+/// `trustCenterJoinHandler` reports it. Values from `zigbee-herdsman` (and `EmberZNet`'s
+/// `ember-types.h`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct JoinDecision(pub u8);
+
+impl JoinDecision {
+    /// The device is sent the network key encrypted with the preconfigured link key.
+    pub const USE_PRECONFIGURED_KEY: Self = Self(0);
+    /// The device is sent the network key in the clear.
+    pub const SEND_KEY_IN_THE_CLEAR: Self = Self(1);
+    /// The device is refused: it doesn't get the network key.
+    pub const DENY_JOIN: Self = Self(2);
+    /// Nothing is sent (a secured rejoin, a device leaving).
+    pub const NO_ACTION: Self = Self(3);
+    /// Only rejoins are allowed.
+    pub const ALLOW_REJOINS_ONLY: Self = Self(4);
+}
+
 /// What the stack is doing, from `networkState`.
 ///
 /// Not a status code: this is an `EmberNetworkStatus`, a small enumeration that

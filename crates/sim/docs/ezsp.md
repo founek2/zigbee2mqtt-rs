@@ -64,6 +64,10 @@ The host hears, in order:
 4. `incomingMessageHandler` with the device's announce.
 
 A device that comes back is a "secured rejoin" in the first callback. One that leaves is "device left".
+A device that gets in through an open router while the trust center policy doesn't allow joins (herdsman
+puts it back to rejoins only when joining closes, a router may stay open longer) is refused: the host
+hears a `trustCenterJoinHandler` with the decision "deny join" (2), and the device stays out. A wrong
+install code key is refused silently: the trust center doesn't know.
 
 ## Messages
 

@@ -230,3 +230,28 @@ async fn an_ncp_that_acknowledges_nothing_disconnects() {
         "{event:?}"
     );
 }
+
+/// herdsman `onTrustCenterJoin`: `DENY_JOIN` (2) is no join, only a warning; any other
+/// decision is one, and `DEVICE_LEFT` is a leave whatever the decision.
+#[test]
+fn a_join_the_trust_center_denied_is_no_join() {
+    let ieee = Ieee(0xa4c1_3814_2d62_ffff);
+    let join = |device_update, decision| TrustCenterJoin {
+        nwk: 0x62c7,
+        ieee,
+        device_update: DeviceUpdate(device_update),
+        decision: JoinDecision(decision),
+        parent: 0x1a2b,
+    };
+    let joined = |e: Option<AdapterEvent>| matches!(e, Some(AdapterEvent::DeviceJoined { nwk: 0x62c7, ieee: i }) if i == ieee);
+    // STANDARD_SECURITY_UNSECURED_JOIN with USE_PRECONFIGURED_KEY, a rejoin with NO_ACTION
+    assert!(joined(join(1, 0).event()));
+    assert!(joined(join(0, 3).event()));
+    assert!(join(1, 2).event().is_none());
+    let left = join(2, 3).event();
+    assert!(matches!(left, Some(AdapterEvent::DeviceLeft { ieee: i }) if i == ieee));
+    assert_eq!(
+        join(1, 2).denied(),
+        "[TRUST CENTER] Device 25287:0xa4c138142d62ffff was denied joining via 6699."
+    );
+}

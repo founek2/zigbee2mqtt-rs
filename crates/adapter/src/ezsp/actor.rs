@@ -13,7 +13,7 @@ use rsezsp::ezsp::command::{
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
-use rsezsp::types::network::DeviceUpdate;
+use rsezsp::types::network::{DeviceUpdate, JoinDecision};
 use rsezsp::types::security::{SecurityKey, SecurityKeyType, SecurityManFlags};
 use rsezsp::{Eui64, EzspError, Ncp, NodeId};
 use tokio::sync::mpsc;
@@ -412,16 +412,19 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
             node_id,
             eui64,
             device_update,
-            ..
+            decision,
+            parent_node_id,
         } => {
-            let ieee = Ieee(eui64.raw());
-            if device_update == DeviceUpdate::DEVICE_LEFT {
-                AdapterEvent::DeviceLeft { ieee }
-            } else {
-                AdapterEvent::DeviceJoined {
-                    nwk: node_id.0,
-                    ieee,
-                }
+            let join = TrustCenterJoin {
+                nwk: node_id.0,
+                ieee: Ieee(eui64.raw()),
+                device_update,
+                decision,
+                parent: parent_node_id.0,
+            };
+            match join.event() {
+                Some(event) => event,
+                None => return,
             }
         }
         Callback::StackStatus { status } if status.is_network_down() => AdapterEvent::NetworkDown,
@@ -435,6 +438,42 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
         }
     };
     let _ = events.send(event).await;
+}
+
+/// A `trustCenterJoinHandler`.
+struct TrustCenterJoin {
+    nwk: u16,
+    ieee: Ieee,
+    device_update: DeviceUpdate,
+    decision: JoinDecision,
+    parent: u16,
+}
+
+impl TrustCenterJoin {
+    /// herdsman `onTrustCenterJoin`: a device that left, or one that joined unless the trust
+    /// center denied it (which is only logged).
+    fn event(&self) -> Option<AdapterEvent> {
+        let ieee = self.ieee;
+        if self.device_update == DeviceUpdate::DEVICE_LEFT {
+            return Some(AdapterEvent::DeviceLeft { ieee });
+        }
+        if self.decision == JoinDecision::DENY_JOIN {
+            tracing::warn!("{}", self.denied());
+            return None;
+        }
+        Some(AdapterEvent::DeviceJoined {
+            nwk: self.nwk,
+            ieee,
+        })
+    }
+
+    /// herdsman's warning for a denied join (the node ids in decimal).
+    fn denied(&self) -> String {
+        let TrustCenterJoin {
+            nwk, ieee, parent, ..
+        } = self;
+        format!("[TRUST CENTER] Device {nwk}:{ieee} was denied joining via {parent}.")
+    }
 }
 
 #[cfg(test)]
