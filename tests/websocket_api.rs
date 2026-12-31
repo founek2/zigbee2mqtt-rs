@@ -643,6 +643,25 @@ async fn options_and_bindings() {
         json!({"data": {}, "status": "error",
                "error": "advanced/last_seen must be equal to one of the allowed values"})
     );
+    // values out of the schema's ranges and patterns: the first error in the schema's order
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"channel": 99, "pan_id": 70000},
+                           "mqtt": {"keepalive": 2, "version": 5},
+                           "frontend": {"base_url": "x"}}}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {}, "status": "error",
+               "error": "frontend/base_url must match pattern \"^\\/.*\""})
+    );
+    let file = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
+    assert!(
+        !file.contains("base_url") && !file.contains("channel: 99"),
+        "{file}"
+    );
     // the frontend serves the files of `package_dir` without the token: only the file sets it
     let r = request(
         &mut ws,

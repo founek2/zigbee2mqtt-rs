@@ -51,6 +51,7 @@ Contents:
 | D2 | A section given as an object without `enabled` (`frontend: {port: 8080}`): keep "enabled" (zigbee2mqtt 1.x), or follow zigbee2mqtt 2.x (disabled)? | Follow 2.x. It is a breaking change (`fix!`), and `examples/configuration.yaml` relies on the old meaning | X7 |
 | D3 | A 1.x `configuration.yaml` (no `version`): port zigbee2mqtt's migration, or refuse to start with a message? | Port the migration. Refusing is the smaller first step and already closes the open join policy | X8 |
 | D4 | Schema ranges: validate with a JSON schema crate against `assets/`' schema at run time, or with attributes on the settings structs, checked against the schema in a test? | Attributes and a test, like `RequiresRestart` | X9 |
+|  | **Decided 2026-12-31: derive attributes of the `validator` crate on the settings structs; `SettingsDoc` documents them, and a test checks them against zigbee2mqtt's schema.** |  |  |
 | D5 | The incoming packet limit of MQTT 3.1.1 (10 MiB today, none in zigbee2mqtt) | Raise it to the protocol's maximum, keep the outgoing check | X11 |
 | D6 | After an OTA update zigbee2mqtt interviews the device again; zigbee2mqtt-rs only configures it, on purpose (a sleeping device fails the interview). Keep? | Keep, it is documented as a difference. Listed here only because the comment in `crates/app/src/ota/session.rs:405` says zigbee2mqtt doesn't re-interview, which is wrong for 2.14.4: correct the comment | none |
 
@@ -676,7 +677,19 @@ key a migration would move, naming the key.
 
 ### X9. Settings aren't checked against the schema
 
-- [ ] not started, needs D4
+- [x] fix(config): settings are checked against zigbee2mqtt's schema at start and in bridge/request/options
+
+  Ranges and patterns are `validator` attributes on the settings structs (`config/schema.rs`
+  holds the custom checks: `pan_id`'s `oneOf`, `base_url`, `adapter`, the `devices` / `groups`
+  keys), worded as ajv words them. `SettingsDoc` reads the ranges into the settings reference,
+  and `reference/tests.rs` compares them with the schema's. At start `Config::validate` reports
+  every schema error and the required keys, then (as zigbee2mqtt, only when the schema holds)
+  duplicate names, `validateFriendlyName`, icons and MQTT retention; `apply_options` answers the
+  first error, required keys left out, and writes nothing. The websocket server always nests
+  under a path starting with `/`. Point 2's keepalive was already mapped (`v5_keep_alive`).
+  Left as differences (compatibility.md): `mqtt.server` isn't required with `mqtt.enabled:
+  false`, `log_namespaced_levels` keys aren't checked, booleans for `availability` / `frontend`
+  stay accepted (X7), and the errors within a section follow the settings reference's order.
 
 **Problem.** Settings are typed structs without ranges, required keys or patterns, at start and
 in `bridge/request/options` ([config/mod.rs:477-588](../../crates/app/src/config/mod.rs)).

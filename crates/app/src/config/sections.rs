@@ -5,6 +5,7 @@
 //! (`#[derive(SettingsDoc)]`): they are written for users.
 
 use serde::{Deserialize, Serialize};
+use validator::Validate;
 use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 /// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
@@ -18,11 +19,13 @@ use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc}
     RequiresRestart,
     FileOnly,
     SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 pub struct HealthSettings {
     /// Minutes between two `bridge/health` messages (process, MQTT and device statistics).
     #[restart]
+    #[validate(range(min = 1.0))]
     pub interval: f64,
     /// Starts the message counters of `bridge/health` from 0 after each message.
     pub reset_on_check: bool,
@@ -90,11 +93,13 @@ impl Default for HomeAssistantSettings {
     RequiresRestart,
     FileOnly,
     SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 pub struct OtaSettings {
     /// Minutes before a device that asks for an update is checked again (with
     /// `disable_automatic_update_check: false`).
+    #[validate(range(min = 1.0))]
     pub update_check_interval: f64,
     /// `false`: a device that asks the coordinator for a new firmware triggers an update check
     /// (the update itself still runs only on request).
@@ -108,11 +113,14 @@ pub struct OtaSettings {
     #[restart]
     pub zigbee_ota_override_index_location: Option<String>,
     /// Milliseconds an update waits for the device's next block request before it fails.
+    #[validate(range(min = 10_000, max = 2_147_483_647))]
     pub image_block_request_timeout: u64,
     /// Milliseconds between the device's block request and the answer: a larger value slows
     /// the update down and leaves the network more room.
+    #[validate(range(min = 50))]
     pub image_block_response_delay: u64,
     /// The size of an image block in bytes, unless the device asks for less.
+    #[validate(range(min = 10, max = 100))]
     pub default_maximum_data_size: u8,
 }
 
@@ -141,6 +149,7 @@ impl Default for OtaSettings {
     RequiresRestart,
     FileOnly,
     SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 #[restart]
@@ -150,8 +159,10 @@ pub struct AvailabilitySettings {
     /// object with its own timeouts) overrides it.
     pub enabled: bool,
     /// Devices that are always awake (routers, mains powered).
+    #[validate(nested)]
     pub active: ActiveAvailability,
     /// Devices that sleep (battery powered end devices).
+    #[validate(nested)]
     pub passive: PassiveAvailability,
 }
 
@@ -166,19 +177,23 @@ pub struct AvailabilitySettings {
     RequiresRestart,
     FileOnly,
     SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 pub struct ActiveAvailability {
     /// Minutes without a message after which the device is pinged; it is offline when the
     /// ping fails.
+    #[validate(range(min = 1.0))]
     pub timeout: f64,
     /// Up to this many milliseconds are added to each device's ping delay, so pings don't all
     /// go out at once.
+    #[validate(range(min = 1000.0))]
     pub max_jitter: f64,
     /// Waits longer before pinging a device again after each failed ping.
     pub backoff: bool,
     /// With `backoff`: pinging an offline device stops once its delay has grown this many
     /// times, until it sends a message again; `0` never stops.
+    #[validate(range(min = 0.0))]
     pub pause_on_backoff_gt: f64,
 }
 
@@ -204,11 +219,13 @@ impl Default for ActiveAvailability {
     RequiresRestart,
     FileOnly,
     SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 pub struct PassiveAvailability {
     /// Minutes without a message after which the device is offline (sleeping devices can't be
     /// pinged).
+    #[validate(range(min = 1.0))]
     pub timeout: f64,
 }
 

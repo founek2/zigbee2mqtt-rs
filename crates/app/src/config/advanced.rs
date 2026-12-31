@@ -7,11 +7,14 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
+use validator::Validate;
 use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 use super::{LastSeen, LogLevel, LogOutput, Output, SyslogSettings};
 
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
+#[derive(
+    Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc, Validate,
+)]
 #[serde(default)]
 #[restart(keys("log_console_json", "adapter_delay", "timestamp_format"))]
 #[settings_doc(unsupported(
@@ -26,6 +29,7 @@ pub struct AdvancedSettings {
     /// every device has to be paired again.
     #[restart]
     #[settings_doc(kind = "number or `GENERATE`")]
+    #[validate(custom(function = "super::schema::pan_id"))]
     pub pan_id: Json,
     /// The network's extended PAN ID: 8 numbers, or `GENERATE` (see `pan_id`).
     #[restart]
@@ -40,6 +44,7 @@ pub struct AdvancedSettings {
     /// The Zigbee channel, 11 to 26. A change forms a new network (every device has to be
     /// paired again); channels 15, 20 and 25 overlap least with Wi-Fi.
     #[restart]
+    #[validate(range(min = 11, max = 26))]
     pub channel: u8,
     /// Adds `last_seen` to every device state message: `ISO_8601` (UTC), `ISO_8601_local`
     /// (local time with its offset) or `epoch` (milliseconds); `disable` leaves it out.
@@ -89,6 +94,7 @@ pub struct AdvancedSettings {
     pub log_symlink_current: bool,
     /// How many log directories are kept (5 to 1000): older ones are removed at start. Only
     /// when `log_directory` contains `%TIMESTAMP%`.
+    #[validate(range(min = 5, max = 1000))]
     pub log_directories_to_keep: u32,
     /// Where the `syslog` output sends the log; `null` and `{}` both use the defaults. Its
     /// variable takes the whole object as JSON (`{"host": "192.168.1.2"}`).
@@ -99,9 +105,11 @@ pub struct AdvancedSettings {
     /// response comes; requests to one device run one at a time, in order. Not set: 16 (2 on
     /// Z-Stack older than 3.x.0), as in zigbee-herdsman.
     #[restart]
+    #[validate(range(min = 1, max = 64))]
     pub adapter_concurrent: Option<u8>,
     /// The coordinator's transmit power in dBm, set at start. Not set: the adapter's default.
     #[restart]
+    #[validate(range(min = -128, max = 127))]
     pub transmit_power: Option<i8>,
     /// A state message carries every known property of the device or group, not only those of
     /// the update. `false`: only the update's (the last state is still kept, for converters and

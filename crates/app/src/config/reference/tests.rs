@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::json;
 
@@ -190,4 +190,50 @@ fn the_reference_covers_zigbee2mqtt_s_schema() {
         not_theirs.is_empty(),
         "not in zigbee2mqtt's schema, mark them #[settings_doc(own)]: {not_theirs:?}"
     );
+}
+
+/// The `minimum` / `maximum` of each setting of a JSON schema node (as [`schema_paths`]).
+fn schema_ranges(node: &Json, path: &str, out: &mut BTreeMap<String, (Json, Json)>) {
+    let Some(Json::Object(properties)) = node.get("properties") else {
+        return;
+    };
+    for (key, child) in properties {
+        let child_path = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        let (min, max) = (child.get("minimum"), child.get("maximum"));
+        if min.is_some() || max.is_some() {
+            let value = |v: Option<&Json>| v.cloned().unwrap_or(Json::Null);
+            out.insert(child_path.clone(), (value(min), value(max)));
+        }
+        schema_ranges(child, &child_path, out);
+    }
+}
+
+/// The ranges of `#[validate(range(..))]`, which the reference shows, are zigbee2mqtt's.
+#[test]
+fn the_ranges_are_zigbee2mqtt_s() {
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/settings.schema.json"
+    );
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return;
+    };
+    let schema: Json = serde_json::from_str(&text).unwrap();
+    let mut theirs = BTreeMap::new();
+    schema_ranges(&schema, "", &mut theirs);
+    // read but without effect, so not checked
+    theirs.remove("advanced.adapter_delay");
+    let value = |v: &Option<Json>| v.clone().unwrap_or(Json::Null);
+    let ours: BTreeMap<String, (Json, Json)> = settings_reference()
+        .into_iter()
+        .filter(|s| s.minimum.is_some() || s.maximum.is_some())
+        .map(|s| (s.path.clone(), (value(&s.minimum), value(&s.maximum))))
+        .collect();
+    assert_eq!(ours, theirs);
+    let s = setting("advanced.channel");
+    assert_eq!((s.minimum, s.maximum), (Some(json!(11)), Some(json!(26))));
 }

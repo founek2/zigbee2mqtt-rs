@@ -82,6 +82,37 @@ fn env_skipped(attrs: &[syn::Attribute]) -> syn::Result<bool> {
     Ok(skip)
 }
 
+/// The limits of `#[validate(range(min = .., max = ..))]` (the `validator` crate's attribute,
+/// which checks them), for the reference; the attribute's other checks are left to it.
+fn range(attrs: &[syn::Attribute]) -> syn::Result<(Option<syn::Expr>, Option<syn::Expr>)> {
+    let (mut min, mut max) = (None, None);
+    for attr in attrs.iter().filter(|a| a.path().is_ident("validate")) {
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident("range") {
+                return meta.parse_nested_meta(|limit| {
+                    let value: syn::Expr = limit.value()?.parse()?;
+                    if limit.path.is_ident("min") {
+                        min = Some(value);
+                    } else if limit.path.is_ident("max") {
+                        max = Some(value);
+                    }
+                    Ok(())
+                });
+            }
+            // another check (`nested`, `custom(..)`): skip its arguments
+            if meta.input.peek(syn::token::Paren) {
+                let content;
+                syn::parenthesized!(content in meta.input);
+                content.parse::<proc_macro2::TokenStream>()?;
+            } else if meta.input.peek(syn::Token![=]) {
+                meta.value()?.parse::<syn::Expr>()?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok((min, max))
+}
+
 /// `#[settings_doc(unsupported("a", "b"))]` on the struct: settings of zigbee2mqtt's schema that
 /// zigbee2mqtt-rs reads but doesn't act on.
 fn unsupported(attrs: &[syn::Attribute]) -> syn::Result<Vec<String>> {
@@ -133,6 +164,17 @@ pub(crate) fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStrea
             Some(entry) => quote! { field.entry(#entry); },
             None => quote! {},
         };
+        let limit = |v: Option<syn::Expr>| match v {
+            Some(v) => quote! { ::std::option::Option::Some((#v) as f64) },
+            None => quote! { ::std::option::Option::None },
+        };
+        let range = match range(&field.attrs)? {
+            (None, None) => quote! {},
+            (min, max) => {
+                let (min, max) = (limit(min), limit(max));
+                quote! { field.range(#min, #max); }
+            }
+        };
         pushes.push(quote! {
             let mut field = crate::config::DocField::new::<#ty>(
                 #key, #doc, &defaults.#ident, #env, #own,
@@ -141,6 +183,7 @@ pub(crate) fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStrea
             #default
             #env_json
             #entry
+            #range
             fields.push(field);
         });
     }

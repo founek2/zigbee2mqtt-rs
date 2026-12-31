@@ -240,7 +240,8 @@ impl Built {
         let mqtt = (config.settings().mqtt.enabled)
             .then(|| mqtt::Mqtt::new(config.settings().mqtt.clone(), bus.clone()))
             .transpose()?;
-        config.check_mqtt_retention()?;
+        // zigbee2mqtt `settings.validate()`: the schema, friendly names, icons, retention
+        config.validate()?;
         // zigbee2mqtt's homeassistant extension constructor
         if config.settings().homeassistant.enabled
             && config.settings().advanced.output == app::config::Output::Attribute

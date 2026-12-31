@@ -50,7 +50,7 @@ pub async fn serve_frontend(
         ping_interval: ping_interval(settings.websocket_ping_interval),
         stop: stop.clone(),
     };
-    let base = settings.base_url.trim_end_matches('/').to_string();
+    let base = base_path(&settings.base_url);
     let api = Router::new()
         .route("/api", get(ws_handler))
         .with_state(state);
@@ -216,6 +216,17 @@ fn initial_frames(state: &WsState) -> Vec<String> {
     frames
 }
 
+/// The path everything is nested under: `base_url` without its trailing `/`, empty for `/`.
+/// The settings refuse a `base_url` without its leading `/` (zigbee2mqtt's schema); one that
+/// gets here all the same gets it, so axum's `Router::nest` doesn't panic.
+fn base_path(base_url: &str) -> String {
+    match base_url.trim_end_matches('/') {
+        "" => String::new(),
+        base if base.starts_with('/') => base.to_owned(),
+        base => format!("/{base}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,5 +237,15 @@ mod tests {
         assert_eq!(ping_interval(0.5), Some(Duration::from_millis(500)));
         assert_eq!(ping_interval(0.0), None);
         assert_eq!(ping_interval(-1.0), None);
+    }
+
+    #[test]
+    fn the_base_path_always_starts_with_a_slash() {
+        assert_eq!(base_path("/"), "");
+        assert_eq!(base_path("/zigbee2mqtt/"), "/zigbee2mqtt");
+        // refused by the settings; nesting under it mustn't panic
+        assert_eq!(base_path("x"), "/x");
+        let _ =
+            Router::<()>::new().nest(&base_path("x"), Router::new().route("/", get(|| async {})));
     }
 }

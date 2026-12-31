@@ -25,6 +25,7 @@ mod network;
 mod reference;
 mod refs;
 mod restart;
+mod schema;
 mod sections;
 mod settings;
 mod values;
@@ -54,35 +55,38 @@ pub use values::{LastSeen, LogLevel, LogOutput, Output};
 
 /// zigbee2mqtt `validateFriendlyName`.
 pub fn validate_friendly_name(name: &str) -> ConfigResult<()> {
+    match friendly_name_errors(name).into_iter().next() {
+        Some(error) => Err(ConfigError::invalid(error)),
+        None => Ok(()),
+    }
+}
+
+/// zigbee2mqtt `utils.validateFriendlyName`: every rule `name` breaks.
+pub(crate) fn friendly_name_errors(name: &str) -> Vec<String> {
+    let mut errors = vec![];
     if name.is_empty() {
-        return Err(ConfigError::invalid(
-            "friendly_name must be at least 1 char long",
-        ));
+        errors.push("friendly_name must be at least 1 char long".to_owned());
     }
     if name.starts_with('/') || name.ends_with('/') {
-        return Err(ConfigError::invalid(
-            "friendly_name is not allowed to end or start with /",
-        ));
+        errors.push("friendly_name is not allowed to end or start with /".to_owned());
     }
     if name.chars().any(char::is_control) {
-        return Err(ConfigError::invalid(
-            "friendly_name is not allowed to contain control char",
-        ));
+        errors.push("friendly_name is not allowed to contain control char".to_owned());
     }
     if name
         .rsplit_once('/')
         .is_some_and(|(_, last)| last.chars().all(|c| c.is_ascii_digit()))
     {
-        return Err(ConfigError::invalid(format!(
+        errors.push(format!(
             "Friendly name cannot end with a \"/DIGIT\" ('{name}')"
-        )));
+        ));
     }
     if name.contains(['#', '+']) {
-        return Err(ConfigError::invalid(format!(
+        errors.push(format!(
             "MQTT wildcard (+ and #) not allowed in friendly_name ('{name}')"
-        )));
+        ));
     }
-    Ok(())
+    errors
 }
 
 /// The key of the entry of `devices` or `groups` that `id` stands for, as zigbee2mqtt's `getDevice`
@@ -277,7 +281,7 @@ impl Config {
 
     /// zigbee2mqtt `settings.validate`: a device's `retention` (MQTT message expiry) needs
     /// MQTT 5.
-    pub fn check_mqtt_retention(&self) -> ConfigResult<()> {
+    fn check_mqtt_retention(&self) -> ConfigResult<()> {
         if self.settings.mqtt.version == Some(5) {
             return Ok(());
         }
@@ -516,6 +520,9 @@ impl Config {
             );
             return Err(ConfigError::invalid(message));
         }
+        // zigbee2mqtt `apply`: the changed settings must match the schema, or nothing changes
+        let (candidate, _) = settings_of(&self.raw, &self.path, &self.env, &self.refs)?;
+        schema::first_error(&candidate)?;
         self.changed()?;
         Ok(self.restart_if_needed::<Settings>(changed))
     }

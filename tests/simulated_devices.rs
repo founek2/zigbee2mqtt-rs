@@ -478,8 +478,11 @@ async fn a_sleeping_device_gets_its_command_when_it_wakes() {
 /// coordinator does about an unanswered request is tested in `crates/zigbee/src/request/link/`.
 #[tokio::test]
 async fn availability_follows_the_device() {
-    // 0.005 minutes
-    let settings = "availability:\n  enabled: true\n  active:\n    timeout: 0.005\n    max_jitter: 0\n    backoff: false\n";
+    // 0.005 minutes, as a device option: the schema refuses less than a minute for the
+    // `availability` section, not for a device
+    let settings = "availability:\n  enabled: true\ndevices:\n  '0x00124b0000000002':\n    \
+                    friendly_name: '0x00124b0000000002'\n    availability:\n      timeout: 0.005\n      \
+                    max_jitter: 0\n      backoff: false\n";
     let ncp = SimNcp::Ezsp { protocol: 13 };
     let plug = vec![SimDevice::plug(PLUG)];
     let mut w = World::with("availability", ncp, plug, settings).await;

@@ -11,6 +11,10 @@ export interface Setting {
   kind: string
   doc: string
   default?: unknown
+  /** the lowest value allowed */
+  minimum?: number
+  /** the highest value allowed */
+  maximum?: number
   /** a change takes effect after a restart */
   restart: boolean
   /** the ZIGBEE2MQTT_CONFIG_* variable that overrides it */
@@ -60,6 +64,13 @@ function key(p: string): string {
 function facts(s: Setting): string {
   const parts = [`**Type:** ${s.kind}`]
   if (!s.path.endsWith('<option>')) parts.push(`**Default:** ${defaultValue(s)}`)
+  if (s.minimum !== undefined && s.maximum !== undefined) {
+    parts.push(`**Range:** ${code(String(s.minimum))} to ${code(String(s.maximum))}`)
+  } else if (s.minimum !== undefined) {
+    parts.push(`**Minimum:** ${code(String(s.minimum))}`)
+  } else if (s.maximum !== undefined) {
+    parts.push(`**Maximum:** ${code(String(s.maximum))}`)
+  }
   if (s.restart) parts.push('**Restart required**')
   if (s.env) parts.push(`**Variable:** ${code(s.env)}`)
   return parts.join(' · ')

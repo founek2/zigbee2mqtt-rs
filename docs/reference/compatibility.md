@@ -110,8 +110,11 @@ Starting and stopping:
 
 * There is no onboarding page: without a `configuration.yaml` zigbee2mqtt-rs exits with an error. The
   `Z2M_ONBOARD_*` and `Z2M_WATCHDOG` variables have no effect; let a supervisor restart the program.
-* Friendly names aren't checked at start. zigbee2mqtt doesn't start with two devices or groups of the same
-  name, a name it wouldn't accept in a rename, or a device icon outside `device_icons/`.
+* The settings are checked at start and in `bridge/request/options` against zigbee2mqtt's schema, with ajv's
+  messages. The differences: `mqtt.server` isn't required when `mqtt.enabled` is `false`, the keys of
+  `advanced.log_namespaced_levels` aren't checked (they are zigbee2mqtt-rs's module paths), `availability` and
+  `frontend` may still be `true` / `false`, and the errors within one section come in the order of the settings
+  reference rather than the schema's.
 * A line of `database.db` that can't be read stops the start with the file and line number. zigbee-herdsman
   skips the line.
 * A lost coordinator ends the program with exit code 1 (zigbee2mqtt: 2).

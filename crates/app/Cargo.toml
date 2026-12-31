@@ -45,6 +45,7 @@ ureq = { version = "3.5.2", default-features = false, features = [
     "rustls-no-provider",
     "rustls-webpki-roots",
 ] }
+validator = { workspace = true }
 zigbee = { workspace = true }
 zigbee2mqtt-rs-derive = { workspace = true }
 

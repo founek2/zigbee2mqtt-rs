@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value as Json};
+use validator::Validate;
 use zigbee2mqtt_rs_derive::{EnvOverride, FileOnly, RequiresRestart, SettingsDoc};
 
 use super::{
@@ -15,7 +16,9 @@ use adapter::{AdapterKind, SerialConfig};
 use protocol::types::Ieee;
 
 /// `mqtt` (zigbee2mqtt settings).
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
+#[derive(
+    Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc, Validate,
+)]
 #[serde(default)]
 pub struct MqttSettings {
     /// The topic every message is published under: device states on `<base_topic>/<name>`,
@@ -49,6 +52,7 @@ pub struct MqttSettings {
     pub version: Option<u8>,
     /// MQTT 5: the largest packet, in bytes, the broker may send.
     #[restart]
+    #[validate(range(min = 20, max = 268_435_456))]
     pub maximum_packet_size: u64,
     /// The CA certificate (a path) the broker's certificate is checked against, for
     /// `mqtts://`. Not set: the usual public CAs.
@@ -100,7 +104,15 @@ impl Default for MqttSettings {
 
 /// `serial` (zigbee2mqtt settings): the coordinator.
 #[derive(
-    Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, FileOnly, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Default,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 #[restart]
@@ -112,6 +124,7 @@ pub struct SerialSettings {
     /// The coordinator's firmware: `ember` (EmberZNet, e.g. Sonoff ZBDongle-E), `zstack`
     /// (Z-Stack, e.g. Sonoff ZBDongle-P, CC2652) or `deconz` (ConBee, RaspBee).
     #[settings_doc(default = "ember")]
+    #[validate(custom(function = "super::schema::adapter"))]
     pub adapter: Option<String>,
     /// The serial port's speed.
     #[settings_doc(default = "115200")]
@@ -141,7 +154,9 @@ impl SerialSettings {
 }
 
 /// `frontend` (zigbee2mqtt settings): the web UI and its WebSocket API.
-#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc)]
+#[derive(
+    Debug, Clone, Deserialize, EnvOverride, RequiresRestart, FileOnly, SettingsDoc, Validate,
+)]
 #[serde(default)]
 #[restart(keys("package", "ssl_cert", "ssl_key", "disable_ui_serving"))]
 #[settings_doc(unsupported(
@@ -168,6 +183,7 @@ pub struct FrontendSettings {
     pub auth_token: Option<String>,
     /// The path the web UI is served under, for a reverse proxy (`/zigbee2mqtt/`).
     #[restart]
+    #[validate(custom(function = "super::schema::base_url"))]
     pub base_url: String,
     /// The web UI's public URL, linked from Home Assistant's device pages.
     #[restart]
@@ -181,6 +197,7 @@ pub struct FrontendSettings {
     /// Seconds between WebSocket pings to the web UI; a client that didn't answer the previous
     /// ping is disconnected. `0` sends none.
     #[restart]
+    #[validate(range(min = 0.0))]
     pub websocket_ping_interval: f64,
 }
 
@@ -230,28 +247,43 @@ pub struct DeviceSettings {
 
 /// The settings of `configuration.yaml` (zigbee2mqtt's settings schema and defaults).
 #[derive(
-    Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart, FileOnly, SettingsDoc,
+    Debug,
+    Clone,
+    Deserialize,
+    Default,
+    EnvOverride,
+    RequiresRestart,
+    FileOnly,
+    SettingsDoc,
+    Validate,
 )]
 #[serde(default)]
 pub struct Settings {
     /// The MQTT broker.
+    #[validate(nested)]
     pub mqtt: MqttSettings,
     /// The coordinator.
+    #[validate(nested)]
     pub serial: SerialSettings,
     /// The web UI (zigbee2mqtt's frontend, served by zigbee2mqtt-rs) and its WebSocket API.
     #[serde(deserialize_with = "bool_or_object")]
+    #[validate(nested)]
     pub frontend: FrontendSettings,
     /// The Zigbee network, logging and how state is kept and published.
+    #[validate(nested)]
     pub advanced: AdvancedSettings,
     /// Whether devices and groups are online, published on their `availability` topic.
     #[serde(deserialize_with = "bool_or_object")]
+    #[validate(nested)]
     pub availability: AvailabilitySettings,
     /// Firmware updates of the devices.
+    #[validate(nested)]
     pub ota: OtaSettings,
     /// Home Assistant MQTT discovery.
     #[serde(deserialize_with = "bool_or_object")]
     pub homeassistant: HomeAssistantSettings,
     /// `bridge/health`: statistics of the process, MQTT and the devices.
+    #[validate(nested)]
     pub health: HealthSettings,
     /// The settings of each device, by IEEE address (`'0x00158d0001234567'`). The web UI and
     /// the bridge requests (rename, options) write them.

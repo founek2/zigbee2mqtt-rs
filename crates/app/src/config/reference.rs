@@ -39,6 +39,9 @@ pub struct DocField {
     env: bool,
     /// a struct whose variable sets all of it, as JSON
     env_json: bool,
+    /// zigbee2mqtt's schema `minimum` / `maximum` (`#[validate(range(..))]`)
+    minimum: Option<f64>,
+    maximum: Option<f64>,
     status: Status,
     children: Vec<DocField>,
 }
@@ -58,6 +61,8 @@ impl DocField {
             default: default.default_value(),
             env,
             env_json: false,
+            minimum: None,
+            maximum: None,
             status: if own { Status::Own } else { Status::Supported },
             children: T::fields(),
         }
@@ -72,6 +77,8 @@ impl DocField {
             default: None,
             env: false,
             env_json: false,
+            minimum: None,
+            maximum: None,
             status: Status::Unsupported,
             children: vec![],
         }
@@ -80,6 +87,11 @@ impl DocField {
     /// `#[settings_doc(env_json)]`: one variable for the whole struct (`log_syslog`).
     pub(crate) fn env_json(&mut self) {
         self.env_json = true;
+    }
+
+    /// `#[validate(range(min = .., max = ..))]`: the values the setting takes.
+    pub(crate) fn range(&mut self, minimum: Option<f64>, maximum: Option<f64>) {
+        (self.minimum, self.maximum) = (minimum, maximum);
     }
 
     /// `#[settings_doc(default = "..")]`: JSON text, else a string.
@@ -124,6 +136,12 @@ pub struct SettingReference {
     pub doc: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default: Option<Json>,
+    /// the lowest value allowed (zigbee2mqtt's schema `minimum`)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimum: Option<Json>,
+    /// the highest value allowed (zigbee2mqtt's schema `maximum`)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximum: Option<Json>,
     /// a change takes effect after a restart (settings only, not sections)
     pub restart: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -153,6 +171,8 @@ fn walk(
             kind: field.kind.clone(),
             doc: field.doc.to_string(),
             default: field.default.clone(),
+            minimum: field.minimum.map(protocol::js::number_json),
+            maximum: field.maximum.map(protocol::js::number_json),
             restart: leaf
                 && field.status != Status::Unsupported
                 && Settings::requires_restart(path),
