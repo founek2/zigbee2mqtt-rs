@@ -200,10 +200,7 @@ async fn a_device_that_leaves_loses_its_pending_state_read() {
     let (cx, _) = extension(&app, "availability");
     let (mut tracker, _timeouts) = Tracker::new(cx);
     tracker.start();
-    tracker.on_event(Event::Core(CoreEvent::DeviceAnnounced {
-        ieee: PLUG,
-        joined: false,
-    }));
+    tracker.on_event(Event::Core(CoreEvent::DeviceAnnounced { ieee: PLUG }));
     assert!(tracker.retrieve.contains_key(&PLUG));
     tracker.on_event(Event::Core(CoreEvent::DeviceLeft {
         ieee: PLUG,

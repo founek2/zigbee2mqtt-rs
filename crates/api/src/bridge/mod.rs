@@ -143,10 +143,7 @@ impl Bridge {
                 let device = self.event_device(ieee);
                 self.publish_event(Snapshots::DEVICES, &BridgeEvent::DeviceJoined(device));
             }
-            Event::Core(CoreEvent::DeviceAnnounced {
-                ieee,
-                joined: false,
-            }) => {
+            Event::Core(CoreEvent::DeviceAnnounced { ieee }) => {
                 let device = self.event_device(ieee);
                 self.publish_event(Snapshots::DEVICES, &BridgeEvent::DeviceAnnounce(device));
             }
@@ -198,8 +195,7 @@ impl Bridge {
                 renamed_from,
             }) => self.publish_availability(entity, online, renamed_from.as_deref()),
             // the app stops on it
-            Event::Core(CoreEvent::DeviceAnnounced { .. })
-            | Event::Core(CoreEvent::OtaCommand { .. })
+            Event::Core(CoreEvent::OtaCommand { .. })
             | Event::Core(CoreEvent::AdapterDisconnected { .. }) => {}
         }
     }

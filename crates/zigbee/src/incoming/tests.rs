@@ -484,7 +484,7 @@ async fn the_definition_hears_about_addresses_and_options() {
     // once that timed out, it announces itself: the firmware is looked for
     tokio::time::sleep(std::time::Duration::from_mins(5)).await;
     sent();
-    c.on_device_joined(LUMI_NWK, LUMI, true);
+    c.on_device_announce(LUMI_NWK, LUMI);
     settle().await;
     let announced = sent();
     let (seq, read) = &announced[0];
@@ -496,7 +496,7 @@ async fn the_definition_hears_about_addresses_and_options() {
 
     // a new address: restored before that
     let (c, _host, sleepy) = lumi_device("lumi.sensor_ht.agl001", &json!({}));
-    c.on_device_joined(LUMI_NWK + 1, LUMI, true);
+    c.on_device_announce(LUMI_NWK + 1, LUMI);
     settle().await;
     assert_eq!(sleepy.take_delivered()[0][4..], [READ, 0x72, 0x01]);
 }

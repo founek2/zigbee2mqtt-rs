@@ -545,7 +545,14 @@ uses it for the coordinator. Correct the comment.
 
 ### X3. A device announce from an unknown address creates a device
 
-- [ ] not started
+- [x] fix(zigbee): a device announce no longer creates or interviews a device, and every join is filtered
+
+  `incoming/join.rs` mirrors herdsman's `onDeviceJoined` / `onDeviceAnnounce`: an announce of
+  an unknown address is logged at debug level and ignored, and one of a known device starts no
+  interview; the join filter is asked on every join, and a known device it rejects is asked to
+  leave and kept as it is. `CoreEvent::DeviceAnnounced` lost its `joined`: a deCONZ join now
+  publishes both `device_joined` and `device_announce`, as zigbee2mqtt does. The deCONZ adapter
+  already reported an announce while joining is open as a join.
 
 **Problem.** `handle_zdo` passes every device announce to `on_device_joined`
 ([incoming/mod.rs:112-121, 401-420](../../crates/zigbee/src/incoming/mod.rs)): an unknown IEEE

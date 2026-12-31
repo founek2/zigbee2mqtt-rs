@@ -44,10 +44,9 @@ pub enum CoreEvent {
     DeviceJoined {
         ieee: Ieee,
     },
-    /// A device announce; `joined` when it is also the device's first appearance.
+    /// A known device announced itself (herdsman `deviceAnnounce`).
     DeviceAnnounced {
         ieee: Ieee,
-        joined: bool,
     },
     /// The device left the network on its own; `friendly_name` is the name it had.
     DeviceLeft {

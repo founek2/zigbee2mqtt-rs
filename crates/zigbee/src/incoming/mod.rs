@@ -1,6 +1,7 @@
 //! Incoming adapter events: ZDO / ZCL messages, joins and leaves.
 
 mod hooks;
+mod join;
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -12,11 +13,11 @@ use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
 use super::interview::apply_gen_basic;
 use super::request::{InterPanReply, POLL_CTRL, ZclReply, default_response};
-use super::{Changed, CoreEvent, OtaFrame, Zigbee};
+use super::{CoreEvent, OtaFrame, Zigbee};
 use adapter::AdapterEvent;
 use devices::MessageType;
-use devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
-use model::database::{Change, DeviceRecord, InterviewState};
+use devices::{Action, Definition, Payload, PayloadExt, ZclMessage};
+use model::database::{Change, DeviceRecord};
 use model::util::now_ms;
 use protocol::types::{DeviceType, EntityId, Ieee};
 use protocol::zcl::{self, Clusters, Frame, cmd, status};
@@ -77,9 +78,7 @@ impl Zigbee {
                     self.handle_zcl(from, cluster, &data);
                 }
             }
-            AdapterEvent::DeviceJoined { nwk, ieee } => {
-                self.on_device_joined(nwk, ieee, false);
-            }
+            AdapterEvent::DeviceJoined { nwk, ieee } => self.on_device_joined(nwk, ieee),
             AdapterEvent::DeviceLeft { ieee } => self.on_device_left(ieee),
             AdapterEvent::InterPan {
                 source,
@@ -112,7 +111,7 @@ impl Zigbee {
     fn handle_zdo(self: &Arc<Self>, sender: u16, cluster: u16, data: Vec<u8>) {
         if cluster == zdo::cluster::DEVICE_ANNOUNCE {
             match zdo::parse_device_announce(&data) {
-                Ok(a) => self.on_device_joined(a.nwk, a.ieee, true),
+                Ok(a) => self.on_device_announce(a.nwk, a.ieee),
                 Err(e) => tracing::debug!("Bad device announce: {e}"),
             }
             return;
@@ -380,115 +379,6 @@ impl Zigbee {
         payload.set("linkquality", json!(msg.linkquality));
         host.publish_received(ieee, payload);
     }
-
-    /// Whether a new device (joined or announced) is accepted (zigbee-herdsman `onDeviceJoined`
-    /// with zigbee2mqtt's `acceptJoiningDeviceHandler`); a rejected one is asked to leave
-    /// without rejoining (in the background) and is not added.
-    fn accept_joining(self: &Arc<Self>, nwk: u16, ieee: Ieee) -> bool {
-        if self.host().accepts_joining(ieee) {
-            return true;
-        }
-        tracing::debug!("Device '{ieee}' rejected by handler, removing it");
-        let this = self.clone();
-        self.tasks.spawn(async move {
-            if let Err(e) = this.request_leave(nwk, ieee).await {
-                tracing::error!("Failed to remove rejected device: {e:#}");
-            }
-        });
-        false
-    }
-
-    fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: Ieee, announce: bool) {
-        if self.read(|v| v.db.by_ieee(ieee).is_none()) && !self.accept_joining(nwk, ieee) {
-            return;
-        }
-        let (is_new, moved, needs_interview) = {
-            let mut inner = self.lock();
-            let is_new = inner.db.by_ieee(ieee).is_none();
-            if is_new {
-                let id = inner.db.next_id();
-                inner.db.add(DeviceRecord {
-                    id,
-                    device_type: DeviceType::Unknown,
-                    ieee_addr: ieee,
-                    nwk_addr: nwk,
-                    interview_state: Some(InterviewState::Pending),
-                    last_seen: Some(now_ms()),
-                    ..Default::default()
-                });
-                inner.session.joined(ieee);
-            }
-            if is_new || announce {
-                inner.session.reset_transient(ieee);
-            }
-            // herdsman saves a new network address right away, not `lastSeen`
-            let moved = inner.db.by_ieee(ieee).is_some_and(|d| d.nwk_addr != nwk);
-            let change = if moved {
-                Change::Structural
-            } else {
-                Change::Volatile
-            };
-            let interviewing = inner.session.is_interviewing(ieee);
-            let interviewed = inner.db.update(ieee, change, |dev| {
-                dev.nwk_addr = nwk;
-                dev.last_seen = Some(now_ms());
-                dev.is_interviewed()
-            });
-            let needs = interviewed == Some(false) && !interviewing;
-            (is_new, moved, needs)
-        };
-        self.implicit_checkin(ieee);
-        let host = self.host();
-        if is_new {
-            host.device_joined(ieee);
-        }
-        let name = host.friendly_name(ieee);
-        if is_new {
-            tracing::info!("Device '{name}' joined");
-            self.emit(CoreEvent::DeviceJoined { ieee });
-        } else if announce {
-            tracing::debug!("Device '{name}' announced itself");
-        }
-        if is_new {
-            self.run_on_event(ieee, DeviceEvent::Joined);
-        } else if announce {
-            if moved {
-                self.run_on_event(ieee, DeviceEvent::NetworkAddressChanged);
-            }
-            self.run_on_event(ieee, DeviceEvent::Announce);
-        }
-        if announce {
-            self.emit(CoreEvent::DeviceAnnounced {
-                ieee,
-                joined: is_new,
-            });
-        }
-        self.changed(Changed::Devices);
-        self.emit(CoreEvent::DeviceSeen { ieee });
-        if needs_interview {
-            let this = self.clone();
-            self.tasks.spawn(async move {
-                // logs and announces its failure; one may run already (a join and an announce)
-                let _ = this.interview(ieee, false).await;
-            });
-        }
-    }
-
-    pub(super) fn on_device_left(&self, ieee: Ieee) {
-        if self.device(ieee).is_none() {
-            return;
-        }
-        let host = self.host();
-        let friendly_name = host.friendly_name(ieee);
-        // the application forgets it, the core's part included
-        host.device_left(ieee);
-        tracing::info!("Device '{friendly_name}' left the network");
-        self.emit(CoreEvent::DeviceLeft {
-            ieee,
-            friendly_name,
-        });
-        self.changed(Changed::Devices);
-    }
 }
 
 /// A request of the device to the OTA server (answered by the OTA extension).
@@ -578,3 +468,6 @@ mod tests;
 
 #[cfg(test)]
 mod ir_transfer_tests;
+
+#[cfg(test)]
+mod join_tests;

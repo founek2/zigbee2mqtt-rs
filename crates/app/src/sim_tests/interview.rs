@@ -218,8 +218,8 @@ async fn interview_fails_when_a_simple_descriptor_is_refused() {
     .await;
     assert_eq!(j.interview_events().await, FAILED);
     assert_eq!(j.record().ep_list, [1]);
-    // the device's announce, right after its join, repeats the failed interview
-    assert_eq!(j.interview_events().await, FAILED);
+    // the device's announce, right after its join, starts no interview (herdsman interviews in
+    // `onDeviceJoined` alone)
     assert_eq!(j.interview_error().await, "Status 'NOT_ACTIVE'");
     j.sim.clear_faults();
     j.app.zigbee().interview(DEVICE, true).await.unwrap();
