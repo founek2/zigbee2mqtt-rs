@@ -249,7 +249,7 @@ impl Discovery {
                     }
                     Err(broadcast::error::RecvError::Closed) => return,
                 },
-                Some(later) = delayed.recv() => self.on_later(later),
+                Some(later) = delayed.recv() => self.on_later(later).await,
             }
         }
     }
@@ -262,7 +262,9 @@ impl Discovery {
         });
     }
 
-    fn on_later(&mut self, later: Later) {
+    /// What was scheduled with [`Self::after`]. Discovering everything publishes many configs:
+    /// each entity waits until MQTT has taken what came before ([`Bus::room`]).
+    async fn on_later(&mut self, later: Later) {
         match later {
             Later::DiscoverAll => {
                 self.bus
@@ -270,9 +272,13 @@ impl Discovery {
                 tracing::debug!("Discovering entities to Home Assistant");
                 self.discover(&Entity::Bridge, true);
                 for ieee in self.device_ids() {
+                    self.bus.room().await;
                     self.discover(&Entity::Device(ieee), true);
                 }
-                self.discover_groups();
+                for id in self.group_ids() {
+                    self.bus.room().await;
+                    self.discover(&Entity::Group(id), true);
+                }
             }
             Later::Rediscover(entity) => self.discover(&entity, true),
             Later::Renamed(entity) => {

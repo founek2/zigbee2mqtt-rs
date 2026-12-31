@@ -5,18 +5,18 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use anyhow::Result;
+use tokio::sync::Notify;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
-use tokio::sync::{Notify, broadcast};
 
 use super::client::{Client, Message};
-use api::bus::{Bus, Published, Scope};
+use api::bus::{Bus, MqttFeed, Published, Scope};
 use app::config::MqttSettings;
 use model::tasks::Tasks;
 
 pub(super) struct Publisher {
     client: Client,
     bus: Arc<Bus>,
-    published: broadcast::Receiver<Arc<Published>>,
+    published: MqttFeed,
     /// Notified on each (re)connect
     connected: Arc<Notify>,
     base: String,
@@ -32,7 +32,7 @@ impl Publisher {
         settings: &MqttSettings,
         client: Client,
         bus: &Arc<Bus>,
-        published: broadcast::Receiver<Arc<Published>>,
+        published: MqttFeed,
         connected: Arc<Notify>,
     ) -> Self {
         Self {
@@ -55,7 +55,7 @@ impl Publisher {
                 () = self.connected.notified() => self.on_connected().await,
                 received = self.published.recv() => match received {
                     Ok(p) => self.forward(p).await,
-                    Err(RecvError::Lagged(n)) => lagged(n),
+                    Err(RecvError::Lagged(n)) => self.lagged(n).await,
                     Err(RecvError::Closed) => return,
                 },
             }
@@ -63,7 +63,7 @@ impl Publisher {
         loop {
             match self.published.try_recv() {
                 Ok(p) => self.forward(p).await,
-                Err(TryRecvError::Lagged(n)) => lagged(n),
+                Err(TryRecvError::Lagged(n)) => self.lagged(n).await,
                 Err(TryRecvError::Empty | TryRecvError::Closed) => break,
             }
         }
@@ -79,6 +79,26 @@ impl Publisher {
         if let Err(e) = self.subscribe().await {
             tracing::error!("MQTT subscribe failed: {e}");
         }
+        self.publish_retained().await;
+        for p in self.held.take().unwrap_or_default().into_values() {
+            self.send(&p).await;
+        }
+    }
+
+    /// Messages were overwritten on the bus before they were taken: the retained ones are
+    /// published again as they are now (the others are lost). Before the first connection
+    /// that happens on connecting anyway.
+    async fn lagged(&self, messages: u64) {
+        tracing::warn!(
+            "MQTT publisher lagged, {messages} messages dropped, publishing the retained ones again"
+        );
+        if self.held.is_none() {
+            self.publish_retained().await;
+        }
+    }
+
+    /// The bus's retained messages, with their expiry.
+    async fn publish_retained(&self) {
         for p in self.bus.retained_messages() {
             // lost again: all of them follow the next connect
             if !self.bus.mqtt_stats().is_connected() {
@@ -89,9 +109,6 @@ impl Publisher {
             if let Err(e) = self.client.publish(message).await {
                 tracing::warn!("Failed to publish retained {topic}: {e}");
             }
-        }
-        for p in self.held.take().unwrap_or_default().into_values() {
-            self.send(&p).await;
         }
     }
 
@@ -164,10 +181,6 @@ fn topic(base: &str, p: &Published) -> String {
     } else {
         format!("{base}/{}", p.topic)
     }
-}
-
-fn lagged(messages: u64) {
-    tracing::warn!("MQTT publisher lagged, {messages} messages dropped");
 }
 
 const LOGGING: &str = "bridge/logging";

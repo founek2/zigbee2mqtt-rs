@@ -25,11 +25,13 @@ impl Discovery {
                     let online = Body::verbatim(online);
                     bus.publish_with("bridge/state", online, Delivery::retained(1), Scope::All);
                     for ieee in devices {
+                        bus.room().await;
                         if !cx.state(ieee).is_empty() {
                             cx.publish_state(ieee, Map::new());
                         }
                     }
                     for id in groups {
+                        bus.room().await;
                         if !cx.group_state(id).is_empty() {
                             cx.publish_group_state(id, Map::new());
                         }

@@ -14,7 +14,7 @@ use tokio::sync::{Notify, broadcast, mpsc};
 use self::client::Incoming;
 use self::options::Options;
 use self::publisher::Publisher;
-use api::bus::{Bus, Inbound, Published, SubscriptionChange, parse_payload};
+use api::bus::{Bus, Inbound, MqttFeed, SubscriptionChange, parse_payload};
 use app::config::MqttSettings;
 use model::tasks::Tasks;
 
@@ -27,7 +27,7 @@ pub struct Mqtt {
     options: Options,
     bus: Arc<Bus>,
     /// Subscribed at creation: the bridge publishes the cached states before [`Self::run`]
-    published: broadcast::Receiver<Arc<Published>>,
+    published: MqttFeed,
 }
 
 impl Mqtt {
@@ -36,7 +36,7 @@ impl Mqtt {
         Ok(Self {
             settings,
             options,
-            published: bus.subscribe(),
+            published: bus.subscribe_mqtt(),
             bus,
         })
     }
@@ -100,6 +100,9 @@ async fn run_mqtt(mqtt: Mqtt, inbound: mpsc::Sender<Inbound>, tasks: Tasks) {
                 let Some(topic) = topic.strip_prefix(&prefix) else {
                     if bus.is_external_subscribed(&topic) {
                         bus.receive_external(&topic, payload);
+                        // the broker sends the retained ones in a burst (Home Assistant's
+                        // discovery configs): their subscriber takes each before the next
+                        tokio::task::yield_now().await;
                     }
                     continue;
                 };

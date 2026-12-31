@@ -181,6 +181,9 @@ impl Bridge {
         mut outgoing: mpsc::Receiver<Outgoing>,
     ) {
         loop {
+            // events wait in their queue (which keeps an entity's latest state) while MQTT
+            // catches up, instead of overwriting what it hasn't sent
+            self.bus.room().await;
             let window_end = self.pending.lock().window_end;
             tokio::select! {
                 // first, so a steady stream of events can't hold the snapshots back

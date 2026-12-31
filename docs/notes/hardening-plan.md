@@ -309,7 +309,15 @@ can't be tested; assert the call order with a small trait or leave a comment nam
 
 ### S7. More than 1024 messages published in one pass are dropped for MQTT
 
-- [ ] not started
+- [x] fix(mqtt): messages published faster than MQTT takes them are no longer dropped
+
+  Back-pressure instead of yields: the MQTT publisher subscribes through `Bus::subscribe_mqtt`
+  (an `MqttFeed` that counts what it took), and `Bus::room().await` waits while it is more than
+  half the bus behind (without MQTT it never waits). The bridge's event publisher waits before
+  each event, the cached states (now a task of the bridge) and Home Assistant's discovery and
+  `online` republish before each entity. Nothing waits in the MQTT transport, so no wait can
+  come back to itself. A publisher that lags anyway publishes the retained messages again. The
+  event loop yields after each external message, for the read-back.
 
 **Problem.** `Bus::publish_with` never waits; the bus is a `broadcast::channel(1024)`
 ([bus.rs:235, 299](../../crates/api/src/bus.rs)). The MQTT publisher is another task on the same

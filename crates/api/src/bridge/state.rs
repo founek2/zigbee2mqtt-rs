@@ -223,8 +223,8 @@ impl Bridge {
     }
 
     /// zigbee2mqtt `advanced.cache_state_send_on_startup`: the cached state of every device and
-    /// group, published at start.
-    pub(super) fn publish_cached_states(&self) {
+    /// group, published at start, as fast as MQTT takes them.
+    pub(super) async fn publish_cached_states(&self) {
         let records = self.app.zigbee().devices();
         let (send, devices, groups) = self.app.read(|v| {
             let a = &v.config.settings().advanced;
@@ -248,9 +248,11 @@ impl Bridge {
             return;
         }
         for (ieee, state) in devices {
+            self.bus.room().await;
             self.publish_device_state(ieee, state);
         }
         for (id, state) in groups {
+            self.bus.room().await;
             self.publish_group_state(id, state);
         }
     }

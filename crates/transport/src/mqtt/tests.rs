@@ -270,6 +270,44 @@ async fn every_retained_message_is_published_on_connect() {
     assert_eq!(published.len(), MANY);
 }
 
+/// More than the bus keeps for a subscriber that is behind.
+const BURST: usize = 3000;
+
+/// zigbee2mqtt awaits every publish: a producer of many messages waits for room on the bus
+/// (`Bus::room`), so the publisher sends them all.
+#[tokio::test]
+async fn a_producer_that_waits_for_room_loses_nothing() {
+    let mut broker = Broker::new(true).await;
+    let client = run(&broker, Arc::new(Bus::new()));
+    broker.connected(&["zigbee2mqtt/#"]).await;
+    client.is_connected(true).await;
+    for i in 0..BURST {
+        client.bus.room().await;
+        client.publish(&format!("plug{i}"), false);
+    }
+    client.publish("last", false);
+    let published = broker.published_until("zigbee2mqtt/last").await;
+    assert_eq!(published.len(), BURST);
+}
+
+/// Retained messages published faster than the publisher takes them are published again from
+/// the bus's retained ones: the broker ends up with all of them.
+#[tokio::test]
+async fn retained_messages_lost_on_the_bus_are_published_again() {
+    let mut broker = Broker::new(true).await;
+    let client = run(&broker, Arc::new(Bus::new()));
+    broker.connected(&["zigbee2mqtt/#"]).await;
+    client.is_connected(true).await;
+    for i in 0..BURST {
+        client.publish(&format!("config{i}"), true);
+    }
+    client.bus.room().await;
+    client.publish("last", false);
+    let published = broker.published_until("zigbee2mqtt/last").await;
+    let topics: std::collections::BTreeSet<_> = published.into_iter().collect();
+    assert_eq!(topics.len(), BURST);
+}
+
 /// A broker that starts after this program (the same machine booting) still gets the states
 /// published at the start: the last one of each topic.
 #[tokio::test]
