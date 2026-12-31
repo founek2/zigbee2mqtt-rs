@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde::Serialize;
 
@@ -212,7 +212,8 @@ impl Bridge {
         self.note_network_addresses();
         let this = self.clone();
         self.tasks.spawn(async move {
-            let every = Duration::from_secs_f64(minutes * 60.0);
+            // zigbee2mqtt's `setInterval(.., interval * 60 * 1000)`
+            let every = protocol::js::timer_delay(minutes * 60_000.0);
             let mut tick = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
             loop {
                 tick.tick().await;
@@ -228,6 +229,8 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::{Value as Json, json};
 
     use super::*;

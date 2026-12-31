@@ -280,23 +280,37 @@ pub fn iso_string(t: chrono::DateTime<chrono::Utc>) -> String {
 /// JavaScript's resolution of a local wall-clock time (`new Date(y, m, d, ...)`, `setDate` &
 /// co): a time in a DST gap moves forward, an ambiguous one takes the earlier instant.
 pub(crate) fn local_to_utc(naive: chrono::NaiveDateTime) -> chrono::DateTime<chrono::Utc> {
-    use chrono::{Local, LocalResult, TimeZone, Utc};
-    match Local.from_local_datetime(&naive) {
+    local_to_utc_in(naive, &chrono::Local)
+}
+
+/// [`local_to_utc`] in the time zone `tz`.
+pub(crate) fn local_to_utc_in<Tz: chrono::TimeZone>(
+    naive: chrono::NaiveDateTime,
+    tz: &Tz,
+) -> chrono::DateTime<chrono::Utc> {
+    use chrono::{LocalResult, TimeZone, Utc};
+    match tz.from_local_datetime(&naive) {
         LocalResult::Single(t) | LocalResult::Ambiguous(t, _) => t.with_timezone(&Utc),
-        LocalResult::None => Local
-            .from_local_datetime(&(naive + chrono::Duration::hours(1)))
-            .earliest()
+        LocalResult::None => (naive.checked_add_signed(chrono::TimeDelta::hours(1)))
+            .and_then(|later| tz.from_local_datetime(&later).earliest())
             .map_or_else(|| Utc.from_utc_datetime(&naive), |t| t.with_timezone(&Utc)),
     }
 }
 
 /// herdsman `utils.toLocalISOString(date)`: the local time with its offset,
-/// `2026-12-15T09:30:00+01:00`.
-pub fn local_iso_string<Tz: chrono::TimeZone>(t: chrono::DateTime<Tz>) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
-    t.format("%Y-%m-%dT%H:%M:%S%:z").to_string()
+/// `2026-12-15T09:30:00+01:00`. The year is `getFullYear()` as text: neither padded nor signed
+/// (`999-..`, `12345-..`, `-32843-..`); the offset's minutes are truncated (local mean time's
+/// +0:57:44 is `+00:57`).
+pub fn local_iso_string<Tz: chrono::TimeZone>(t: chrono::DateTime<Tz>) -> String {
+    use chrono::{Datelike, Offset};
+    let offset = t.offset().fix().local_minus_utc();
+    let sign = if offset >= 0 { '+' } else { '-' };
+    let (hours, minutes) = (
+        offset.unsigned_abs() / 3600,
+        offset.unsigned_abs() % 3600 / 60,
+    );
+    let local = t.naive_local().format("-%m-%dT%H:%M:%S");
+    format!("{}{local}{sign}{hours:02}:{minutes:02}", t.year())
 }
 
 /// `utils.toLocalISOString(new Date(ms))`, with JavaScript's range as [`date_iso`]; the local

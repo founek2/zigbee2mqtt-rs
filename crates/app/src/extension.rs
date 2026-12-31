@@ -24,9 +24,6 @@ use model::tasks::Tasks;
 use protocol::types::Ieee;
 use protocol::zcl::SendPolicy;
 
-/// `setTimeout`'s upper bound, which zigbee2mqtt's delays are clamped to.
-const MAX_TIMEOUT_MS: f64 = 2_147_483_647.0;
-
 /// A zigbee2mqtt extension: one task owning its state (see [`super::availability`]).
 pub trait Extension: Send + 'static {
     /// For the logs (a lagging subscriber, tasks that did not end).
@@ -139,14 +136,10 @@ impl ExtensionCx {
 
     /// zigbee2mqtt `setTimeout`: runs `f` after `ms` milliseconds (clamped like `setTimeout`)
     /// unless the handle is aborted first.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the delay is clamped to the setTimeout maximum first"
-    )]
     pub fn after(&self, ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHandle {
-        let ms = ms.clamp(0.0, MAX_TIMEOUT_MS) as u64;
+        let delay = protocol::js::timer_delay(ms);
         self.spawn(async move {
-            tokio::time::sleep(Duration::from_millis(ms)).await;
+            tokio::time::sleep(delay).await;
             f.await;
         })
         .abort_handle()

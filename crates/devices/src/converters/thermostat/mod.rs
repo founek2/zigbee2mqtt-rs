@@ -13,10 +13,14 @@ use crate::{
     Action, FromZigbee, Meta, Payload, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
 use protocol::js;
+use protocol::types::Ieee;
 
 mod attributes;
 mod schedule;
 mod user_interface;
+
+#[cfg(test)]
+mod tests;
 
 pub use attributes::{
     SetpointLimit, tz_clear_weekly_schedule, tz_programming_operation_mode, tz_relay_status_log,
@@ -109,14 +113,28 @@ fn hundredths(v: &Json, check_absolute: bool) -> Option<Json> {
     (!check_absolute || value >= -273.15).then(|| number_json(value))
 }
 
-/// `utils.toLocalISOString` of `seconds` after 2000-01-01 local time.
-fn local_iso(seconds: i64) -> String {
-    use chrono::{Local, TimeZone};
-    let start = Local
-        .with_ymd_and_hms(2000, 1, 1, 0, 0, 0)
-        .single()
-        .expect("unambiguous");
-    crate::utils::local_iso_string(start + chrono::Duration::seconds(seconds))
+/// herdsman's `date = new Date(2000, 0, 1); date.setSeconds(seconds)` as
+/// `utils.toLocalISOString` writes it, in the time zone `tz`: the seconds are added to the wall
+/// clock, so midnight stays midnight in summer time. `None` when that is no time: herdsman
+/// writes JavaScript's Invalid Date as `NaN-NaN-NaNTNaN:NaN:NaN-NaN:NaN`, which isn't published
+/// here (docs/reference/compatibility.md). chrono's range (±262143 years) ends a little before
+/// JavaScript's (±8.64e15 ms, ±275760 years); the years between are no times here either.
+fn local_iso<Tz: chrono::TimeZone>(seconds: i64, tz: &Tz) -> Option<String> {
+    let start = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)?.and_hms_opt(0, 0, 0)?;
+    let wall = start.checked_add_signed(chrono::TimeDelta::try_seconds(seconds)?)?;
+    let utc = crate::utils::local_to_utc_in(wall, tz);
+    Some(crate::utils::local_iso_string(utc.with_timezone(tz)))
+}
+
+/// `setpoint_change_source_timestamp`; a value that is no time is left out, with a warning.
+fn setpoint_change_timestamp(ieee: Ieee, value: &Json) -> Option<Json> {
+    let iso = value.as_i64().and_then(|s| local_iso(s, &chrono::Local));
+    if iso.is_none() {
+        tracing::warn!(
+            "{ieee}: setpointChangeSourceTimeStamp {value} is not a valid time, ignored"
+        );
+    }
+    iso.map(Json::String)
 }
 
 /// The `fz.thermostat` values in herdsman's order.
@@ -124,7 +142,7 @@ fn local_iso(seconds: i64) -> String {
     clippy::too_many_lines,
     reason = "one branch per attribute, in herdsman's order"
 )]
-fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)> {
+fn thermostat_values(d: &Payload, dont_map_pi: bool, ieee: Ieee) -> Vec<(&'static str, Json)> {
     // `utils.getFromLookup`: an unknown value throws, and the property is left out
     let lookup = |v: &Json, table: &[(i64, &str)]| get_from_lookup(v, table).ok().map(|n| json!(n));
     let mut out = vec![];
@@ -178,9 +196,7 @@ fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)
     );
     put(
         "setpoint_change_source_timestamp",
-        get("setpointChangeSourceTimeStamp")
-            .and_then(Json::as_i64)
-            .map(|s| json!(local_iso(s))),
+        get("setpointChangeSourceTimeStamp").and_then(|v| setpoint_change_timestamp(ieee, v)),
     );
     put(
         "remote_sensing",
@@ -263,7 +279,7 @@ pub fn fz_thermostat(dont_map_pi: bool) -> FromZigbee {
         vec![],
         Arc::new(move |msg, meta| {
             Some(
-                thermostat_values(&msg.data, dont_map_pi)
+                thermostat_values(&msg.data, dont_map_pi, meta.device.ieee_addr)
                     .into_iter()
                     .map(|(k, v)| (meta.postfix(k, msg), v))
                     .collect(),

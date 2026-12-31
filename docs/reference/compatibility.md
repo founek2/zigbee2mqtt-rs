@@ -120,6 +120,12 @@ Starting and stopping:
   its probe) is `NaN`, which device scripts compute with as zigbee2mqtt's converters do. Most built-in converters
   leave such a property out, where some of zigbee-herdsman-converters' older converters publish it as `null`
   (`{"temperature": null}`).
+* A thermostat's `setpoint_change_source_timestamp` that is no time (beyond the range of a date) is left out, with
+  a warning in the log. zigbee2mqtt publishes it as `NaN-NaN-NaNTNaN:NaN:NaN-NaN:NaN`. Sent as a 64-bit integer,
+  it is published as a date; zigbee2mqtt can't use that value and publishes none of the thermostat's values of
+  that message.
+* A delay longer than about 24.8 days (`health.interval`, a device's `debounce` or `throttle`) is that maximum.
+  zigbee2mqtt (Node's `setTimeout`) runs it after 1 ms.
 * Green Power follows zigbee-herdsman: commissioning (also with `permit_join`), decommissioning, channel requests
   and encrypted frames (the MIC isn't checked, as in zigbee-herdsman).
 

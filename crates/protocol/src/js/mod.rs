@@ -9,10 +9,12 @@ pub mod buffer;
 mod radix;
 mod stringify;
 mod text;
+mod timer;
 
 pub use radix::{parse_int_radix, to_string_radix};
 pub use stringify::{stable_stringify, stable_stringify_str, stringify};
 pub use text::pad_start;
+pub use timer::{MAX_TIMER_MS, timer_delay};
 
 use serde_json::Value as Json;
 

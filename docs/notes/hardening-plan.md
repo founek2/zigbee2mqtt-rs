@@ -112,7 +112,16 @@ converter that panics leaves the event loop alive and the next message is proces
 
 ### S2. A thermostat report with a negative timestamp panics
 
-- [ ] not started
+- [x] fix(devices): a thermostat timestamp that is no time is left out instead of panicking
+
+  zigbee2mqtt doesn't throw as written below: for an int48 out of range `toLocalISOString`
+  publishes `NaN-NaN-NaNTNaN:NaN:NaN-NaN:NaN`, which the owner chose to leave out with a
+  warning; an int64 is a BigInt, which `setSeconds` refuses for any value (TypeError), and
+  zigbee2mqtt loses the converter's whole result. Both are listed in compatibility.md. The fix
+  also adds the seconds to the wall clock, as `setSeconds` does (the port was an hour late in
+  summer), and writes the year and offset as `toLocalISOString` does. The sweep's other cases
+  (`health.interval`, `debounce` / `throttle`, `WATCHDOG_USEC`) go through
+  `protocol::js::timer_delay`; the rest are bounded.
 
 **Problem.** `local_iso` ([thermostat/mod.rs:113-120](../../crates/devices/src/converters/thermostat/mod.rs))
 computes `start + chrono::Duration::seconds(seconds)` with `setpointChangeSourceTimeStamp`

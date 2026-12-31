@@ -113,7 +113,8 @@ fn watchdog_interval(usec: Option<&str>, pid: Option<&str>, own_pid: u32) -> Opt
         parsed.max(0.0)
     };
     if parsed > 0.0 && parsed.is_finite() {
-        return Some(Duration::from_secs_f64(parsed / 1e6 / 2.0));
+        // zigbee2mqtt's `setInterval(.., wdUSec / 1000 / 2)`
+        return Some(js::timer_delay(parsed / 1000.0 / 2.0));
     }
     tracing::warn!("WATCHDOG_USEC invalid: \"{usec}\", parsed to \"{parsed}\"");
     None
@@ -186,6 +187,9 @@ mod tests {
         assert_eq!(half("-5"), None);
         assert_eq!(half("abc"), None);
         assert_eq!(watchdog_interval(None, None, 1), None);
+        // beyond setInterval's bound, which used to panic in `Duration::from_secs_f64`
+        let digits = "9".repeat(300);
+        assert_eq!(half(&digits), Some(Duration::from_millis(2_147_483_647)));
         // another process's watchdog
         assert_eq!(watchdog_interval(Some("2000000"), Some("7"), 1), None);
         assert_eq!(

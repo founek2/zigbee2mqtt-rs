@@ -373,3 +373,23 @@ fn atlantic_running_state_from_heating_demand() {
         );
     }
 }
+
+/// The frames of S2 (docs/notes/hardening-plan.md), int48 −2^47 and int64 `i64::MIN`, used to
+/// panic in `fz.thermostat`. The timestamp is no time and left out, the rest is published.
+#[test]
+fn a_setpoint_change_timestamp_that_is_no_time_is_left_out() {
+    let reg = registry();
+    let (def, dev) = find(&reg, "ALCANTARA3");
+    for timestamp in [json!(-(1_i64 << 47)), json!(i64::MIN)] {
+        let report = msg(
+            "hvacThermostat",
+            "attributeReport",
+            json!({"localTemp": 2150, "setpointChangeSourceTimeStamp": timestamp}),
+        );
+        assert_eq!(
+            convert(&reg, &def, &dev, report),
+            json!({"local_temperature": 21.5}),
+            "{timestamp}"
+        );
+    }
+}

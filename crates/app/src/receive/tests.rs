@@ -202,3 +202,18 @@ async fn debounce_takes_precedence_over_throttle() {
     tokio::time::sleep(Duration::from_millis(150)).await;
     assert_eq!(published(&mut events, "co2"), [json!(1)]);
 }
+
+/// `debounce` / `throttle` are a timer's delay: a value beyond `setTimeout`'s bound used to
+/// panic in `Duration::from_secs_f64` (S2 of docs/notes/hardening-plan.md).
+#[test]
+fn debounce_and_throttle_are_timer_delays() {
+    let options = |v: Json| json!({"debounce": v}).as_object().cloned().unwrap();
+    let seconds = |v: Json| super::seconds(&options(v), "debounce");
+    assert_eq!(seconds(json!(1.5)), Some(Duration::from_millis(1500)));
+    assert_eq!(
+        seconds(json!(1e300)),
+        Some(Duration::from_millis(2_147_483_647))
+    );
+    assert_eq!(seconds(json!(0)), None);
+    assert_eq!(seconds(json!(-1)), None);
+}

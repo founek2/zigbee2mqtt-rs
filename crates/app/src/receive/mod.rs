@@ -43,10 +43,11 @@ impl Held {
     }
 }
 
-/// A device option in seconds (zigbee2mqtt takes a number), if set above 0.
+/// A device option in seconds (zigbee2mqtt takes a number), if set above 0; a timer's delay
+/// (lodash's `debounce` / `throttle` wait with `setTimeout`).
 fn seconds(options: &Map<String, Json>, key: &str) -> Option<Duration> {
     let secs = options.get(key)?.as_f64()?;
-    (secs > 0.0 && secs.is_finite()).then(|| Duration::from_secs_f64(secs))
+    (secs > 0.0).then(|| protocol::js::timer_delay(secs * 1000.0))
 }
 
 impl App {
