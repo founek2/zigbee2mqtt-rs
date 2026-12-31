@@ -6,13 +6,13 @@ members = [".", "crates/*"]
 [workspace.dependencies]
 # the crates of the workspace
 adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.7.0", path = "crates/adapter" }
-api = { package = "zigbee2mqtt-rs-api", version = "0.14.0", path = "crates/api" }
-app = { package = "zigbee2mqtt-rs-app", version = "0.14.0", path = "crates/app" }
+api = { package = "zigbee2mqtt-rs-api", version = "0.14.1", path = "crates/api" }
+app = { package = "zigbee2mqtt-rs-app", version = "0.14.1", path = "crates/app" }
 devices = { package = "zigbee2mqtt-rs-devices", version = "0.10.0", path = "crates/devices" }
 model = { package = "zigbee2mqtt-rs-model", version = "0.5.0", path = "crates/model" }
 protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.5.0", path = "crates/protocol" }
 transport = { package = "zigbee2mqtt-rs-transport", version = "0.14.0", path = "crates/transport" }
-zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.13.0", path = "crates/zigbee" }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.13.1", path = "crates/zigbee" }
 zigbee2mqtt-rs-derive = { version = "0.2.5", path = "crates/derive" }
 zigbee2mqtt-rs-ezsp = { version = "0.3.7", path = "crates/ezsp" }
 zigbee2mqtt-rs-sim = { version = "0.5.0", path = "crates/sim" }
@@ -48,7 +48,7 @@ zigbee-zcl = "0.5.0"
 
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.21.0"
+version = "0.21.1"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, EmberZNet and Z-Stack coordinators), device definitions in Rhai"
