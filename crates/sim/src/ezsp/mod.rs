@@ -4,6 +4,7 @@ mod command;
 mod keys;
 mod network;
 mod send;
+mod wire;
 
 use std::collections::BTreeMap;
 
@@ -15,6 +16,7 @@ use zigbee_ezsp::types::{InitialSecurityState, StackVersion};
 use zigbee_ezsp::{ApsFrame, Callback, Command, ProtocolVersion, Response, RxPacketInfo, Status};
 use zigbee_primitives::{Ieee, Key};
 
+use crate::NcpFault;
 use crate::mesh::{Addressing, Confirm, Delivery, HostEvent, Mesh, MeshEvent};
 use crate::ncp::{Connection, Front, SimError};
 
@@ -111,7 +113,7 @@ impl EzspFront {
         match event {
             HostEvent::Ezsp(callback) => vec![callback],
             HostEvent::Mesh(event) => self.translate(event),
-            HostEvent::Znp(_) | HostEvent::Deconz(_) => Vec::new(),
+            HostEvent::Znp(_) | HostEvent::Deconz(_) | HostEvent::Ncp(_) => Vec::new(),
         }
     }
 
@@ -279,6 +281,7 @@ pub(crate) async fn serve<T>(connection: &Connection, io: T) -> Result<(), SimEr
 where
     T: AsyncRead + AsyncWrite + Send + 'static,
 {
+    let (wire, io) = wire::Wire::spawn(io);
     let (link, mut link_events) = Link::spawn(io, Role::Ncp, AshConfig::default());
     let mut extended = false;
     let mut callback_seq: u8 = 0;
@@ -302,6 +305,16 @@ where
             },
             event = connection.next_event() => {
                 let event = event?;
+                if let HostEvent::Ncp(fault) = event {
+                    // the NCP's ASH waits for the host's RST, its stack starts over
+                    let _ = link.reset().await;
+                    if matches!(fault, NcpFault::Reset(_)) {
+                        extended = false;
+                        with_front(connection, EzspFront::reset);
+                    }
+                    wire.fail(fault);
+                    continue;
+                }
                 // before the version command the NCP sends no callbacks
                 if !extended {
                     continue;

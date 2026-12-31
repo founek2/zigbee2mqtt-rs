@@ -55,11 +55,8 @@ pub(super) async fn actor<T: Transport + 'static>(
             ready = ncp.wait_readable() => match ready {
                 Ok(()) => None,
                 Err(e) => {
-                    if disconnected(&e, &events).await {
-                        return;
-                    }
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-                    continue;
+                    tracing::error!("Adapter error: {e}");
+                    None
                 }
             },
         };
@@ -77,12 +74,11 @@ pub(super) async fn actor<T: Transport + 'static>(
                 // those that arrived while one of them was dealt with
                 take_callbacks(&mut ncp, &mut sent, &events).await;
             }
-            Err(e) => {
-                if disconnected(&e, &events).await {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_secs(1)).await;
-            }
+            Err(e) if ncp.fault().is_none() => tracing::error!("Adapter error: {e}"),
+            Err(_) => {}
+        }
+        if let Some(fault) = ncp.fault() {
+            return disconnected(fault, &events).await;
         }
     }
 }
@@ -149,18 +145,13 @@ async fn register_group<T: Transport>(
     tracing::error!("Failed to register group '{group}' in multicast table with status={status}.");
 }
 
-/// Reports an NCP error. A lost port (`Transport`, `NotConnected`) is final: it sends
-/// [`AdapterEvent::Disconnected`] and returns true, so the actor stops. Other errors (ASH
-/// framing, timeouts) may pass, the actor goes on.
-async fn disconnected(e: &EzspError, events: &mpsc::Sender<AdapterEvent>) -> bool {
-    if matches!(e, EzspError::Transport { .. } | EzspError::NotConnected) {
-        let reason = e.to_string();
-        let _ = events.send(AdapterEvent::Disconnected { reason }).await;
-        return true;
-    }
-    tracing::error!("Adapter error: {e}");
-    let _ = events.send(AdapterEvent::NetworkDown).await;
-    false
+/// zigbee-herdsman ember `onNcpNeedsResetAndInit`: the NCP needs a reset (it reset on its own,
+/// reported an error, left a command unanswered, or the port is gone), and the adapter reports
+/// itself disconnected, once; the actor then stops. Whichever command or poll ran into it, the
+/// NCP keeps the fault ([`Ncp::fault`]), so it is seen after each of them.
+async fn disconnected(fault: &EzspError, events: &mpsc::Sender<AdapterEvent>) {
+    let reason = fault.to_string();
+    let _ = events.send(AdapterEvent::Disconnected { reason }).await;
 }
 
 fn next_tag() -> u16 {

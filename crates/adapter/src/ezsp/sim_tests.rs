@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use zigbee_primitives::Ieee as SimIeee;
-use zigbee_sim::{Outgoing, SimDevice, Simulator};
+use zigbee_sim::{NcpFault, Outgoing, SimDevice, Simulator};
 
 use super::*;
 use crate::HA_PROFILE;
@@ -322,4 +322,62 @@ async fn a_group_is_heard_after_the_first_frame_to_it() {
             .await
             .is_none()
     );
+}
+
+/// The reason of the adapter's `Disconnected`, which must come within `within`; the adapter
+/// sends nothing after it.
+async fn disconnected(events: &mut mpsc::Receiver<AdapterEvent>, within: Duration) -> String {
+    let event = next_message(events, within, |e| {
+        matches!(e, AdapterEvent::Disconnected { .. })
+    });
+    let Some(AdapterEvent::Disconnected { reason }) = event.await else {
+        panic!("not disconnected");
+    };
+    let after = tokio::time::timeout(Duration::from_secs(1), events.recv()).await;
+    assert!(matches!(after, Ok(None)), "the adapter stopped: {after:?}");
+    reason
+}
+
+/// S3 of docs/notes/hardening-plan.md, zigbee-herdsman `ash.ts`: an NCP that reboots (an
+/// RSTACK nobody asked for) or reports an ERROR disconnects the adapter (`ncpNeedsResetAndInit`
+/// → `disconnected`), so zigbee2mqtt stops and its supervisor starts it again.
+#[tokio::test(start_paused = true)]
+async fn a_reset_or_an_error_of_the_ncp_disconnects_the_adapter() {
+    for (fault, reason) in [
+        (
+            NcpFault::Reset(0x03),
+            "ASH: Received unexpected reset from adapter, with reason=RESET_WATCHDOG.",
+        ),
+        (
+            NcpFault::Error(0x51),
+            "ASH: Received ERROR from adapter, with code=ERROR_EXCEEDED_MAXIMUM_ACK_TIMEOUT_COUNT.",
+        ),
+    ] {
+        let sim = simulator(vec![]);
+        let dir = temp_dir("ncp-fault");
+        let (a, mut events) = start(&sim, network(), &backup_path(&dir)).await;
+        sim.fail(fault);
+        assert_eq!(
+            disconnected(&mut events, Duration::from_secs(1)).await,
+            reason
+        );
+        let later = a.permit_join(0, JoinScope::Network).await;
+        assert!(later.is_err(), "{fault:?}: nothing goes to the NCP anymore");
+    }
+}
+
+/// herdsman `ezsp.ts`: a command an NCP that hangs (its port open) leaves unanswered fails
+/// after `ash.responseTimeout` (14.4 s) and resets the NCP (`ASH_ERROR_TIMEOUTS`).
+#[tokio::test(start_paused = true)]
+async fn an_ncp_that_stops_answering_disconnects_the_adapter() {
+    let sim = simulator(vec![]);
+    let (a, mut events) = start(&sim, network(), &backup_path(&temp_dir("ncp-hang"))).await;
+    sim.fail(NcpFault::Hang);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let start = tokio::time::Instant::now();
+    let failed = a.permit_join(0, JoinScope::Network).await;
+    assert!(failed.is_err());
+    assert_eq!(start.elapsed(), Duration::from_millis(14_400));
+    let reason = disconnected(&mut events, Duration::from_secs(1)).await;
+    assert!(reason.ends_with("timed out"), "{reason}");
 }

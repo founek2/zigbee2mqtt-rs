@@ -7,7 +7,8 @@ use zigbee_zcl::{Direction, Value};
 
 use super::Simulator;
 use crate::device::{Context, DeviceState, Outgoing, Reaction, SimDevice, Target, TuyaValue};
-use crate::fault::FaultRule;
+use crate::fault::{FaultRule, NcpFault};
+use crate::mesh::HostEvent;
 
 impl Simulator {
     /// Do something to a device; returns how many frames it sends because of it.
@@ -160,6 +161,11 @@ impl Simulator {
     /// Nothing goes wrong anymore.
     pub fn clear_faults(&self) {
         self.lock().mesh.faults.clear();
+    }
+
+    /// Make the coordinator itself fail, see [`NcpFault`].
+    pub fn fail(&self, fault: NcpFault) {
+        self.lock().mesh.tell(Duration::ZERO, HostEvent::Ncp(fault));
     }
 
     /// Pull the coordinator out: the host's port closes. Its network survives.

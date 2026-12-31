@@ -217,7 +217,9 @@ impl DeconzFront {
             }
             // the firmware reports neither joins nor leaves: the host learns of a device from
             // its announce
-            HostEvent::Mesh(_) | HostEvent::Ezsp(_) | HostEvent::Znp(_) => false,
+            HostEvent::Mesh(_) | HostEvent::Ezsp(_) | HostEvent::Znp(_) | HostEvent::Ncp(_) => {
+                false
+            }
         }
     }
 

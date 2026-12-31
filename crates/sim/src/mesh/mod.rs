@@ -129,6 +129,8 @@ pub(crate) enum HostEvent {
     Ezsp(zigbee_ezsp::Callback),
     Znp(zigbee_znp::Indication),
     Deconz(crate::deconz::Pending),
+    /// The coordinator itself fails ([`NcpFault`](crate::NcpFault)).
+    Ncp(crate::NcpFault),
 }
 
 /// Work for later.

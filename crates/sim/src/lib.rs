@@ -12,6 +12,6 @@ mod tests;
 mod znp;
 
 pub use device::{Answer, Command, Outgoing, SimDevice, SimEndpoint, SimFirmware, TuyaValue};
-pub use fault::{Fault, FaultRule};
+pub use fault::{Fault, FaultRule, NcpFault};
 pub use mesh::{Addressing, SimNetwork};
 pub use ncp::{ReportTiming, SimConfig, SimError, SimNcp, SimNeighbor, SimSnapshot, Simulator};

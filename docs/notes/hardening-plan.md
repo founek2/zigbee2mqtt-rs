@@ -153,7 +153,15 @@ rg -n "Duration::(seconds|milliseconds|minutes|hours|days|weeks)\(|from_secs_f64
 
 ### S3. EmberZNet: a coordinator that resets, reports an error or hangs is never "disconnected"
 
-- [ ] not started
+- [x] fix(adapter): an EmberZNet coordinator that resets, reports an error or hangs disconnects the adapter
+
+  The decision "the NCP needs a reset" is `EzspError::needs_reset`, kept by rsezsp as
+  `Ncp::fault` (herdsman's `ezspErrorHandler` lives in its EZSP layer too); every command and poll
+  returns it from then on, and the actor checks it after each request and poll. The command
+  timeout is herdsman's `ash.responseTimeout`, 14.4 s. rsezsp has no ACK timer, so herdsman's six
+  ACK timeouts show as that response timeout. `EzspError::NotConnected` is deprecated instead of
+  removed (rsezsp is published). The simulator's `NcpFault` (`Simulator::fail`) sends the RSTACK,
+  the ERROR, or nothing.
 
 **Problem.** Only `EzspError::Transport` leads to `AdapterEvent::Disconnected`
 ([actor.rs:155-164](../../crates/adapter/src/ezsp/actor.rs)). The other arm,

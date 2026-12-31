@@ -22,6 +22,24 @@ pub enum Fault {
     Busy,
 }
 
+/// What goes wrong with the coordinator itself, on its serial line.
+/// [`Simulator::fail`](crate::Simulator::fail) makes it happen. Only the EmberZNet NCP has
+/// these so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NcpFault {
+    /// The NCP reboots on its own: it sends an RSTACK with this reset code (`RESET_WATCHDOG`
+    /// 0x03, ...) that nobody asked for, and forgets the protocol version it negotiated. It talks
+    /// again once the host resets it. Its network stays, as in its NVM3.
+    Reset(u8),
+    /// The NCP sends an ASH ERROR frame with this code
+    /// (`ERROR_EXCEEDED_MAXIMUM_ACK_TIMEOUT_COUNT` 0x51, ...) and ignores everything until the
+    /// host resets it.
+    Error(u8),
+    /// The NCP stops answering while its port stays open (its radio or firmware hangs): it
+    /// takes what the host writes and sends nothing, not even an acknowledgement.
+    Hang,
+}
+
 /// Which frames a [`Fault`] hits: [`Fault::to`] a device, narrowed to a cluster or a command,
 /// once unless told otherwise. [`Simulator::inject`](crate::Simulator::inject) puts it in place.
 #[derive(Debug, Clone)]

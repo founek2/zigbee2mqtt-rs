@@ -41,7 +41,7 @@ struct Running {
     events: mpsc::Receiver<AdapterEvent>,
     reads: Arc<AtomicUsize>,
     written: Arc<Mutex<Vec<u8>>>,
-    _requests: mpsc::Sender<Request>,
+    requests: mpsc::Sender<Request>,
 }
 
 /// An actor on an NCP that went through reset and EZSP v13 negotiation.
@@ -72,7 +72,7 @@ async fn running() -> Running {
         events,
         reads,
         written,
-        _requests: requests_tx,
+        requests: requests_tx,
     }
 }
 
@@ -112,7 +112,7 @@ async fn a_closed_port_is_reported_once_and_stops_the_actor() {
     let Running {
         to_ncp,
         mut events,
-        _requests,
+        requests: _requests,
         ..
     } = running().await;
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -130,4 +130,72 @@ async fn a_closed_port_is_reported_once_and_stops_the_actor() {
         .await
         .expect("the actor stopped");
     assert!(after.is_none(), "nothing after the disconnect: {after:?}");
+}
+
+/// The actor's next event, and that it stopped after it.
+async fn last_event(events: &mut mpsc::Receiver<AdapterEvent>) -> AdapterEvent {
+    let event = tokio::time::timeout(Duration::from_secs(20), events.recv())
+        .await
+        .expect("reported")
+        .expect("open");
+    let after = tokio::time::timeout(Duration::from_secs(2), events.recv())
+        .await
+        .expect("the actor stopped");
+    assert!(after.is_none(), "nothing after the disconnect: {after:?}");
+    event
+}
+
+/// zigbee-herdsman `ash.ts`: an RSTACK (the NCP rebooted) or an ERROR frame once connected
+/// disconnects the adapter (`ncpNeedsResetAndInit` → `disconnected`).
+#[tokio::test]
+async fn a_reset_or_an_error_of_the_ncp_disconnects_once() {
+    for (frame, reason) in [
+        (
+            AshFrame::RstAck {
+                version: 2,
+                reset_code: 0x03,
+            },
+            "ASH: Received unexpected reset from adapter, with reason=RESET_WATCHDOG.",
+        ),
+        (
+            AshFrame::Error {
+                version: 2,
+                error_code: 0x51,
+            },
+            "ASH: Received ERROR from adapter, with code=ERROR_EXCEEDED_MAXIMUM_ACK_TIMEOUT_COUNT.",
+        ),
+    ] {
+        let mut r = running().await;
+        r.to_ncp.send(encode(&frame).unwrap()).unwrap();
+        let event = last_event(&mut r.events).await;
+        assert!(
+            matches!(&event, AdapterEvent::Disconnected { reason: r } if r == reason),
+            "{event:?}"
+        );
+    }
+}
+
+/// herdsman `ezsp.ts`: a command without an answer within `ash.responseTimeout` (14.4 s) goes
+/// to `ezspErrorHandler` (`ASH_ERROR_TIMEOUTS`), which resets the NCP: the adapter disconnects,
+/// after the requester got its error.
+#[tokio::test(start_paused = true)]
+async fn a_command_the_ncp_leaves_unanswered_disconnects() {
+    let mut r = running().await;
+    let (reply, answer) = tokio::sync::oneshot::channel();
+    let start = tokio::time::Instant::now();
+    r.requests
+        .send(Request::SetRadioPower { dbm: 5, reply })
+        .await
+        .unwrap();
+    let error = answer.await.expect("answered").expect_err("no answer");
+    assert_eq!(start.elapsed(), Duration::from_millis(14_400));
+    assert_eq!(
+        error.to_string(),
+        "set radio power: setRadioPower (0x0099) timed out"
+    );
+    let event = last_event(&mut r.events).await;
+    assert!(
+        matches!(&event, AdapterEvent::Disconnected { reason } if reason == "setRadioPower (0x0099) timed out"),
+        "{event:?}"
+    );
 }

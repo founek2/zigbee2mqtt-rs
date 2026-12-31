@@ -27,6 +27,31 @@ fn keepalive() -> socket2::TcpKeepalive {
         .with_retries(3)
 }
 
+/// How long connecting to a `tcp://` port may take. herdsman has no limit of its own, so the
+/// OS's applies, about two minutes for a host that doesn't answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long data written to a `tcp://` port may stay unacknowledged before the connection
+/// counts as lost (`TCP_USER_TIMEOUT`). Without it an adapter that loses power or network
+/// while the host is writing is noticed only after the kernel's retransmissions, about 15
+/// minutes; keepalive only covers a connection that is quiet.
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "fuchsia"))]
+const USER_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// `connect`, or `TimedOut` after `timeout`.
+async fn within<T>(
+    timeout: Duration,
+    connect: impl Future<Output = io::Result<T>>,
+) -> io::Result<T> {
+    match tokio::time::timeout(timeout, connect).await {
+        Ok(connected) => connected,
+        Err(_) => Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("no connection within {} s", timeout.as_secs()),
+        )),
+    }
+}
+
 /// `host:port` of a `tcp://` port setting.
 fn tcp_address(port: &str) -> Option<&str> {
     port.strip_prefix("tcp://").map(|a| a.trim_end_matches('/'))
@@ -50,13 +75,20 @@ impl Port {
     /// `flow` control (both ignored for TCP).
     pub(crate) async fn open(port: &str, baudrate: u32, flow: FlowControl) -> AdapterResult<Self> {
         if let Some(address) = tcp_address(port) {
-            let stream = TcpStream::connect(address)
+            let stream = within(CONNECT_TIMEOUT, TcpStream::connect(address))
                 .await
                 .map_err(|e| port_error("connecting to", port, e))?;
             // frames are small and latency sensitive (ASH / ZNP acknowledgements)
             stream.set_nodelay(true).map_err(anyhow::Error::from)?;
             // notice an adapter that lost power or network without closing the connection
-            (socket2::SockRef::from(&stream).set_tcp_keepalive(&keepalive()))
+            let socket = socket2::SockRef::from(&stream);
+            socket
+                .set_tcp_keepalive(&keepalive())
+                .map_err(anyhow::Error::from)?;
+            // and one that is gone while the host writes to it
+            #[cfg(any(target_os = "linux", target_os = "android", target_os = "fuchsia"))]
+            socket
+                .set_tcp_user_timeout(Some(USER_TIMEOUT))
                 .map_err(anyhow::Error::from)?;
             return Ok(Self::Tcp(stream));
         }
@@ -143,12 +175,25 @@ mod tests {
         let Port::Tcp(stream) = &port else {
             panic!("a TCP port");
         };
-        assert!(socket2::SockRef::from(stream).keepalive().unwrap());
+        let socket = socket2::SockRef::from(stream);
+        assert!(socket.keepalive().unwrap());
+        #[cfg(target_os = "linux")]
+        assert_eq!(socket.tcp_user_timeout().unwrap(), Some(USER_TIMEOUT));
         port.write_all(&[0x1a, 0xc0, 0x38, 0xbc]).await.unwrap();
         let mut buf = [0; 4];
         port.read_exact(&mut buf).await.unwrap();
         assert_eq!(buf, [0x1a, 0xc0, 0x38, 0xbc]);
         echo.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_connection_that_doesnt_come_gives_up() {
+        let start = tokio::time::Instant::now();
+        let never = within(CONNECT_TIMEOUT, std::future::pending::<io::Result<()>>());
+        let err = never.await.unwrap_err();
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert_eq!(err.to_string(), "no connection within 10 s");
     }
 
     #[tokio::test]

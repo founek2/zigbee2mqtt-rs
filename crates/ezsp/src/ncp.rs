@@ -41,8 +41,10 @@ use crate::transport::{Transport, TransportError};
 /// were mesh ones.
 const STACK_TYPE_MESH: u8 = 0x02;
 
-/// How long to wait for a command's answer.
-pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long to wait for a command's answer: zigbee-herdsman's `ash.responseTimeout`
+/// (`ASH_MAX_TIMEOUTS` times `CONFIG_ACK_TIME_MAX`, 6 x 2400 ms). A command without an answer
+/// leaves the NCP needing a reset ([`Ncp::fault`]), so it isn't given up sooner than there.
+pub const COMMAND_TIMEOUT: Duration = Duration::from_millis(14_400);
 
 /// How long to wait for the NCP to answer a reset.
 ///
@@ -103,6 +105,8 @@ pub struct Ncp<T: Transport> {
     /// abandon, and parks what it got here for the next [`Self::poll`] or
     /// [`Self::command`] to process.
     inbox: Vec<u8>,
+    /// The error that left the NCP needing a reset, once one did ([`Self::fault`]).
+    fault: Option<EzspError>,
 }
 
 impl<T: Transport> Ncp<T> {
@@ -131,6 +135,7 @@ impl<T: Transport> Ncp<T> {
             response: None,
             pending_format: None,
             inbox: Vec::new(),
+            fault: None,
         };
 
         ncp.reset().await?;
@@ -221,6 +226,33 @@ impl<T: Transport> Ncp<T> {
         self.stack_version
     }
 
+    /// Why the NCP needs a reset and a new setup, once it does: the first error of a command, a
+    /// poll or a wait for which [`EzspError::needs_reset`] holds (the NCP reset on its own or
+    /// reported an error, a command got no answer, the transport failed, ...). zigbee-herdsman's
+    /// `ncpNeedsResetAndInit`, on which its adapter reports itself disconnected. From then on
+    /// every command and poll returns it.
+    pub const fn fault(&self) -> Option<&EzspError> {
+        self.fault.as_ref()
+    }
+
+    /// Keeps the first error that leaves the NCP needing a reset.
+    fn latch<R>(&mut self, result: Result<R, EzspError>) -> Result<R, EzspError> {
+        if let Err(e) = &result
+            && self.fault.is_none()
+            && e.needs_reset()
+        {
+            self.fault = Some(e.clone());
+        }
+        result
+    }
+
+    /// The fault, as an error to return.
+    fn faulted(&self) -> Result<(), EzspError> {
+        self.fault
+            .as_ref()
+            .map_or(Ok(()), |fault| Err(fault.clone()))
+    }
+
     /// Callbacks received so far, taken and cleared.
     pub fn take_callbacks(&mut self) -> Vec<Callback> {
         std::mem::take(&mut self.callbacks)
@@ -254,6 +286,8 @@ impl<T: Transport> Ncp<T> {
                     self.initial_version_sent = false;
                     return Ok(());
                 }
+                // an NCP of another ASH version: another reset gets the same answer
+                Err(e) if self.ash.fault().is_some() => return Err(e),
                 Ok(()) | Err(_) => {
                     tracing::debug!("no RSTACK yet; retrying the reset");
                 }
@@ -269,8 +303,16 @@ impl<T: Transport> Ncp<T> {
     /// [`EzspError::UnsupportedCommand`] when the negotiated version does not
     /// have it, [`EzspError::InvalidCommand`] when the NCP refuses it,
     /// [`EzspError::Timeout`] naming the command, and
-    /// [`EzspError::NcpReset`] if the NCP resets while it is in flight.
+    /// [`EzspError::Ash`] with the fault if the link fails while it is in flight (the NCP
+    /// reset or reported an error), and [`Self::fault`] once the NCP needs a reset.
     pub async fn command<C: Command>(&mut self, command: C) -> Result<C::Response, EzspError> {
+        self.faulted()?;
+        let result = self.exchange(command).await;
+        self.latch(result)
+    }
+
+    /// [`Self::command`] on a link that hasn't failed.
+    async fn exchange<C: Command>(&mut self, command: C) -> Result<C::Response, EzspError> {
         if !C::is_available(self.version) {
             return Err(EzspError::UnsupportedCommand {
                 frame_id: C::ID,
@@ -357,7 +399,11 @@ impl<T: Transport> Ncp<T> {
         // was lost and the link must be re-established, where a timeout means
         // only that this command went unanswered.
         if !self.ash.is_connected() {
-            self.correlator.on_ncp_reset()?;
+            let lost = self.correlator.on_ncp_reset();
+            if let Some(fault) = self.ash.fault() {
+                return Err(fault.clone().into());
+            }
+            lost?;
         }
         outcome?;
         self.correlator.time_out()?;
@@ -381,12 +427,16 @@ impl<T: Transport> Ncp<T> {
     ///
     /// # Errors
     ///
-    /// [`EzspError::Transport`] if the transport fails. A deadline with nothing
-    /// received is `Ok(vec![])`, not an error: nothing happening is a normal
-    /// outcome and the caller decides whether it matters.
+    /// [`EzspError::Transport`] if the transport fails, [`EzspError::Ash`] with the fault when
+    /// the link failed (the NCP reset on its own or reported an error), and [`Self::fault`]
+    /// once the NCP needs a reset. A deadline with nothing received is `Ok(vec![])`, not an
+    /// error: nothing happening is a normal outcome and the caller decides whether it matters.
     pub async fn poll(&mut self, timeout: Duration) -> Result<Vec<Callback>, EzspError> {
-        self.pump_until(timeout, |ncp| !ncp.callbacks.is_empty())
-            .await?;
+        self.faulted()?;
+        let pumped = self
+            .pump_until(timeout, |ncp| !ncp.callbacks.is_empty())
+            .await;
+        self.latch(pumped)?;
         Ok(self.take_callbacks())
     }
 
@@ -413,10 +463,12 @@ impl<T: Transport> Ncp<T> {
     ///
     /// [`EzspError::Transport`] if the transport fails.
     pub async fn wait_readable(&mut self) -> Result<(), EzspError> {
+        self.faulted()?;
         if self.inbox.is_empty() {
             // The only await: if it is cancelled, nothing was read.
             // Kept as read, not copied: the inbox only fills while empty.
-            self.inbox = self.transport.read().await.map_err(|e| map_transport(&e))?;
+            let read = self.transport.read().await.map_err(|e| map_transport(&e));
+            self.inbox = self.latch(read)?;
         }
         Ok(())
     }
@@ -445,6 +497,9 @@ impl<T: Transport> Ncp<T> {
         loop {
             if done(self) {
                 return Ok(());
+            }
+            if let Some(fault) = self.ash.fault() {
+                return Err(fault.clone().into());
             }
             // Bytes already read by `wait_readable` come first, deadline or
             // not: `poll(Duration::ZERO)` is how they get processed.

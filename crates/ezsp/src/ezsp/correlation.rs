@@ -152,10 +152,10 @@ impl Correlator {
     ///
     /// # Errors
     ///
-    /// [`EzspError::NotConnected`] is not used here; a second concurrent
-    /// command is refused with [`EzspError::SequenceMismatch`] naming the
-    /// sequence still outstanding, because issuing one would make two
-    /// commands indistinguishable if the NCP answered out of order.
+    /// A second concurrent command is refused with
+    /// [`EzspError::SequenceMismatch`] naming the sequence still outstanding,
+    /// because issuing one would make two commands indistinguishable if the
+    /// NCP answered out of order.
     pub fn begin(&mut self, frame_id: FrameId) -> Result<u8, EzspError> {
         if let Some(pending) = self.pending {
             return Err(EzspError::SequenceMismatch {

@@ -17,12 +17,12 @@
 
 use std::time::Duration;
 
-use rsezsp::ash::{AshFrame, encode};
+use rsezsp::ash::{AshError, AshFrame, encode};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{GetEui64, Version};
 use rsezsp::ezsp::{FrameId, ProtocolVersion};
 use rsezsp::transport::fake::FakeTransport;
-use rsezsp::{Eui64, Ncp};
+use rsezsp::{Eui64, EzspError, Ncp};
 
 /// An ASH data frame carrying an EZSP frame, with the given ASH numbering.
 fn ash_data(frame_num: u8, ack_num: u8, ezsp: Vec<u8>) -> Vec<u8> {
@@ -255,4 +255,93 @@ async fn a_command_is_refused_when_the_negotiated_version_lacks_it() {
         .expect_err("nothing answers");
     assert!(!error.to_string().contains("not available"), "{error}");
     assert_eq!(FrameId::VERSION.0, 0x0000);
+}
+
+/// An RSTACK or ERROR frame of the NCP, with the given code.
+fn ncp_frame(error: bool, code: u8) -> Vec<u8> {
+    let frame = if error {
+        AshFrame::Error {
+            version: 2,
+            error_code: code,
+        }
+    } else {
+        AshFrame::RstAck {
+            version: 2,
+            reset_code: code,
+        }
+    };
+    encode(&frame).expect("encodes")
+}
+
+#[tokio::test]
+async fn a_reset_of_the_ncp_fails_the_command_in_flight_and_every_later_one() {
+    // zigbee-herdsman `ash.ts`: an RSTACK once connected is "unexpected reset from adapter",
+    // and the adapter is disconnected (`ncpNeedsResetAndInit`).
+    let mut chunks = connected_prelude();
+    chunks.push(ncp_frame(false, 0x03));
+    let transport = FakeTransport::with_chunks(chunks);
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    let error = ncp.command(GetEui64).await.expect_err("the NCP reset");
+    let reset = AshError::NcpReset {
+        version: 2,
+        code: 0x03,
+    };
+    assert_eq!(error, EzspError::Ash(reset.clone()));
+    assert_eq!(ncp.fault(), Some(&EzspError::Ash(reset.clone())));
+    let again = ncp.command(GetEui64).await.expect_err("still reset");
+    assert_eq!(again, EzspError::Ash(reset.clone()));
+    assert_eq!(ncp.poll(Duration::ZERO).await, Err(EzspError::Ash(reset)));
+}
+
+#[tokio::test]
+async fn an_error_frame_of_the_ncp_is_returned_by_poll() {
+    let mut chunks = connected_prelude();
+    chunks.push(ncp_frame(true, 0x51));
+    let transport = FakeTransport::with_chunks(chunks);
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    ncp.wait_readable().await.expect("the frame arrives");
+    let error = ncp.poll(Duration::ZERO).await.expect_err("the NCP failed");
+    assert_eq!(
+        error.to_string(),
+        "ASH: Received ERROR from adapter, with code=ERROR_EXCEEDED_MAXIMUM_ACK_TIMEOUT_COUNT."
+    );
+    assert!(ncp.fault().is_some());
+}
+
+// the clock is paused: the command timeout passes as soon as nothing else can run
+#[tokio::test(start_paused = true)]
+async fn an_unanswered_command_leaves_the_ncp_needing_a_reset() {
+    // herdsman `ezsp.ts` `sendCommand`: `ASH_ERROR_TIMEOUTS` after `ash.responseTimeout`
+    // (6 x 2400 ms) goes to `ezspErrorHandler`, which resets the NCP.
+    let transport = FakeTransport::with_chunks(connected_prelude());
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    let start = tokio::time::Instant::now();
+    let error = ncp.command(GetEui64).await.expect_err("nothing answers");
+    assert_eq!(start.elapsed(), Duration::from_millis(14_400));
+    assert!(matches!(error, EzspError::Timeout { .. }), "{error}");
+    assert_eq!(ncp.fault(), Some(&error));
+}
+
+#[tokio::test]
+async fn an_ncp_refusing_a_command_needs_a_reset_unless_it_is_short_of_buffers() {
+    // `invalidCommand` with EZSP_ERROR_QUEUE_FULL (0x41) passes, with
+    // EZSP_ERROR_INVALID_FRAME_ID (0x31) the NCP is reset.
+    let invalid = |sequence: u8, reason: u8| vec![sequence, 0x80, 0x01, 0x58, 0x00, reason];
+    let mut chunks = connected_prelude();
+    chunks.push(ash_data(2, 3, invalid(2, 0x41)));
+    chunks.push(ash_data(3, 4, invalid(3, 0x31)));
+    let transport = FakeTransport::with_chunks(chunks);
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    let queue_full = ncp.command(GetEui64).await.expect_err("refused");
+    assert!(matches!(
+        queue_full,
+        EzspError::InvalidCommand { reason: 0x41, .. }
+    ));
+    assert_eq!(ncp.fault(), None);
+    let invalid_id = ncp.command(GetEui64).await.expect_err("refused");
+    assert_eq!(ncp.fault(), Some(&invalid_id));
 }

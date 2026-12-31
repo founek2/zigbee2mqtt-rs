@@ -25,9 +25,7 @@ pub(super) fn send_status(sent: Result<SlStatus, EzspError>) -> SlStatus {
     match sent {
         Ok(status) => status,
         Err(EzspError::Ash(AshError::WindowFull { .. })) => SlStatus::BUSY,
-        Err(EzspError::NotConnected | EzspError::Ash(AshError::NotConnected)) => {
-            SlStatus::NETWORK_DOWN
-        }
+        Err(EzspError::Ash(AshError::NotConnected)) => SlStatus::NETWORK_DOWN,
         Err(e) => {
             tracing::debug!("Send failed: {e}");
             SlStatus::FAIL
@@ -146,7 +144,7 @@ mod tests {
         });
         assert_eq!(send_status(Err(full)), SlStatus::BUSY);
         assert_eq!(
-            send_status(Err(EzspError::NotConnected)),
+            send_status(Err(EzspError::Ash(AshError::NotConnected))),
             SlStatus::NETWORK_DOWN
         );
         assert_eq!(

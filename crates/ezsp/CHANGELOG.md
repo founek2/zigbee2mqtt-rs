@@ -28,6 +28,23 @@ project "implemented" and "seen to work on a device" are different claims.
   `zigbee-herdsman` maps `NETWORK_BUSY` to `BUSY`). For send retries; **not yet
   verified on hardware.**
 
+### Changed
+
+- A link that fails stays failed, as in `zigbee-herdsman`'s `ash.ts`: once connected, an
+  RSTACK (the NCP reset on its own) is `AshError::NcpReset` and an ERROR frame
+  `AshError::NcpError`, both worded as `zigbee-herdsman` logs them, and a frame the NCP
+  rejects each time is `AshError::RetransmitsExhausted`; `Connection::fault` keeps it until
+  the next reset. While connecting, an RSTACK of another ASH version fails the handshake
+  (`AshError::UnsupportedVersion`), one of another reset code is ignored, and an ERROR is only
+  logged.
+- `Ncp::fault`: the first error after which the NCP needs a reset (`EzspError::needs_reset`,
+  `zigbee-herdsman`'s `ncpNeedsResetAndInit`); every command and poll returns it from then on.
+- `COMMAND_TIMEOUT` is `zigbee-herdsman`'s response timeout, 14.4 s (was 5 s).
+
+### Deprecated
+
+- `EzspError::NotConnected`, which was never returned.
+
 ## [0.2.1]
 
 ### Added

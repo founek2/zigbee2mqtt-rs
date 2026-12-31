@@ -150,6 +150,11 @@ pub enum EzspError {
     },
 
     /// The connection is not up.
+    #[deprecated(
+        since = "0.3.8",
+        note = "never returned: a link that is down is `EzspError::Ash(AshError::NotConnected)`, \
+                or the fault that brought it down (`Ncp::fault`)"
+    )]
     #[error("not connected to an NCP")]
     NotConnected,
 
@@ -165,7 +170,27 @@ pub enum EzspError {
     Ash(#[from] crate::ash::AshError),
 }
 
+/// `EzspStatus` values an `invalidCommand` answer may carry that zigbee-herdsman's
+/// `ezspErrorHandler` lets pass (the NCP is under stress, or a frame was ignored): `ERROR_WRONG_DIRECTION`,
+/// `ERROR_OVERFLOW`, `ERROR_QUEUE_FULL`, `ERROR_SECURITY_PARAMETERS_INVALID`.
+const NO_RESET_STATUSES: [u8; 4] = [0x32, 0x34, 0x41, 0x45];
+
 impl EzspError {
+    /// Whether the NCP must be reset and set up again: zigbee-herdsman's `ncpNeedsResetAndInit`,
+    /// which its `ezspErrorHandler` raises for a command that couldn't be sent or got no answer
+    /// in time, and for an `invalidCommand` answer, except four statuses (the NCP is short of
+    /// buffers, or ignored a frame); and its ASH layer for a link that is gone
+    /// ([`AshError::needs_reset`](crate::ash::AshError::needs_reset)). A refusal of the command
+    /// itself ([`Self::Status`]) or a frame that didn't decode is not.
+    pub fn needs_reset(&self) -> bool {
+        match self {
+            Self::Timeout { .. } | Self::NcpReset { .. } | Self::Transport { .. } => true,
+            Self::InvalidCommand { reason, .. } => !NO_RESET_STATUSES.contains(reason),
+            Self::Ash(e) => e.needs_reset(),
+            _ => false,
+        }
+    }
+
     /// Whether retrying the same command could plausibly succeed.
     ///
     /// A malformed frame is not transient -- the same bytes will fail the same
@@ -202,6 +227,39 @@ mod tests {
             "trailing bytes usually mean a wrong field width for this version, \
              so the count matters"
         );
+    }
+
+    #[test]
+    fn the_ncp_needs_a_reset_where_zigbee_herdsman_resets_it() {
+        let id = FrameId::VERSION;
+        assert!(EzspError::Timeout { frame_id: id }.needs_reset());
+        assert!(EzspError::NcpReset { frame_id: id }.needs_reset());
+        let transport = EzspError::Transport {
+            reason: "gone".into(),
+        };
+        assert!(transport.needs_reset());
+        // EZSP_ERROR_INVALID_FRAME_ID
+        let invalid = |reason| EzspError::InvalidCommand {
+            frame_id: id,
+            reason,
+        };
+        assert!(invalid(0x31).needs_reset());
+        // herdsman's four: WRONG_DIRECTION, OVERFLOW, QUEUE_FULL, SECURITY_PARAMETERS_INVALID
+        for reason in [0x32, 0x34, 0x41, 0x45] {
+            assert!(!invalid(reason).needs_reset(), "{reason:#04x}");
+        }
+        let refused = EzspError::Status {
+            status: SlStatus::FAIL,
+        };
+        assert!(!refused.needs_reset());
+        assert!(
+            !EzspError::TruncatedFrame {
+                needed: 1,
+                available: 0
+            }
+            .needs_reset()
+        );
+        assert!(EzspError::Ash(crate::ash::AshError::NotConnected).needs_reset());
     }
 
     #[test]

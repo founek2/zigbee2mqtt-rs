@@ -93,7 +93,7 @@ impl ZnpFront {
                 }
                 self.translate(event)
             }
-            HostEvent::Ezsp(_) | HostEvent::Deconz(_) => Vec::new(),
+            HostEvent::Ezsp(_) | HostEvent::Deconz(_) | HostEvent::Ncp(_) => Vec::new(),
         }
     }
 }

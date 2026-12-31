@@ -67,3 +67,13 @@ The simulator has a smaller window and shorter waits than the document, so a bro
 | Shortest and longest wait | 0.4 s, 3.2 s | 0.4 s, 2.4 s |
 | Delay of a separate ACK | 20 ms | none |
 | After 4 timeouts | ERROR | silent until the next RST |
+
+## When the NCP fails
+
+An NCP may reset on its own (a watchdog, an assert, a power dip). It then sends RSTACK with the reason as
+its reset code (0x03 watchdog, 0x06 assert, ..) although the host sent no RST, and has forgotten the
+connection and the negotiated EZSP version. An NCP that failed sends ERROR with the reason. Either way it
+waits for the host's RST before it takes data again. `NcpFault::Reset` and `NcpFault::Error` send these
+frames, preceded by a CANCEL byte so that they never join a frame the line is in the middle of.
+`NcpFault::Hang` is an NCP whose firmware hangs while the line stays open: what the host writes is lost,
+and nothing comes back.
