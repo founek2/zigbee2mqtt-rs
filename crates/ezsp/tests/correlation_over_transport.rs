@@ -19,9 +19,10 @@ use std::time::Duration;
 
 use rsezsp::ash::{AshError, AshFrame, encode};
 use rsezsp::ezsp::callback::Callback;
-use rsezsp::ezsp::command::{GetEui64, Version};
+use rsezsp::ezsp::command::{GetEui64, SetValue, Version};
 use rsezsp::ezsp::{FrameId, ProtocolVersion};
 use rsezsp::transport::fake::FakeTransport;
+use rsezsp::types::network::ValueId;
 use rsezsp::{Eui64, EzspError, Ncp};
 
 /// An ASH data frame carrying an EZSP frame, with the given ASH numbering.
@@ -344,4 +345,40 @@ async fn an_ncp_refusing_a_command_needs_a_reset_unless_it_is_short_of_buffers()
     assert_eq!(ncp.fault(), None);
     let invalid_id = ncp.command(GetEui64).await.expect_err("refused");
     assert_eq!(ncp.fault(), Some(&invalid_id));
+}
+
+#[tokio::test]
+async fn a_command_too_long_to_send_fails_alone() {
+    // zigbee-herdsman's EZSP_MAX_FRAME_LENGTH is 220: `setValue` with 213
+    // value bytes is a 220-byte frame (5 header, id, length), 214 is one too
+    // many. The long one fails with nothing sent and nothing left pending,
+    // and the next commands go out with the sequence it never took.
+    let set_value = |len: usize| SetValue {
+        value_id: ValueId(0x05),
+        value: vec![0x5a; len],
+    };
+    let mut chunks = connected_prelude();
+    chunks.push(ash_data(2, 3, eui64_response(2, DEVICE)));
+    chunks.push(ash_data(3, 4, vec![3, 0x80, 0x01, 0xab, 0x00, 0x00]));
+    let transport = FakeTransport::with_chunks(chunks);
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    let refused = ncp.command(set_value(214)).await.expect_err("too long");
+    assert!(
+        matches!(
+            refused,
+            EzspError::FrameTooLong {
+                length: 221,
+                limit: 220
+            }
+        ),
+        "got {refused:?}"
+    );
+    assert_eq!(ncp.fault(), None);
+
+    let response = ncp.command(GetEui64).await.expect("getEui64");
+    assert_eq!(response.eui64, DEVICE);
+    ncp.command(set_value(213))
+        .await
+        .expect("the longest frame is sent and answered");
 }

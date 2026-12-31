@@ -20,8 +20,9 @@ use crate::ash::error::AshError;
 /// The ASH protocol version this crate speaks.
 pub const ASH_VERSION: u8 = 2;
 
-/// The largest data field an ASH frame may carry.
-pub const MAX_DATA_FIELD_LEN: usize = 128;
+/// The largest data field an ASH frame may carry: one whole EZSP frame, as
+/// zigbee-herdsman's `ASH_MAX_DATA_FIELD_LEN`.
+pub const MAX_DATA_FIELD_LEN: usize = 220;
 
 /// Frame numbers and ack numbers are three bits wide, so they wrap at 8.
 pub const SEQUENCE_MODULUS: u8 = 8;

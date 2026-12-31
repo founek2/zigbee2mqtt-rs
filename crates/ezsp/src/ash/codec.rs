@@ -14,7 +14,7 @@
 //! does not double in size through escaping.
 
 use crate::ash::error::AshError;
-use crate::ash::frame::AshFrame;
+use crate::ash::frame::{AshFrame, MAX_DATA_FIELD_LEN};
 
 /// Frame delimiter.
 pub const FLAG: u8 = 0x7e;
@@ -37,7 +37,7 @@ const LFSR_SEED: u8 = 0x42;
 const LFSR_POLY: u8 = 0xb8;
 
 /// The largest complete frame, control and CRC included, before stuffing.
-const MAX_FRAME_WITH_CRC: usize = 133;
+const MAX_FRAME_WITH_CRC: usize = 1 + MAX_DATA_FIELD_LEN + 2;
 /// The shortest: a control byte and a CRC.
 const MIN_FRAME_WITH_CRC: usize = 3;
 
@@ -327,6 +327,57 @@ mod tests {
         let mut decoder = Decoder::new();
         let frames = decoder.feed(&bytes);
         assert_eq!(frames, vec![Decoded::Frame(frame)]);
+    }
+
+    #[test]
+    fn a_whole_ezsp_frame_fits_one_data_frame() {
+        // zigbee-herdsman's ASH_MAX_DATA_FIELD_LEN is EZSP_MAX_FRAME_LENGTH,
+        // 220: the longest EZSP frame goes out in one piece, and comes in.
+        let frame = AshFrame::Data {
+            frame_num: 3,
+            ack_num: 5,
+            retransmit: false,
+            payload: (0..=219).collect(),
+        };
+        let bytes = encode(&frame).expect("encodes");
+        assert_eq!(Decoder::new().feed(&bytes), vec![Decoded::Frame(frame)]);
+    }
+
+    #[test]
+    fn a_data_field_above_220_bytes_is_refused_both_ways() {
+        let too_long = |payload| AshFrame::Data {
+            frame_num: 0,
+            ack_num: 0,
+            retransmit: false,
+            payload,
+        };
+        assert!(matches!(
+            encode(&too_long(vec![0x55; 221])),
+            Err(AshError::TooLong { .. })
+        ));
+
+        // Built by hand, as an NCP gone wrong would send it.
+        let mut frame = vec![0x00];
+        frame.extend_from_slice(&[0x55; 221]);
+        let crc = crc16_all(&frame);
+        frame.extend_from_slice(&crc.to_be_bytes());
+        let mut wire = Vec::new();
+        for byte in frame {
+            if is_reserved(byte) {
+                wire.extend_from_slice(&[ESCAPE, byte ^ FLIP]);
+            } else {
+                wire.push(byte);
+            }
+        }
+        wire.push(FLAG);
+        let frames = Decoder::new().feed(&wire);
+        assert!(
+            matches!(
+                frames.as_slice(),
+                [Decoded::Rejected(AshError::TooLong { .. })]
+            ),
+            "got {frames:?}"
+        );
     }
 
     #[test]

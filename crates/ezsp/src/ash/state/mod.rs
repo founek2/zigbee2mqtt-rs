@@ -14,7 +14,7 @@
 //! testable without a serial port or a clock.
 
 use crate::ash::error::{AshError, RESET_SOFTWARE, failed_code};
-use crate::ash::frame::{ASH_VERSION, AshFrame, next_sequence};
+use crate::ash::frame::{ASH_VERSION, AshFrame, MAX_DATA_FIELD_LEN, next_sequence};
 
 /// How many times a reset is attempted before giving up.
 pub const MAX_RESET_ATTEMPTS: u8 = 5;
@@ -164,10 +164,19 @@ impl Connection {
     /// [`AshError::NotConnected`] before the handshake completes -- sending
     /// data to an NCP that has not answered a reset produces no reply and no
     /// diagnosis, so refusing says which step was skipped -- and
-    /// [`AshError::WindowFull`] when seven frames are already outstanding.
+    /// [`AshError::WindowFull`] when seven frames are already outstanding, and
+    /// [`AshError::TooLong`] for a payload above [`MAX_DATA_FIELD_LEN`].
     pub fn send_data(&mut self, payload: Vec<u8>) -> Result<AshFrame, AshError> {
         if !self.is_connected() {
             return Err(AshError::NotConnected);
+        }
+        // Checked before anything changes: a frame that can't be encoded
+        // must not take a frame number or a place in the window.
+        if payload.len() > MAX_DATA_FIELD_LEN {
+            return Err(AshError::TooLong {
+                length: payload.len(),
+                maximum: MAX_DATA_FIELD_LEN,
+            });
         }
         if self.in_flight.len() >= MAX_WINDOW {
             return Err(AshError::WindowFull {

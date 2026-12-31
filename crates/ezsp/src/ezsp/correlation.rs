@@ -238,6 +238,14 @@ impl Correlator {
         }
     }
 
+    /// Forgets the pending command, which was never sent.
+    ///
+    /// For a command whose frame couldn't be handed to the link: nothing will
+    /// answer it, and leaving it pending would refuse every later command.
+    pub fn abandon(&mut self) {
+        self.pending = None;
+    }
+
     /// Abandons everything because the NCP reset.
     ///
     /// Distinct from a timeout: the sequence counter goes back to zero, because

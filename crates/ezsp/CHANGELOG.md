@@ -45,6 +45,18 @@ project "implemented" and "seen to work on a device" are different claims.
 
 - `EzspError::NotConnected`, which was never returned.
 
+### Fixed
+
+- A command too long to send no longer blocks every later one. Its frame is
+  encoded and measured before it takes a sequence, so it fails alone with
+  `FrameTooLong` (`zigbee-herdsman`'s `ERROR_COMMAND_TOO_LONG`), and
+  `Connection::send_data` refuses a payload above `MAX_DATA_FIELD_LEN` with
+  `AshError::TooLong` before it takes a frame number.
+- The ASH data field and the EZSP frame carry up to 220 bytes, as
+  `zigbee-herdsman`'s `ASH_MAX_DATA_FIELD_LEN` and `EZSP_MAX_FRAME_LENGTH`. Frames
+  of 129 to 220 bytes (a unicast with an APS payload above about 110 bytes) were
+  refused before, in both directions. **Not yet verified on hardware.**
+
 ## [0.2.1]
 
 ### Added

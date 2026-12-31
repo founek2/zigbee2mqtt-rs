@@ -316,8 +316,9 @@ pub struct Frame<'a> {
     pub parameters: &'a [u8],
 }
 
-/// The largest EZSP frame the protocol permits.
-pub const MAX_FRAME_LENGTH: usize = 218;
+/// The largest EZSP frame the protocol permits: zigbee-herdsman's
+/// `EZSP_MAX_FRAME_LENGTH` (218 plus the extended header's two extra bytes).
+pub const MAX_FRAME_LENGTH: usize = 220;
 
 /// Writes an outgoing command header.
 ///

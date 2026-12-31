@@ -327,19 +327,25 @@ impl<T: Transport> Ncp<T> {
         } else {
             HeaderFormat::Extended
         };
-        let sequence = self.correlator.begin(C::ID)?;
-        self.pending_format = Some(format);
-
+        // Encoded and measured before the sequence is taken, so a frame that
+        // can't be sent fails only this command (zigbee-herdsman's
+        // `ERROR_COMMAND_TOO_LONG`) and leaves nothing pending.
         let mut out = Writer::new(self.version);
-        frame::write_header(&mut out, sequence, C::ID, format)?;
+        frame::write_header(&mut out, self.correlator.peek_sequence(), C::ID, format)?;
         command.encode(&mut out)?;
-        let bytes = out.into_vec();
+        let mut bytes = out.into_vec();
         if bytes.len() > frame::MAX_FRAME_LENGTH {
             return Err(EzspError::FrameTooLong {
                 length: bytes.len(),
                 limit: frame::MAX_FRAME_LENGTH,
             });
         }
+        let sequence = self.correlator.begin(C::ID)?;
+        // The sequence is the first byte in both header formats.
+        if let Some(first) = bytes.first_mut() {
+            *first = sequence;
+        }
+        self.pending_format = Some(format);
 
         if C::ID.carries_key_material() {
             // The parameters are the secret. Logged by length so the exchange
@@ -361,8 +367,10 @@ impl<T: Transport> Ncp<T> {
         if matches!(format, HeaderFormat::Legacy) {
             self.initial_version_sent = true;
         }
-        let data = self.ash.send_data(bytes)?;
-        self.write_frame(&data).await?;
+        if let Err(e) = self.send(bytes).await {
+            self.correlator.abandon();
+            return Err(e);
+        }
 
         // Pumped until the correlator says the answer arrived. Callbacks and
         // stale frames are absorbed on the way, which is the whole point.
@@ -476,6 +484,12 @@ impl<T: Transport> Ncp<T> {
     /// The pending command's answer, if it has arrived.
     fn take_response(&mut self) -> Option<Answer> {
         self.response.take()
+    }
+
+    /// Hands an encoded EZSP frame to ASH and writes it.
+    async fn send(&mut self, bytes: Vec<u8>) -> Result<(), EzspError> {
+        let data = self.ash.send_data(bytes)?;
+        self.write_frame(&data).await
     }
 
     /// Writes one ASH frame.

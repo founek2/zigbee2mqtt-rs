@@ -205,7 +205,13 @@ for these faults.
 
 ### S4. EmberZNet: one frame that can't be sent blocks every later command
 
-- [ ] not started
+- [x] fix(ezsp): a frame too long to send fails alone, and frames of up to 220 bytes are carried
+
+  Done without step 4: once the frame is measured before it takes a sequence, the adapter's
+  request gets the error (`FrameTooLong`, reported as herdsman's `Failed to send request with
+  status=FAIL`), so there is nothing left for the send path to refuse. A failure of
+  `send_data` or the port after the sequence is taken drops the pending command
+  (`Correlator::abandon`); since S3 those failures also stop the adapter.
 
 **Problem.** `Ncp::command` ([ncp.rs:288-323](../../crates/ezsp/src/ncp.rs)) calls
 `correlator.begin()` and then returns early with `?` in five places (`write_header`,

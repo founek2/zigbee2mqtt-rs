@@ -266,6 +266,61 @@ async fn a_failed_delivery_is_reported() {
     }
 }
 
+/// zigbee-herdsman's limit is a whole EZSP frame, 220 bytes: a ZCL write of a 150-character string
+/// goes out in one ASH frame and is answered, one that can't fit fails alone, and the requests
+/// after it are sent as before.
+#[tokio::test(start_paused = true)]
+async fn a_long_frame_is_sent_and_one_too_long_fails_alone() {
+    const GEN_BASIC: u16 = 0x0000;
+    const MODEL_ID: u16 = 0x0005;
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let dir = temp_dir("long-frame");
+    let (a, mut events) = start(&sim, network(), &backup_path(&dir)).await;
+    let nwk = joined(&a, &sim, PLUG).await;
+    // writeAttributes of genBasic modelId, a character string
+    let write = |seq: u8, text: &str| {
+        let mut frame = vec![0x00, seq, 0x02, 0x05, 0x00, 0x42];
+        frame.push(u8::try_from(text.len()).expect("a short string"));
+        frame.extend_from_slice(text.as_bytes());
+        frame
+    };
+    let to_basic = |payload| Unicast {
+        cluster: GEN_BASIC,
+        ..on_off(nwk, payload)
+    };
+    let answered = |seq: u8| {
+        move |e: &AdapterEvent| {
+            matches!(e, AdapterEvent::Message { cluster: GEN_BASIC, data, .. }
+                if data.get(1..4) == Some(&[seq, 0x04, 0x00][..]))
+        }
+    };
+    let soon = Duration::from_millis(500);
+
+    let long = "x".repeat(150);
+    let first = write(1, &long);
+    a.send_unicast(to_basic(&first)).await.unwrap();
+    assert!(next_message(&mut events, soon, answered(1)).await.is_some());
+    let written = sim.attribute(SimIeee(PLUG), 1, GEN_BASIC, MODEL_ID);
+    assert!(format!("{written:?}").contains(&long), "{written:?}");
+
+    let too_long = write(2, &"y".repeat(220));
+    let Err(refused) = a.send_unicast(to_basic(&too_long)).await else {
+        panic!("a frame too long to send is refused");
+    };
+    // herdsman's `ezsp.send` throws ERROR_COMMAND_TOO_LONG, which `sendZclFrameToEndpoint`
+    // reports as SLStatus FAIL, without a retry
+    assert!(
+        refused
+            .to_string()
+            .ends_with("Failed to send request with status=FAIL (0x0001)."),
+        "{refused}"
+    );
+
+    let after = write(3, "short");
+    a.send_unicast(to_basic(&after)).await.unwrap();
+    assert!(next_message(&mut events, soon, answered(3)).await.is_some());
+}
+
 /// herdsman's "workaround for devices using multicast for state update (coordinator
 /// passthrough)": once the coordinator sent a frame to a group, it hears the group's other
 /// senders too.

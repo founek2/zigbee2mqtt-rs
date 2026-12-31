@@ -32,6 +32,28 @@ fn data_is_refused_before_the_handshake_completes() {
 }
 
 #[test]
+fn a_payload_too_long_for_one_frame_changes_nothing() {
+    // Refused before it takes a frame number or a place in the window, so
+    // the next frame goes out as if this one had never been tried.
+    let mut connection = connected();
+    assert!(matches!(
+        connection.send_data(vec![0x00; MAX_DATA_FIELD_LEN + 1]),
+        Err(AshError::TooLong {
+            length: 221,
+            maximum: 220
+        })
+    ));
+    assert_eq!(connection.in_flight(), 0);
+    assert!(connection.is_connected());
+    assert!(connection.fault().is_none());
+
+    let next = connection
+        .send_data(vec![0x00; MAX_DATA_FIELD_LEN])
+        .expect("the longest payload fits");
+    assert!(matches!(next, AshFrame::Data { frame_num: 0, .. }));
+}
+
+#[test]
 fn the_handshake_resets_both_counters() {
     // After a reset the NCP starts from frame zero. A host that kept its
     // old numbering sends a frame the NCP rejects as out of sequence, and
