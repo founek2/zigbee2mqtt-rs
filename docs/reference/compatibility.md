@@ -39,7 +39,9 @@ Devices behave as with zigbee-herdsman-converters 26.139.0.
 ::: details Known differences per adapter
 * **EmberZNet:** `stack_config.json` in the data directory isn't read. The coordinator keeps its manufacturer
   code while a Lumi (Aqara) device joins; zigbee-herdsman reports Lumi's code to these devices, which may
-  otherwise lack features.
+  otherwise lack features. A frame the coordinator doesn't acknowledge is resent when ASH's acknowledgement
+  timer runs out, also while nothing else arrives (zigbee-herdsman looks at the timer only when it sends or
+  receives something, so a frame lost while all is quiet costs it a restart of the adapter 14.4 seconds later).
 * **Z-Stack:** when a frame isn't confirmed or answered, zigbee2mqtt-rs retries and pauses like zigbee-herdsman
   but skips its route discovery, network address check and association table rewrite. ZDO requests use
   `ZDO_SEND_DATA`, which current Z-Stack 3.x.0 builds implement (older firmware hasn't been checked). No route

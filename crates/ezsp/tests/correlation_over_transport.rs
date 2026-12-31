@@ -36,6 +36,15 @@ fn ash_data(frame_num: u8, ack_num: u8, ezsp: Vec<u8>) -> Vec<u8> {
     .expect("encodes")
 }
 
+/// The NCP's ACK, naming the next frame it expects.
+fn ack(ack_num: u8) -> Vec<u8> {
+    encode(&AshFrame::Ack {
+        ack_num,
+        not_ready: false,
+    })
+    .expect("encodes")
+}
+
 /// The NCP's `RSTACK`, which ends the reset handshake.
 fn rstack() -> Vec<u8> {
     encode(&AshFrame::RstAck {
@@ -198,7 +207,9 @@ async fn poll_returns_empty_at_the_deadline_rather_than_failing() {
 // the clock is paused: the command timeout passes as soon as nothing else can run
 #[tokio::test(start_paused = true)]
 async fn an_unanswered_command_times_out_naming_itself() {
-    let transport = FakeTransport::with_chunks(connected_prelude());
+    let mut chunks = connected_prelude();
+    chunks.push(ack(3));
+    let transport = FakeTransport::with_chunks(chunks);
     let mut ncp = Ncp::connect(transport).await.expect("connects");
 
     let error = ncp.command(GetEui64).await.expect_err("nothing answers");
@@ -315,8 +326,11 @@ async fn an_error_frame_of_the_ncp_is_returned_by_poll() {
 #[tokio::test(start_paused = true)]
 async fn an_unanswered_command_leaves_the_ncp_needing_a_reset() {
     // herdsman `ezsp.ts` `sendCommand`: `ASH_ERROR_TIMEOUTS` after `ash.responseTimeout`
-    // (6 x 2400 ms) goes to `ezspErrorHandler`, which resets the NCP.
-    let transport = FakeTransport::with_chunks(connected_prelude());
+    // (6 x 2400 ms) goes to `ezspErrorHandler`, which resets the NCP. The NCP acknowledges
+    // the frame, so the ASH timer stops.
+    let mut chunks = connected_prelude();
+    chunks.push(ack(3));
+    let transport = FakeTransport::with_chunks(chunks);
     let mut ncp = Ncp::connect(transport).await.expect("connects");
 
     let start = tokio::time::Instant::now();
@@ -381,4 +395,26 @@ async fn a_command_too_long_to_send_fails_alone() {
     ncp.command(set_value(213))
         .await
         .expect("the longest frame is sent and answered");
+}
+
+// the clock is paused: the timer expires as soon as nothing else can run
+#[tokio::test(start_paused = true)]
+async fn an_ncp_that_acknowledges_nothing_fails_the_link_after_six_expiries() {
+    // `ash.ts` `sendExec`: the sixth expiry of the ACK timer is `hostDisconnect(ASH_ERROR_TIMEOUTS)`,
+    // before the response timeout of 14.4 s. Both `version` frames of the connect were
+    // acknowledged at once, so the period is down to 612 ms (800 -> 700 -> 612): it expires at
+    // 612 + 1224 + 4 x 2400 ms.
+    let transport = FakeTransport::with_chunks(connected_prelude());
+    let mut ncp = Ncp::connect(transport).await.expect("connects");
+
+    let start = tokio::time::Instant::now();
+    let error = ncp.command(GetEui64).await.expect_err("nothing answers");
+    assert_eq!(start.elapsed(), Duration::from_millis(11_436));
+    assert!(
+        matches!(error, EzspError::Ash(AshError::AckTimeouts)),
+        "{error}"
+    );
+    assert_eq!(ncp.fault(), Some(&error));
+    let later = ncp.command(GetEui64).await.expect_err("the link is lost");
+    assert_eq!(later, error);
 }

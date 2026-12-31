@@ -84,14 +84,10 @@ pub enum AshError {
         version: u8,
     },
 
-    /// The NCP rejected (`NAKed`) a data frame each time it was sent.
-    #[error("the NCP rejected frame {frame_num} {sends} times")]
-    RetransmitsExhausted {
-        /// The frame's number.
-        frame_num: u8,
-        /// How many times it was sent.
-        sends: u8,
-    },
+    /// The NCP acknowledged none of the frames in flight in six periods of the acknowledgement
+    /// timer in a row, worded as zigbee-herdsman logs it.
+    #[error("ASH disconnected: ASH_ERROR_TIMEOUTS | Adapter status: NO_ERROR")]
+    AckTimeouts,
 
     /// The reset handshake did not complete.
     #[error("the NCP did not answer a reset within the allowed attempts")]
@@ -149,7 +145,7 @@ impl AshError {
             Self::NcpError { .. }
                 | Self::NcpReset { .. }
                 | Self::UnsupportedVersion { .. }
-                | Self::RetransmitsExhausted { .. }
+                | Self::AckTimeouts
                 | Self::ResetFailed
                 | Self::NotConnected
                 | Self::Timeout

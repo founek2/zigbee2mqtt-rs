@@ -32,14 +32,24 @@ project "implemented" and "seen to work on a device" are different claims.
 
 - A link that fails stays failed, as in `zigbee-herdsman`'s `ash.ts`: once connected, an
   RSTACK (the NCP reset on its own) is `AshError::NcpReset` and an ERROR frame
-  `AshError::NcpError`, both worded as `zigbee-herdsman` logs them, and a frame the NCP
-  rejects each time is `AshError::RetransmitsExhausted`; `Connection::fault` keeps it until
+  `AshError::NcpError`, both worded as `zigbee-herdsman` logs them, and six expiries of the
+  acknowledgement timer in a row are `AshError::AckTimeouts`; `Connection::fault` keeps it until
   the next reset. While connecting, an RSTACK of another ASH version fails the handshake
   (`AshError::UnsupportedVersion`), one of another reset code is ignored, and an ERROR is only
   logged.
 - `Ncp::fault`: the first error after which the NCP needs a reset (`EzspError::needs_reset`,
   `zigbee-herdsman`'s `ncpNeedsResetAndInit`); every command and poll returns it from then on.
 - `COMMAND_TIMEOUT` is `zigbee-herdsman`'s response timeout, 14.4 s (was 5 s).
+- ASH acknowledges and resends as `zigbee-herdsman`'s `ash.ts`: an acknowledgement
+  timer of 400 to 2400 ms (800 at first, doubled on each expiry, otherwise following
+  the measured time) runs while a frame is unacknowledged; on its expiry or a NAK every
+  unacknowledged frame is resent (`Outbound::Resend`), and the sixth expiry in a row
+  fails the link (`AshError::AckTimeouts`, `MAX_TIMEOUTS`). The per-frame limit
+  `MAX_RETRANSMITS` and `Connection::retransmit_oldest` are gone; `send_data` and
+  `on_frame` take the time, and `ack_deadline` / `on_ack_timeout` drive the timer, which
+  `Ncp` runs while it waits. An out-of-sequence data frame, a frame that didn't decode and
+  an ack number for a frame never sent are answered with one NAK until the frame
+  expected arrives; a resent duplicate is acknowledged. **Not yet verified on hardware.**
 
 ### Deprecated
 

@@ -177,7 +177,8 @@ async fn a_reset_or_an_error_of_the_ncp_disconnects_once() {
 
 /// herdsman `ezsp.ts`: a command without an answer within `ash.responseTimeout` (14.4 s) goes
 /// to `ezspErrorHandler` (`ASH_ERROR_TIMEOUTS`), which resets the NCP: the adapter disconnects,
-/// after the requester got its error.
+/// after the requester got its error. The NCP acknowledges the frame (host frame 2), so the
+/// ASH timer stops.
 #[tokio::test(start_paused = true)]
 async fn a_command_the_ncp_leaves_unanswered_disconnects() {
     let mut r = running().await;
@@ -187,6 +188,12 @@ async fn a_command_the_ncp_leaves_unanswered_disconnects() {
         .send(Request::SetRadioPower { dbm: 5, reply })
         .await
         .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let ack = AshFrame::Ack {
+        ack_num: 3,
+        not_ready: false,
+    };
+    r.to_ncp.send(encode(&ack).unwrap()).unwrap();
     let error = answer.await.expect("answered").expect_err("no answer");
     assert_eq!(start.elapsed(), Duration::from_millis(14_400));
     assert_eq!(
@@ -196,6 +203,30 @@ async fn a_command_the_ncp_leaves_unanswered_disconnects() {
     let event = last_event(&mut r.events).await;
     assert!(
         matches!(&event, AdapterEvent::Disconnected { reason } if reason == "setRadioPower (0x0099) timed out"),
+        "{event:?}"
+    );
+}
+
+/// herdsman `ash.ts` `sendExec`: an NCP that acknowledges nothing ends the link at the sixth
+/// expiry of the ACK timer (`hostDisconnect(ASH_ERROR_TIMEOUTS)`), before the response timeout.
+/// The connect's two frames were acknowledged at once, so the period is down to 612 ms:
+/// 612 + 1224 + 4 x 2400 ms.
+#[tokio::test(start_paused = true)]
+async fn an_ncp_that_acknowledges_nothing_disconnects() {
+    let mut r = running().await;
+    let (reply, answer) = tokio::sync::oneshot::channel();
+    let start = tokio::time::Instant::now();
+    r.requests
+        .send(Request::SetRadioPower { dbm: 5, reply })
+        .await
+        .unwrap();
+    let error = answer.await.expect("answered").expect_err("no answer");
+    assert_eq!(start.elapsed(), Duration::from_millis(11_436));
+    let reason = "ASH: ASH disconnected: ASH_ERROR_TIMEOUTS | Adapter status: NO_ERROR";
+    assert_eq!(error.to_string(), format!("set radio power: {reason}"));
+    let event = last_event(&mut r.events).await;
+    assert!(
+        matches!(&event, AdapterEvent::Disconnected { reason: r } if r == reason),
         "{event:?}"
     );
 }

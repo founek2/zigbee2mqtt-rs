@@ -2,14 +2,28 @@
 
 use super::*;
 
+/// The time the tests start at; the state machine reads no clock.
+fn t0() -> Instant {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *START.get_or_init(Instant::now)
+}
+
+/// `t0()` plus `ms` milliseconds.
+fn at(ms: u64) -> Instant {
+    t0() + std::time::Duration::from_millis(ms)
+}
+
 /// A connection that has completed the handshake.
 fn connected() -> Connection {
     let mut connection = Connection::new();
     assert_eq!(connection.begin_reset(), Outbound::Send(AshFrame::Rst));
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x0b,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x0b,
+        },
+        t0(),
+    );
     assert!(connection.is_connected());
     connection
 }
@@ -20,13 +34,13 @@ fn data_is_refused_before_the_handshake_completes() {
     // reply and no diagnosis. Refusing names the step that was skipped.
     let mut connection = Connection::new();
     assert!(matches!(
-        connection.send_data(vec![0x00]),
+        connection.send_data(vec![0x00], t0()),
         Err(AshError::NotConnected)
     ));
 
     connection.begin_reset();
     assert!(
-        connection.send_data(vec![0x00]).is_err(),
+        connection.send_data(vec![0x00], t0()).is_err(),
         "a reset that has not been answered is not a connection"
     );
 }
@@ -37,7 +51,7 @@ fn a_payload_too_long_for_one_frame_changes_nothing() {
     // the next frame goes out as if this one had never been tried.
     let mut connection = connected();
     assert!(matches!(
-        connection.send_data(vec![0x00; MAX_DATA_FIELD_LEN + 1]),
+        connection.send_data(vec![0x00; MAX_DATA_FIELD_LEN + 1], t0()),
         Err(AshError::TooLong {
             length: 221,
             maximum: 220
@@ -48,7 +62,7 @@ fn a_payload_too_long_for_one_frame_changes_nothing() {
     assert!(connection.fault().is_none());
 
     let next = connection
-        .send_data(vec![0x00; MAX_DATA_FIELD_LEN])
+        .send_data(vec![0x00; MAX_DATA_FIELD_LEN], t0())
         .expect("the longest payload fits");
     assert!(matches!(next, AshFrame::Data { frame_num: 0, .. }));
 }
@@ -59,15 +73,18 @@ fn the_handshake_resets_both_counters() {
     // old numbering sends a frame the NCP rejects as out of sequence, and
     // the link appears to connect and then go silent.
     let mut connection = connected();
-    connection.send_data(vec![0x01]).expect("sends");
-    connection.send_data(vec![0x02]).expect("sends");
+    connection.send_data(vec![0x01], t0()).expect("sends");
+    connection.send_data(vec![0x02], t0()).expect("sends");
     assert_eq!(connection.next_tx_frame, 2);
 
     connection.begin_reset();
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x0b,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x0b,
+        },
+        t0(),
+    );
     assert_eq!(connection.next_tx_frame, 0);
     assert_eq!(connection.next_rx_frame, 0);
     assert_eq!(
@@ -83,11 +100,14 @@ fn an_rstack_once_connected_fails_the_link() {
     // forgotten the negotiated version and the network; carrying on would talk to a stack
     // that does nothing.
     let mut connection = connected();
-    connection.send_data(vec![0x11]).expect("sends");
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x03,
-    });
+    connection.send_data(vec![0x11], t0()).expect("sends");
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x03,
+        },
+        t0(),
+    );
     assert_eq!(connection.state(), ConnectionState::Failed);
     assert_eq!(connection.in_flight(), 0);
     assert_eq!(
@@ -105,10 +125,13 @@ fn an_rstack_once_connected_fails_the_link() {
 #[test]
 fn an_rstack_nobody_asked_for_before_the_reset_is_ignored() {
     let mut connection = Connection::new();
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x02,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x02,
+        },
+        t0(),
+    );
     assert_eq!(connection.state(), ConnectionState::Disconnected);
     assert_eq!(connection.fault(), None);
 }
@@ -119,18 +142,24 @@ fn the_handshake_takes_only_the_answer_to_the_hosts_reset() {
     // the one of the RST (`RESET_SOFTWARE`) connects.
     let mut connection = Connection::new();
     connection.begin_reset();
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x02,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x02,
+        },
+        t0(),
+    );
     assert_eq!(
         connection.state(),
         ConnectionState::Resetting { attempts: 1 }
     );
-    connection.on_frame(&AshFrame::RstAck {
-        version: 2,
-        reset_code: 0x0b,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 2,
+            reset_code: 0x0b,
+        },
+        t0(),
+    );
     assert!(connection.is_connected());
 }
 
@@ -139,10 +168,13 @@ fn an_ncp_of_another_ash_version_fails_the_handshake() {
     // `ash.ts`: `hostDisconnect(ASH_ERROR_VERSION)`
     let mut connection = Connection::new();
     connection.begin_reset();
-    connection.on_frame(&AshFrame::RstAck {
-        version: 3,
-        reset_code: 0x0b,
-    });
+    connection.on_frame(
+        &AshFrame::RstAck {
+            version: 3,
+            reset_code: 0x0b,
+        },
+        t0(),
+    );
     assert_eq!(connection.state(), ConnectionState::Failed);
     assert_eq!(
         connection.fault(),
@@ -153,12 +185,15 @@ fn an_ncp_of_another_ash_version_fails_the_handshake() {
 #[test]
 fn a_data_frame_is_delivered_and_acknowledged_together() {
     let mut connection = connected();
-    let (payload, outbound) = connection.on_frame(&AshFrame::Data {
-        frame_num: 0,
-        ack_num: 0,
-        retransmit: false,
-        payload: vec![0xaa],
-    });
+    let (payload, outbound) = connection.on_frame(
+        &AshFrame::Data {
+            frame_num: 0,
+            ack_num: 0,
+            retransmit: false,
+            payload: vec![0xaa],
+        },
+        t0(),
+    );
     assert_eq!(payload, Some(vec![0xaa]));
     assert_eq!(
         outbound,
@@ -181,7 +216,7 @@ fn a_duplicate_frame_is_acknowledged_but_not_delivered_twice() {
         retransmit: false,
         payload: vec![0xaa],
     };
-    assert_eq!(connection.on_frame(&first).0, Some(vec![0xaa]));
+    assert_eq!(connection.on_frame(&first, t0()).0, Some(vec![0xaa]));
 
     let duplicate = AshFrame::Data {
         frame_num: 0,
@@ -189,54 +224,12 @@ fn a_duplicate_frame_is_acknowledged_but_not_delivered_twice() {
         retransmit: true,
         payload: vec![0xaa],
     };
-    let (payload, outbound) = connection.on_frame(&duplicate);
+    let (payload, outbound) = connection.on_frame(&duplicate, t0());
     assert_eq!(payload, None, "a duplicate must not be delivered again");
     assert!(
         matches!(outbound, Outbound::Send(AshFrame::Ack { ack_num: 1, .. })),
         "but it must still be acknowledged, or the NCP keeps resending"
     );
-}
-
-#[test]
-fn an_out_of_sequence_frame_is_not_accepted_out_of_order() {
-    let mut connection = connected();
-    let (payload, outbound) = connection.on_frame(&AshFrame::Data {
-        frame_num: 3,
-        ack_num: 0,
-        retransmit: false,
-        payload: vec![0xbb],
-    });
-    assert_eq!(payload, None, "a gap must not be filled by guessing");
-    assert!(matches!(
-        outbound,
-        Outbound::Send(AshFrame::Ack { ack_num: 0, .. })
-    ));
-}
-
-#[test]
-fn a_nak_resends_the_oldest_frame_with_the_retransmit_bit_set() {
-    let mut connection = connected();
-    connection.send_data(vec![0x11]).expect("sends");
-    let (_, outbound) = connection.on_frame(&AshFrame::Nak {
-        ack_num: 0,
-        not_ready: false,
-    });
-    match outbound {
-        Outbound::Send(AshFrame::Data {
-            frame_num,
-            retransmit,
-            payload,
-            ..
-        }) => {
-            assert_eq!(frame_num, 0);
-            assert_eq!(payload, vec![0x11]);
-            assert!(
-                retransmit,
-                "the bit is how the NCP tells a resend from a wrapped number"
-            );
-        }
-        other => panic!("expected a resend, got {other:?}"),
-    }
 }
 
 #[test]
@@ -247,27 +240,33 @@ fn an_ack_retires_frames_across_the_sequence_wrap() {
     // stalls after exactly eight frames.
     let mut connection = connected();
     for n in 0..u8::try_from(MAX_WINDOW).unwrap_or(u8::MAX) {
-        connection.send_data(vec![n]).expect("sends");
+        connection.send_data(vec![n], t0()).expect("sends");
     }
     assert_eq!(connection.in_flight(), MAX_WINDOW);
 
     // Frames 0..6 are outstanding, so "next expected 7" acknowledges all
     // of them.
-    connection.on_frame(&AshFrame::Ack {
-        ack_num: 7,
-        not_ready: false,
-    });
+    connection.on_frame(
+        &AshFrame::Ack {
+            ack_num: 7,
+            not_ready: false,
+        },
+        t0(),
+    );
     assert_eq!(connection.in_flight(), 0);
 
     // Now push the numbering across the wrap: 7, 0, 1.
     for n in 0..3u8 {
-        connection.send_data(vec![0x10 + n]).expect("sends");
+        connection.send_data(vec![0x10 + n], t0()).expect("sends");
     }
     // A partial ack: the NCP expects 0, so only frame 7 is acknowledged.
-    connection.on_frame(&AshFrame::Ack {
-        ack_num: 0,
-        not_ready: false,
-    });
+    connection.on_frame(
+        &AshFrame::Ack {
+            ack_num: 0,
+            not_ready: false,
+        },
+        t0(),
+    );
     assert_eq!(
         connection.in_flight(),
         2,
@@ -275,10 +274,13 @@ fn an_ack_retires_frames_across_the_sequence_wrap() {
     );
 
     // And the rest.
-    connection.on_frame(&AshFrame::Ack {
-        ack_num: 2,
-        not_ready: false,
-    });
+    connection.on_frame(
+        &AshFrame::Ack {
+            ack_num: 2,
+            not_ready: false,
+        },
+        t0(),
+    );
     assert_eq!(connection.in_flight(), 0);
 }
 
@@ -290,56 +292,40 @@ fn the_send_window_stops_one_short_of_the_sequence_space() {
     // that ambiguity unreachable rather than something to disambiguate.
     let mut connection = connected();
     for n in 0..u8::try_from(MAX_WINDOW).unwrap_or(u8::MAX) {
-        connection.send_data(vec![n]).expect("sends");
+        connection.send_data(vec![n], t0()).expect("sends");
     }
     assert!(matches!(
-        connection.send_data(vec![0xff]),
+        connection.send_data(vec![0xff], t0()),
         Err(AshError::WindowFull { .. })
     ));
 
     // And it reopens as frames are acknowledged.
-    connection.on_frame(&AshFrame::Ack {
-        ack_num: 3,
-        not_ready: false,
-    });
-    assert!(connection.send_data(vec![0xff]).is_ok());
+    connection.on_frame(
+        &AshFrame::Ack {
+            ack_num: 3,
+            not_ready: false,
+        },
+        t0(),
+    );
+    assert!(connection.send_data(vec![0xff], t0()).is_ok());
 }
 
 #[test]
 fn an_ack_retires_only_what_it_covers() {
     let mut connection = connected();
-    connection.send_data(vec![0]).expect("sends");
-    connection.send_data(vec![1]).expect("sends");
-    connection.send_data(vec![2]).expect("sends");
+    connection.send_data(vec![0], t0()).expect("sends");
+    connection.send_data(vec![1], t0()).expect("sends");
+    connection.send_data(vec![2], t0()).expect("sends");
 
     // Next expected is 2, so frames 0 and 1 are acknowledged and 2 is not.
-    connection.on_frame(&AshFrame::Ack {
-        ack_num: 2,
-        not_ready: false,
-    });
+    connection.on_frame(
+        &AshFrame::Ack {
+            ack_num: 2,
+            not_ready: false,
+        },
+        t0(),
+    );
     assert_eq!(connection.in_flight(), 1);
-}
-
-#[test]
-fn the_link_fails_after_too_many_resends_rather_than_looping() {
-    let mut connection = connected();
-    connection.send_data(vec![0x11]).expect("sends");
-    for _ in 0..MAX_RETRANSMITS {
-        connection.retransmit_oldest();
-    }
-    assert_eq!(connection.state(), ConnectionState::Failed);
-    assert_eq!(
-        connection.fault(),
-        Some(&AshError::RetransmitsExhausted {
-            frame_num: 0,
-            sends: MAX_RETRANSMITS
-        })
-    );
-    assert_eq!(
-        connection.retransmit_oldest(),
-        Outbound::Nothing,
-        "a failed link must stop resending"
-    );
 }
 
 #[test]
@@ -359,11 +345,14 @@ fn an_ncp_error_frame_fails_the_link_without_retrying() {
     // The NCP is saying it needs a reset before it will do anything. A
     // retry would be answered with the same error.
     let mut connection = connected();
-    connection.send_data(vec![0x11]).expect("sends");
-    connection.on_frame(&AshFrame::Error {
-        version: 2,
-        error_code: 0x51,
-    });
+    connection.send_data(vec![0x11], t0()).expect("sends");
+    connection.on_frame(
+        &AshFrame::Error {
+            version: 2,
+            error_code: 0x51,
+        },
+        t0(),
+    );
     assert_eq!(connection.state(), ConnectionState::Failed);
     assert_eq!(connection.in_flight(), 0);
     assert_eq!(
@@ -380,10 +369,13 @@ fn an_ncp_error_frame_while_connecting_is_only_logged() {
     // `ash.ts`: "let Ezsp retry logic handle error"
     let mut connection = Connection::new();
     connection.begin_reset();
-    connection.on_frame(&AshFrame::Error {
-        version: 2,
-        error_code: 0x51,
-    });
+    connection.on_frame(
+        &AshFrame::Error {
+            version: 2,
+            error_code: 0x51,
+        },
+        t0(),
+    );
     assert_eq!(
         connection.state(),
         ConnectionState::Resetting { attempts: 1 }
@@ -399,6 +391,8 @@ fn a_bad_crc_produces_a_nak_and_a_protocol_error_does_not() {
         carried: 2,
     });
     assert!(matches!(nak, Outbound::Send(AshFrame::Nak { .. })));
+    let again = connection.on_decode_failure(&AshError::Substituted);
+    assert_eq!(again, Outbound::Nothing, "one NAK per reject condition");
 
     let nothing = connection.on_decode_failure(&AshError::InvalidControl {
         control: 0xff,
@@ -410,3 +404,5 @@ fn a_bad_crc_produces_a_nak_and_a_protocol_error_does_not() {
         "NAKing a protocol violation asks for the same bad frame again"
     );
 }
+
+mod resend;

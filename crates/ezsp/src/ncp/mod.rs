@@ -24,11 +24,11 @@
 
 use std::time::Duration;
 
-use crate::ash::{self, AshFrame, Connection, Decoded, Decoder, Outbound};
+use crate::ash::{self, Connection, Decoder, Outbound};
 use crate::ezsp::callback::Callback;
 use crate::ezsp::codec::{EzspDecode, Writer};
 use crate::ezsp::command::{Command, Version, VersionResponse};
-use crate::ezsp::correlation::{Classified, Correlator};
+use crate::ezsp::correlation::Correlator;
 use crate::ezsp::error::EzspError;
 use crate::ezsp::frame::{self, FrameId, HeaderFormat};
 use crate::ezsp::version::ProtocolVersion;
@@ -485,139 +485,6 @@ impl<T: Transport> Ncp<T> {
     fn take_response(&mut self) -> Option<Answer> {
         self.response.take()
     }
-
-    /// Hands an encoded EZSP frame to ASH and writes it.
-    async fn send(&mut self, bytes: Vec<u8>) -> Result<(), EzspError> {
-        let data = self.ash.send_data(bytes)?;
-        self.write_frame(&data).await
-    }
-
-    /// Writes one ASH frame.
-    async fn write_frame(&mut self, frame: &AshFrame) -> Result<(), EzspError> {
-        let bytes = ash::encode(frame)?;
-        self.transport
-            .write(&bytes)
-            .await
-            .map_err(|e| map_transport(&e))
-    }
-
-    /// Reads and processes frames until `done` or the deadline.
-    async fn pump_until(
-        &mut self,
-        timeout: Duration,
-        mut done: impl FnMut(&mut Self) -> bool,
-    ) -> Result<(), EzspError> {
-        let deadline = tokio::time::Instant::now() + timeout;
-        loop {
-            if done(self) {
-                return Ok(());
-            }
-            if let Some(fault) = self.ash.fault() {
-                return Err(fault.clone().into());
-            }
-            // Bytes already read by `wait_readable` come first, deadline or
-            // not: `poll(Duration::ZERO)` is how they get processed.
-            if !self.inbox.is_empty() {
-                let bytes = std::mem::take(&mut self.inbox);
-                self.consume(&bytes).await?;
-                continue;
-            }
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                return Ok(());
-            }
-            let read = tokio::time::timeout(remaining, self.transport.read()).await;
-            match read {
-                Ok(Ok(bytes)) => self.consume(&bytes).await?,
-                Ok(Err(e)) => return Err(map_transport(&e)),
-                // Not an error here: the caller decides what a deadline means,
-                // because a reset that times out is retried and a command that
-                // times out is reported.
-                Err(_) => return Ok(()),
-            }
-        }
-    }
-
-    /// Feeds bytes through ASH and dispatches whatever comes out.
-    async fn consume(&mut self, bytes: &[u8]) -> Result<(), EzspError> {
-        for decoded in self.decoder.feed(bytes) {
-            match decoded {
-                Decoded::Frame(frame) => {
-                    let (payload, outbound) = self.ash.on_frame(&frame);
-                    if let Outbound::Send(reply) = outbound {
-                        self.write_frame(&reply).await?;
-                    }
-                    if let Some(payload) = payload {
-                        self.dispatch(&payload);
-                    }
-                }
-                Decoded::Rejected(error) => {
-                    tracing::debug!(%error, "rejected ASH frame");
-                    let outbound = self.ash.on_decode_failure(&error);
-                    if let Outbound::Send(reply) = outbound {
-                        self.write_frame(&reply).await?;
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Classifies one EZSP frame and files it.
-    fn dispatch(&mut self, payload: &[u8]) {
-        // With nothing pending, anything arriving is a callback, and those
-        // are extended once negotiation is done.
-        let format = self.pending_format.unwrap_or(HeaderFormat::Extended);
-
-        // Redaction is decided from the *pending command*, not from the parsed
-        // frame: the frame has not been parsed yet, and a response that fails
-        // to parse would otherwise be logged in full -- which is precisely the
-        // case where the bytes get pasted into a bug report.
-        if self
-            .correlator
-            .pending_frame_id()
-            .is_some_and(FrameId::carries_key_material)
-        {
-            tracing::debug!(
-                len = payload.len(),
-                "received EZSP frame (redacted: answers a command carrying key material)"
-            );
-        } else {
-            tracing::debug!(bytes = ?payload, "received EZSP frame");
-        }
-        let parsed = frame::parse(payload, format);
-        let Ok(parsed) = parsed else {
-            tracing::debug!("undecodable EZSP frame");
-            return;
-        };
-        match self.correlator.classify(&parsed) {
-            Classified::Response { parameters } => {
-                self.response = Some(Answer::Parameters(parameters.to_vec()));
-                // Nothing is outstanding now, so a frame arriving next is a
-                // callback and must not be parsed as this command's format.
-                self.pending_format = None;
-            }
-            Classified::Rejected { reason } => {
-                self.response = Some(Answer::Rejected(reason));
-                self.pending_format = None;
-            }
-            Classified::Callback {
-                frame_id,
-                parameters,
-            } => match Callback::decode(frame_id, parameters, self.version) {
-                Ok(callback) => self.callbacks.push(callback),
-                Err(error) => {
-                    // A callback this build claims to understand but could not
-                    // decode. Logged rather than fatal: the connection is fine
-                    // and the next frame may be the one that matters.
-                    tracing::warn!(%frame_id, %error, "undecodable callback");
-                }
-            },
-            Classified::Stale { frame_id, sequence } => {
-                tracing::debug!(%frame_id, sequence, "stale EZSP frame");
-            }
-        }
-    }
 }
 
 /// How the NCP answered the pending command.
@@ -628,6 +495,8 @@ enum Answer {
     /// `invalidCommand`, with the NCP's status.
     Rejected(u8),
 }
+
+mod pump;
 
 /// Maps a transport failure into the EZSP error type.
 fn map_transport(error: &TransportError) -> EzspError {

@@ -421,8 +421,9 @@ async fn a_reset_or_an_error_of_the_ncp_disconnects_the_adapter() {
     }
 }
 
-/// herdsman `ezsp.ts`: a command an NCP that hangs (its port open) leaves unanswered fails
-/// after `ash.responseTimeout` (14.4 s) and resets the NCP (`ASH_ERROR_TIMEOUTS`).
+/// herdsman `ash.ts`: the frames of an NCP that hangs (its port open) go unacknowledged, and the
+/// sixth expiry of the ACK timer resets it (`ASH_ERROR_TIMEOUTS`). The startup's quick
+/// acknowledgements brought the period down to its minimum: 400 + 800 + 1600 + 3 x 2400 ms.
 #[tokio::test(start_paused = true)]
 async fn an_ncp_that_stops_answering_disconnects_the_adapter() {
     let sim = simulator(vec![]);
@@ -432,7 +433,10 @@ async fn an_ncp_that_stops_answering_disconnects_the_adapter() {
     let start = tokio::time::Instant::now();
     let failed = a.permit_join(0, JoinScope::Network).await;
     assert!(failed.is_err());
-    assert_eq!(start.elapsed(), Duration::from_millis(14_400));
+    assert_eq!(start.elapsed(), Duration::from_millis(10_000));
     let reason = disconnected(&mut events, Duration::from_secs(1)).await;
-    assert!(reason.ends_with("timed out"), "{reason}");
+    assert_eq!(
+        reason,
+        "ASH: ASH disconnected: ASH_ERROR_TIMEOUTS | Adapter status: NO_ERROR"
+    );
 }

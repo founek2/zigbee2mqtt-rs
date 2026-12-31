@@ -158,8 +158,8 @@ rg -n "Duration::(seconds|milliseconds|minutes|hours|days|weeks)\(|from_secs_f64
   The decision "the NCP needs a reset" is `EzspError::needs_reset`, kept by rsezsp as
   `Ncp::fault` (herdsman's `ezspErrorHandler` lives in its EZSP layer too); every command and poll
   returns it from then on, and the actor checks it after each request and poll. The command
-  timeout is herdsman's `ash.responseTimeout`, 14.4 s. rsezsp has no ACK timer, so herdsman's six
-  ACK timeouts show as that response timeout. `EzspError::NotConnected` is deprecated instead of
+  timeout is herdsman's `ash.responseTimeout`, 14.4 s. (S5 added the ACK timer, whose six
+  timeouts end the link first when the NCP acknowledges nothing.) `EzspError::NotConnected` is deprecated instead of
   removed (rsezsp is published). The simulator's `NcpFault` (`Simulator::fail`) sends the RSTACK,
   the ERROR, or nothing.
 
@@ -242,7 +242,15 @@ EZSP frame round-trips through the ASH codec.
 
 ### S5. ASH has no acknowledgement timer and resends only the oldest frame
 
-- [ ] not started
+- [x] fix(ezsp): a frame the coordinator doesn't acknowledge is resent, as zigbee-herdsman's ASH does
+
+  The timer is checked on our own clock while `Ncp` waits, not only when traffic happens as in
+  herdsman, so a frame lost while all is quiet is resent instead of costing a restart (noted in
+  `compatibility.md`). Six expiries end the link before the response timeout: about 10 to 12 s,
+  depending on the period the link adapted to. The per-frame resend limit is gone, as in
+  herdsman; `RetransmitsExhausted` (from S3, unreleased) became `AckTimeouts`. Not ported: the
+  CANCEL byte before a resend and the not-ready flow control. Since S3 the "one command late"
+  loop of the problem couldn't happen anymore (the first timeout disconnects).
 
 **Problem.** There is no T_RX_ACK timer. A NAK resends only the oldest unacknowledged frame
 ([state.rs:209-212, 278-294](../../crates/ezsp/src/ash/state.rs)), and a command that timed out
