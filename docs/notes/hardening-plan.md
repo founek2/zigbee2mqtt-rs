@@ -600,7 +600,15 @@ install code, rejoin-only policy) gets a database record and a failing interview
 
 ### X5. A changed setting replaces its `!secret` reference with the plain value
 
-- [ ] not started
+- [x] fix(config): a changed setting given as a `!secret` reference is saved in the referenced file
+
+  The references moved to `config/refs.rs`. `Config::set_referenced` takes a plain value of a
+  referenced setting out of the options and sets it in the in-memory copy of the referenced file
+  (unchanged: nothing happens); `take_dirty` writes the changed files after the lock, and a
+  refused request restores them. A new reference replaces the old one, as in zigbee2mqtt.
+  `bridge/info` shows the resolved values. One difference: `null` for a referenced setting
+  removes the reference and leaves the referenced file alone (zigbee2mqtt keeps the reference
+  and drops the key from the file, which we would refuse to load).
 
 **Problem.** `merge_yaml` replaces the raw value ([config/mod.rs:552-588](../../crates/app/src/config/mod.rs)).
 With `mqtt.password: '!secret password'`, a `bridge/request/options` that contains

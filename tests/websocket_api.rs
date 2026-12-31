@@ -22,9 +22,14 @@ const DB: &str = r#"{"id":1,"type":"Coordinator","ieeeAddr":"0x00124b00aaaaaaaa"
 /// writes it right after a change, not before the response, so a test reading it at once can
 /// be a moment early.
 async fn yaml_once(dir: &Path, written: impl Fn(&str) -> bool) -> String {
+    file_once(&dir.join("configuration.yaml"), written).await
+}
+
+/// The file `path` once `written` holds for it (or as it is after 5 s), as [`yaml_once`].
+async fn file_once(path: &Path, written: impl Fn(&str) -> bool) -> String {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
     loop {
-        let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap_or_default();
+        let yaml = std::fs::read_to_string(path).unwrap_or_default();
         if written(&yaml) || tokio::time::Instant::now() >= deadline {
             return yaml;
         }
@@ -549,6 +554,49 @@ async fn generated_definition_backup_and_restart() {
         json!({"state": "online"})
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// zigbee2mqtt `settings.ts` `write()`: a changed value of a setting given as a `!secret`
+/// reference goes to `secret.yaml`, and `configuration.yaml` keeps the reference; `bridge/info`
+/// shows the value.
+#[tokio::test]
+async fn options_keep_secret_references() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-secret-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    write_data(&dir, port, "", DB);
+    let config = dir.join("configuration.yaml");
+    let text = std::fs::read_to_string(&config).unwrap();
+    let text = text.replace(
+        "mqtt:\n  enabled: false\n",
+        "mqtt:\n  enabled: false\n  user: '!secret user'\n",
+    );
+    std::fs::write(&config, text).unwrap();
+    std::fs::write(dir.join("secret.yaml"), "user: alice\n").unwrap();
+    let _server = spawn(&dir, &[]);
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+    let info = wait_for(&mut ws, "bridge/info").await;
+    assert_eq!(info["config"]["mqtt"]["user"], "alice");
+
+    let (r, got) = request_and(
+        &mut ws,
+        "options",
+        json!({"options": {"mqtt": {"user": "bob"}, "advanced": {"log_level": "debug"}},
+               "transaction": "t1"}),
+        &["bridge/info"],
+    )
+    .await;
+    assert_eq!(r["status"], "ok", "{r}");
+    assert_eq!(got["bridge/info"]["config"]["mqtt"]["user"], "bob");
+    let secret = file_once(&dir.join("secret.yaml"), |y| y.contains("bob")).await;
+    assert_eq!(secret, "user: bob\n");
+    let text = yaml_once(&dir, |y| y.contains("log_level: debug")).await;
+    assert!(text.contains("log_level: debug"), "written: {text}");
+    assert!(
+        text.contains("user: '!secret user'") && !text.contains("bob"),
+        "{text}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]

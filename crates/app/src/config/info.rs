@@ -8,7 +8,10 @@ impl Config {
     /// `config` of `bridge/info`: the settings merged over zigbee2mqtt defaults, secrets removed.
     pub fn info_json(&self) -> Json {
         let mut config = defaults(&self.settings, &self.log_directory());
-        let raw: Json = serde_json::to_value(&self.raw).unwrap_or_default();
+        // zigbee2mqtt's `settings.get()`: the references resolved (the secrets removed below)
+        let resolved = super::refs::resolved(&self.raw, &self.path, &self.refs);
+        let raw: Json =
+            serde_json::to_value(resolved.as_ref().unwrap_or(&self.raw)).unwrap_or_default();
         merge(&mut config, &raw);
         for a in &self.applied {
             env::set_path(&mut config, &a.path, a.value.clone());

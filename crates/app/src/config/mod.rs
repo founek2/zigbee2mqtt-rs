@@ -23,6 +23,7 @@ mod logging;
 mod map_options;
 mod network;
 mod reference;
+mod refs;
 mod restart;
 mod sections;
 mod settings;
@@ -36,10 +37,11 @@ pub use error::{ConfigError, ConfigResult, FileOp};
 pub(crate) use file_only::FileOnly;
 pub use logging::SyslogSettings;
 pub use map_options::{GraphvizColors, MapOptions};
-pub use network::read_ref_files;
-use network::{RefFiles, settings_of};
+use network::settings_of;
 pub(crate) use reference::SettingsDoc;
 pub use reference::{DocField, SettingReference, Status, settings_reference};
+use refs::RefFiles;
+pub use refs::read_ref_files;
 pub(crate) use restart::RequiresRestart;
 pub use sections::{
     ActiveAvailability, AvailabilitySettings, HealthSettings, HomeAssistantSettings, OtaSettings,
@@ -232,12 +234,16 @@ impl Config {
         if !std::mem::take(&mut self.dirty) {
             return Ok(vec![]);
         }
+        // the referenced files first: configuration.yaml may name a new one
+        let mut writes = self.refs.take_dirty()?;
         let yaml = serde_yaml::to_string(&self.raw).map_err(anyhow::Error::from)?;
-        Ok(vec![FileWrite::new(self.path.clone(), yaml)])
+        writes.push(FileWrite::new(self.path.clone(), yaml));
+        Ok(writes)
     }
 
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
+        self.refs.mark_dirty();
     }
 
     /// Writes pending changes now (startup, tests).
@@ -475,16 +481,21 @@ impl Config {
     }
 
     /// `bridge/request/options`: merges `options` into the settings (`null` removes a key) and
-    /// saves them. Nothing is changed when the result would not be valid settings.
+    /// saves them; a setting `configuration.yaml` gives as a `!secret`-style reference is saved
+    /// in the referenced file ([`Config::set_referenced`]). Nothing is changed when the result
+    /// would not be valid settings.
     pub fn apply_options(&mut self, options: &Map<String, Json>) -> ConfigResult<Changed> {
-        let before = self.raw.clone();
-        let mut changed = vec![];
-        merge_yaml(
-            &mut self.raw,
-            &Json::Object(options.clone()),
-            "",
-            &mut changed,
-        )?;
+        let (raw, refs) = (self.raw.clone(), self.refs.clone());
+        let result = self.merge_options(options.clone());
+        if result.is_err() {
+            (self.raw, self.refs) = (raw, refs);
+        }
+        result
+    }
+
+    fn merge_options(&mut self, mut options: Map<String, Json>) -> ConfigResult<Changed> {
+        let mut changed = self.set_referenced(&mut options)?;
+        merge_yaml(&mut self.raw, &Json::Object(options), "", &mut changed)?;
         if changed.is_empty() {
             return Ok(Changed::default());
         }
@@ -496,19 +507,16 @@ impl Config {
         });
         if let Some(path) = file_only {
             let message = format!("Setting '{path}' can only be set in configuration.yaml");
-            self.raw = before;
             return Err(ConfigError::invalid(message));
         }
         // a variable would win over the new value as soon as the settings are derived again
-        if let Some(message) = self.env_overridden(&changed).map(|(path, var)| {
-            format!(
+        if let Some((path, var)) = self.env_overridden(&changed) {
+            let message = format!(
                 "Setting '{path}' is set by the environment variable {var}, it can't be changed"
-            )
-        }) {
-            self.raw = before;
+            );
             return Err(ConfigError::invalid(message));
         }
-        self.commit(before)?;
+        self.changed()?;
         Ok(self.restart_if_needed::<Settings>(changed))
     }
 
