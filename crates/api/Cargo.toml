@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-api"
-version = "0.14.1"
+version = "0.15.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "The zigbee2mqtt API of zigbee2mqtt-rs: the bridge/* requests, device and group topics, Home Assistant discovery and the transport independent message bus"

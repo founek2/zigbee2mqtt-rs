@@ -5,18 +5,18 @@ members = [".", "crates/*"]
 # here, a crate adds its own features (`dep = { workspace = true, features = [..] }`).
 [workspace.dependencies]
 # the crates of the workspace
-adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.7.0", path = "crates/adapter" }
-api = { package = "zigbee2mqtt-rs-api", version = "0.14.1", path = "crates/api" }
-app = { package = "zigbee2mqtt-rs-app", version = "0.14.1", path = "crates/app" }
-devices = { package = "zigbee2mqtt-rs-devices", version = "0.10.0", path = "crates/devices" }
-model = { package = "zigbee2mqtt-rs-model", version = "0.5.0", path = "crates/model" }
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.5.0", path = "crates/protocol" }
-transport = { package = "zigbee2mqtt-rs-transport", version = "0.14.0", path = "crates/transport" }
-zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.13.1", path = "crates/zigbee" }
-zigbee2mqtt-rs-derive = { version = "0.2.5", path = "crates/derive" }
-zigbee2mqtt-rs-ezsp = { version = "0.3.7", path = "crates/ezsp" }
-zigbee2mqtt-rs-sim = { version = "0.5.0", path = "crates/sim" }
-zigbee2mqtt-rs-znp = { version = "0.5.1", path = "crates/znp" }
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.0", path = "crates/adapter" }
+api = { package = "zigbee2mqtt-rs-api", version = "0.15.0", path = "crates/api" }
+app = { package = "zigbee2mqtt-rs-app", version = "0.15.0", path = "crates/app" }
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.11.0", path = "crates/devices" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.6.0", path = "crates/model" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.6.0", path = "crates/protocol" }
+transport = { package = "zigbee2mqtt-rs-transport", version = "0.15.0", path = "crates/transport" }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.14.0", path = "crates/zigbee" }
+zigbee2mqtt-rs-derive = { version = "0.3.0", path = "crates/derive" }
+zigbee2mqtt-rs-ezsp = { version = "0.4.0", path = "crates/ezsp" }
+zigbee2mqtt-rs-sim = { version = "0.6.0", path = "crates/sim" }
+zigbee2mqtt-rs-znp = { version = "0.5.2", path = "crates/znp" }
 
 anyhow = "1.0.105"
 chrono = "0.4.45"
@@ -49,7 +49,7 @@ zigbee-zcl = "0.5.0"
 
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.21.1"
+version = "0.22.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, EmberZNet and Z-Stack coordinators), device definitions in Rhai"
