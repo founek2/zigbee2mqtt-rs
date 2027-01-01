@@ -412,7 +412,13 @@ network on the simulated stick is untouched.
 
 ### S10. A script can abort or freeze the process
 
-- [ ] not started
+- [x] fix(devices): a script can no longer abort or block the program
+
+  `script/limits.rs`: strings 1 MiB, arrays and maps 0x10000 entries (nested ones counted),
+  64 call levels, 1,000,000 operations and 1 s per call (`on_progress`), `sleep` an error,
+  `print` / `debug` to the log. `buffer::alloc`, `pad_start` (a negative width stays 0, as in
+  Node) and `crypto::random_bytes` check the size before allocating. `converter/save` refuses a
+  script that defines no device, except a vendor's base module (`<vendor>/base/*.rhai`).
 
 **Problem.** The Rhai engine ([script/mod.rs:149-153](../../crates/devices/src/script/mod.rs))
 limits operations (1,000,000) and expression depth, nothing else: no `set_max_string_size`,

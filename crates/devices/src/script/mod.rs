@@ -43,6 +43,7 @@ mod convert;
 mod extend_fns;
 mod fingerprint;
 mod imports;
+mod limits;
 mod load;
 mod modules;
 mod native;
@@ -148,8 +149,7 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
     let import_cache = ImportCache::default();
     let mut engine = Engine::new();
     engine.set_optimization_level(OptimizationLevel::Full);
-    engine.set_max_operations(1_000_000);
-    engine.set_max_expr_depths(128, 64);
+    limits::apply(&mut engine);
     engine.set_module_resolver(imports::BaseResolver::new(
         collector.clone(),
         import_cache.clone(),

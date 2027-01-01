@@ -5,6 +5,7 @@ use rhai::{Array, Dynamic, Engine};
 
 use crate::script::RhaiResult;
 use crate::script::convert::{to_dyn, to_json};
+use crate::script::limits::{MAX_STRING, checked_size};
 use protocol::js;
 
 /// `Number(value)` of a script value; a float is read as it is (JSON has no NaN)
@@ -103,10 +104,10 @@ pub(super) fn register(engine: &mut Engine) {
     // `text.padStart(width, fill)` (" " without `fill`), lengths in UTF-16 code units:
     // `js_string(n).pad_start(2, "0")` is `String(n).padStart(2, "0")`
     engine.register_fn("pad_start", |text: &str, width: i64, fill: &str| {
-        js::pad_start(text, usize::try_from(width).unwrap_or(0), fill)
+        pad_start(text, width, fill)
     });
     engine.register_fn("pad_start", |text: &str, width: i64| {
-        js::pad_start(text, usize::try_from(width).unwrap_or(0), " ")
+        pad_start(text, width, " ")
     });
     // `list.join(separator)`
     engine.register_fn("join", |list: Array, separator: &str| -> String {
@@ -175,4 +176,11 @@ pub(super) fn register(engine: &mut Engine) {
     // `Math.max(...values)`
     engine.register_fn("math_max", |values: Array| math_max(&values));
     engine.register_fn("math_min", |values: Array| math_min(&values));
+}
+
+/// `text.padStart(width, fill)` (a negative width is 0), refused for a width beyond the longest
+/// string a script may build, before it is allocated.
+fn pad_start(text: &str, width: i64, fill: &str) -> RhaiResult<String> {
+    let width = checked_size(width.max(0), MAX_STRING, "padStart width")?;
+    Ok(js::pad_start(text, width, fill))
 }

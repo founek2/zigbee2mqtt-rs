@@ -219,6 +219,13 @@ fn external_scripts_are_saved_and_removed() {
         bad.err()
     );
     assert!(!dir.join("bad.rhai").exists());
+    // nor one that defines no device, unless it is a vendor's base module
+    let none = saved.save_external("none.rhai", "let x = 1;");
+    let error = none.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(error.contains("defines no device"), "{error}");
+    assert!(!dir.join("none.rhai").exists());
+    let base = saved.save_external("me/base/shared.rhai", "fn f() { 1 }");
+    assert!(base.is_ok(), "{:?}", base.err());
     let names = ["../x.rhai", "/tmp/x.rhai", ""];
     for name in names {
         let r = saved.save_external(name, GOOD);

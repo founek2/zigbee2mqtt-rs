@@ -128,8 +128,15 @@ impl Registry {
         let engine = script::engine_with_imports(self.store.clone());
         let (engine, collector) = (std::sync::Arc::new(engine.0), engine.1);
         let imports = script::Imports::file(Some(dir), &path);
-        script::load_source(&engine, &collector, name, code, imports)
+        let loaded = script::load_source(&engine, &collector, name, code, imports)
             .map_err(ExternalError::InvalidCode)?;
+        // a base module (`<vendor>/base/<name>.rhai`) holds functions the definitions import
+        let base = Path::new(name).parent().and_then(Path::file_name) == Some("base".as_ref());
+        if loaded.definitions.is_empty() && !base {
+            return Err(ExternalError::InvalidCode(anyhow::anyhow!(
+                "{name}: defines no device (no `device(#{{ .. }})` call)"
+            )));
+        }
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)
                 .with_context(|| format!("creating {}", parent.display()))

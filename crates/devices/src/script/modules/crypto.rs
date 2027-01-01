@@ -8,6 +8,7 @@ use rhai::{Array, Dynamic, FuncRegistration, Module};
 
 use super::super::RhaiResult;
 use super::super::convert::strict_bytes;
+use super::super::limits::{MAX_ENTRIES, checked_size};
 
 const BLOCK: usize = 16;
 
@@ -57,13 +58,15 @@ fn to_array(bytes: &[u8]) -> Array {
 }
 
 /// `randomBytes(n)`
-fn random_bytes(n: i64) -> Array {
-    let n = usize::try_from(n).unwrap_or(0);
+fn random_bytes(n: i64) -> RhaiResult<Array> {
+    let n = checked_size(n, MAX_ENTRIES, "randomBytes size")?;
     #[cfg(test)]
     if let Some(bytes) = crate::utils::seeded_bytes(n) {
-        return to_array(&bytes);
+        return Ok(to_array(&bytes));
     }
-    to_array(&(0..n).map(|_| rand::random::<u8>()).collect::<Vec<_>>())
+    Ok(to_array(
+        &(0..n).map(|_| rand::random::<u8>()).collect::<Vec<_>>(),
+    ))
 }
 
 /// `randomInt(max)`: an integer in `0..max`
@@ -145,7 +148,7 @@ mod tests {
 
     #[test]
     fn random_values_are_in_range() {
-        assert_eq!(random_bytes(16).len(), 16);
+        assert_eq!(random_bytes(16).unwrap().len(), 16);
         let v = random_int(100_000_000).expect("in range");
         assert!((0..100_000_000).contains(&v));
         assert!(random_int(0).is_err());

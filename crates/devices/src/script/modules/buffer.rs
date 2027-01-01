@@ -8,6 +8,7 @@ use rhai::{Array, Dynamic, FuncRegistration, Module};
 
 use super::super::RhaiResult;
 use super::super::convert::{to_json, wrapped_bytes};
+use super::super::limits::{MAX_ENTRIES, checked_size};
 use protocol::js::buffer::{self, Endian, IntFormat};
 
 /// The integer fields with a method of their own: Node's name in snake case and the field.
@@ -146,8 +147,9 @@ pub(in crate::script) fn buffer_module() -> Module {
     register_ints(&mut m);
     register_floats(&mut m);
     // Buffer.alloc(size)
-    FuncRegistration::new("alloc").set_into_module(&mut m, |size: i64| -> Array {
-        vec![Dynamic::from(0_i64); usize::try_from(size).unwrap_or(0)]
+    FuncRegistration::new("alloc").set_into_module(&mut m, |size: i64| -> RhaiResult<Array> {
+        let size = checked_size(size, MAX_ENTRIES, "Buffer size")?;
+        Ok(vec![Dynamic::from(0_i64); size])
     });
     // Buffer.from([..]): each value as a number, modulo 256
     FuncRegistration::new("from").set_into_module(&mut m, |values: Array| -> Array {
