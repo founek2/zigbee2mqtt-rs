@@ -154,6 +154,7 @@ device(#{
     model: "Charge",
     vendor: "Futurehome",
     description: "Futurehome Charge (EV Charger)",
+    version: "0.0.1",
 
     extend: [
         custom_cluster("haApplianceControl", 27, #{

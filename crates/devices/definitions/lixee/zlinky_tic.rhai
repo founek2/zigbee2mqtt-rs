@@ -502,6 +502,7 @@ device(#{
     model: "ZLinky_TIC",
     vendor: "LiXee",
     description: "Lixee ZLinky",
+    version: "0.0.1",
     ota: true,
 
     from_zigbee: [fz_metering(), fz::meter_identification(), fz_electrical_measurement(), fz_private()],

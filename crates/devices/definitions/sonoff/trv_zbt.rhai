@@ -12,6 +12,7 @@ device(#{
     model: "TRV-ZBT",
     vendor: "SONOFF",
     description: "Zigbee thermostatic radiator valve",
+    version: "0.0.1",
     ota: true,
 
     exposes: [

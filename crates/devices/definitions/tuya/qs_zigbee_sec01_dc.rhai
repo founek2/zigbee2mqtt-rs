@@ -8,6 +8,7 @@ device(#{
     model: "QS-Zigbee-SEC01-DC",
     vendor: "Tuya",
     description: "Mini 1 Gang Zigbee Switch Module",
+    version: "0.0.1",
     device_type: "EndDevice",
 
     extend: [

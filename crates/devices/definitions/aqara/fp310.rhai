@@ -38,6 +38,7 @@ device(#{
     model: "FP310",
     vendor: "Aqara",
     description: "Presence sensor FP310",
+    version: "0.0.1",
     ota: true,
 
     from_zigbee: [lumi::fz_specific()],

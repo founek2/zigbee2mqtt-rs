@@ -20,6 +20,7 @@ device(#{
     model: "TS011F_plug_1",
     vendor: "Tuya",
     description: "Smart plug (with power monitoring)",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "LELLKI", model: "TS011F_plug" },
         #{ vendor: "BlitzWolf", model: "BW-SHP15" },

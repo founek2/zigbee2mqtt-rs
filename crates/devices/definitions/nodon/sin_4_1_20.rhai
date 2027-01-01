@@ -8,6 +8,7 @@ device(#{
     model: "SIN-4-1-20",
     vendor: "NodOn",
     description: "Multifunction relay switch",
+    version: "0.0.1",
     ota: true,
     endpoints: #{ "default": 1 },
 

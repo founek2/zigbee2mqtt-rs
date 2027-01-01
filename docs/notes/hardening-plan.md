@@ -1025,7 +1025,13 @@ stop automatic configure until a restart.
 
 ### F8. The definition's `version` is ignored
 
-- [ ] not started
+- [x] fix(zigbee): a device is configured again when its definition's version changes
+
+  The 74 scripts have herdsman's versions (FP400's was there, unread); `rhaiport` dumps, emits
+  and compares it. `configured` stores the version string; the `1` stored before counts as
+  another version. None of the bridge snapshot fixtures has a versioned definition, so they
+  didn't change. `rhaiport cmp` of the 74: identical except SIN-4-RS-20, whose option
+  `wired_input_enabled` is missing (not from this change), and 412170 (white labels only).
 
 **Problem.** `version` is `"0.0.0"` for every definition
 ([definition.rs:571](../../crates/devices/src/definition.rs)); `parse_definition`

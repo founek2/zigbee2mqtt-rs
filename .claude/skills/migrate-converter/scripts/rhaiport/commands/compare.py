@@ -2,7 +2,7 @@
 
 Runs js/hc-definition.js --batch (herdsman-converters, needs NODE_PATH, see hc-setup.sh) and the
 `zigbee2mqtt-rs print-definition --batch` (the Rhai script), one process of each per run, each loading its
-definitions once; then diffs model / vendor / description, ota, exposes and options the way
+definitions once; then diffs model / vendor / description, ota, version, exposes and options the way
 zigbee2mqtt publishes them in `bridge/devices`, the custom clusters the way it publishes them in
 `bridge/definitions`, the zigbee models and white labels the definition matches, the
 `(cluster, message type)` pairs of its fromZigbee converters and the keys of its toZigbee ones.
@@ -31,6 +31,7 @@ CHECKED = [
     "vendor",
     "description",
     "ota",
+    "version",
     "exposes",
     "options",
     "custom clusters",
@@ -410,6 +411,9 @@ def compare(model: str, device: Device, devices: Path = DEVICES, exposes_only: b
             c.problems.append(f"{key}: herdsman {hc.get(key)!r} != Rhai {rhai.get(key)!r}")
     if not exposes_only and bool(hc.get("ota")) != bool(rhai.get("supports_ota")):
         c.problems.append(f"ota: herdsman {hc.get('ota')!r}, Rhai supports_ota {rhai.get('supports_ota')!r}")
+    # herdsman's prepareDefinition gives every definition "0.0.0" unless it has its own
+    if not exposes_only and hc.get("version", "0.0.0") != rhai.get("version", "0.0.0"):
+        c.problems.append(f"version: herdsman {hc.get('version')!r} != Rhai {rhai.get('version')!r}")
     diff("exposes", hc["exposes"], rhai["exposes"], c.problems)
     diff("options", hc["options"], rhai["options"], c.problems)
     if not exposes_only:

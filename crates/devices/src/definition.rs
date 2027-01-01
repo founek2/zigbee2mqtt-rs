@@ -298,6 +298,8 @@ pub struct DefinitionBody {
     pub flags: crate::DefinitionFlags,
     /// Flags set only for the devices matching a condition; [`Self::flags_for`] adds them.
     pub flag_conditions: Vec<(crate::DefinitionFlag, crate::DeviceCondition)>,
+    /// herdsman `version` (`None`: its default, `"0.0.0"`): configure runs again when it changes
+    pub version: Option<String>,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -552,6 +554,11 @@ impl Definition {
     }
 
     /// The `definition` object of `bridge/devices` for a device with these options (zigbee2mqtt
+    /// herdsman `definition.version`: the definition's, else `"0.0.0"` (`prepareDefinition`).
+    pub fn version(&self) -> &str {
+        self.version.as_deref().unwrap_or("0.0.0")
+    }
+
     /// `getDefinitionPayload`).
     pub fn payload_with(
         &self,
@@ -574,7 +581,7 @@ impl Definition {
             exposes: self.exposes_with_linkquality(device, options),
             supports_ota: self.ota.is_some(),
             options: &self.options,
-            version: "0.0.0",
+            version: self.version(),
             icon,
         }
     }
@@ -591,8 +598,8 @@ pub struct DefinitionPayload<'a> {
     pub exposes: Vec<Expose>,
     pub supports_ota: bool,
     pub options: &'a [Expose],
-    /// herdsman-converters' default; no bundled definition has a version of its own
-    pub version: &'static str,
+    /// herdsman `version`, `"0.0.0"` by default
+    pub version: &'a str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
 }

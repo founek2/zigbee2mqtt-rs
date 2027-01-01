@@ -6,6 +6,7 @@ device(#{
     model: "SMSZB-120",
     vendor: "Develco",
     description: "Smoke detector with siren",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Frient", model: "94430", description: "Smart Intelligent Smoke Alarm" },
         #{ vendor: "Cavius", model: "2103", description: "RF SMOKE ALARM, 5 YEAR 65MM" },

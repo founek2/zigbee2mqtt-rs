@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::{Changed, CoreResult, Zigbee};
 use devices::Definition;
-use model::database::Change;
+use model::database::{Change, DeviceRecord};
 use protocol::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt gives up after this many failed configures of a device (until a restart).
@@ -47,11 +47,12 @@ impl Zigbee {
         let attempts = inner.session.end_configure(ieee, result.is_ok());
         match &result {
             Ok(()) => {
+                let version = def.version();
                 inner.db.update(ieee, Change::Structural, |d| {
-                    d.meta.insert("configured".into(), json!(1))
+                    d.meta.insert("configured".into(), json!(version))
                 });
                 drop(inner);
-                tracing::info!("Successfully configured '{name}'");
+                tracing::info!("Successfully configured '{name}' (definition v{version})");
                 self.changed(Changed::Devices);
             }
             Err(e) => {
@@ -64,10 +65,11 @@ impl Zigbee {
     /// [`Zigbee::configure`] in the background, when the device is heard from. Most
     /// messages come from configured devices, so this checks before spawning.
     pub(super) fn configure_when_seen(self: &Arc<Self>, ieee: Ieee) {
-        let pending = self.read(|v| {
-            v.db.by_ieee(ieee)
-                .is_some_and(|d| d.is_interviewed() && !d.meta.contains_key("configured"))
-        });
+        let Some(dev) = self.device(ieee) else { return };
+        let pending = dev.interview_ended()
+            && self
+                .definition_for(&dev)
+                .is_some_and(|def| needs_configure(&dev, &def));
         if pending {
             self.spawn_configure(ieee, ConfigureTrigger::ZigbeeEvent);
         }
@@ -90,7 +92,10 @@ impl Zigbee {
             .devices()
             .into_iter()
             .filter(|d| {
-                d.device_type != DeviceType::EndDevice && !d.meta.contains_key("configured")
+                d.device_type != DeviceType::EndDevice
+                    && self
+                        .definition_for(d)
+                        .is_some_and(|def| needs_configure(d, &def))
             })
             .map(|d| d.ieee_addr)
             .collect();
@@ -136,7 +141,7 @@ impl Zigbee {
         if !force {
             let asleep = dev.device_type == DeviceType::EndDevice
                 && trigger != ConfigureTrigger::ZigbeeEvent;
-            if disabled || !dev.is_interviewed() || dev.meta.contains_key("configured") || asleep {
+            if disabled || !dev.interview_ended() || !needs_configure(dev, &def) || asleep {
                 return None;
             }
         }
@@ -152,6 +157,19 @@ impl Zigbee {
             self.execute(ieee, action).await?;
         }
         Ok(())
+    }
+}
+
+/// zigbee2mqtt's `shouldReconfigure`: never configured, or configured with another version of a
+/// definition whose version isn't the default `0.0.0` (older zigbee2mqtt stored a hash of the
+/// configure function, ours stored `1`: those aren't configured again for `0.0.0`).
+fn needs_configure(dev: &DeviceRecord, def: &Definition) -> bool {
+    match dev.meta.get("configured") {
+        None => true,
+        Some(configured) => {
+            let version = def.version();
+            version != "0.0.0" && configured.as_str() != Some(version)
+        }
     }
 }
 
@@ -176,8 +194,25 @@ mod tests {
         meta: &str,
         disabled: bool,
     ) -> (Arc<Zigbee>, Arc<TestHost>) {
+        core_of(
+            name,
+            ("SNZB-02DR2", "SUCCESSFUL"),
+            device_type,
+            meta,
+            disabled,
+        )
+    }
+
+    /// [`core`] with the device's modelID and interview state.
+    fn core_of(
+        name: &str,
+        (model_id, interview): (&str, &str),
+        device_type: &str,
+        meta: &str,
+        disabled: bool,
+    ) -> (Arc<Zigbee>, Arc<TestHost>) {
         let record: serde_json::Value = serde_json::from_str(&format!(
-            r#"{{"id":2,"type":"{device_type}","ieeeAddr":"{IEEE}","nwkAddr":27563,"manufName":"SONOFF","modelId":"SNZB-02DR2","epList":[1],"endpoints":{{}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{meta}}}"#
+            r#"{{"id":2,"type":"{device_type}","ieeeAddr":"{IEEE}","nwkAddr":27563,"manufName":"SONOFF","modelId":"{model_id}","epList":[1],"endpoints":{{}},"interviewCompleted":true,"interviewState":"{interview}","meta":{meta}}}"#
         ))
         .unwrap();
         let (z, host) = test_core(&format!("configure-{name}"), &[record]);
@@ -254,5 +289,34 @@ mod tests {
         assert_eq!(attempts(&c), 0);
         assert!(ran(&c, Request).await);
         assert!(!configured(&c));
+    }
+
+    /// zigbee2mqtt `shouldReconfigure`: a definition with a version of its own (SNZB-05P:
+    /// 0.0.1) is configured again when the stored `configured` differs, including the `1` older
+    /// zigbee2mqtt-rs stored; a `0.0.0` definition (SNZB-02DR2) is not.
+    #[tokio::test]
+    async fn a_new_definition_version_configures_again() {
+        let versioned = ("SNZB-05P", "SUCCESSFUL");
+        for (meta, runs) in [
+            (r#"{"configured":1}"#, true),
+            (r#"{"configured":"0.0.0"}"#, true),
+            (r#"{"configured":"0.0.1"}"#, false),
+        ] {
+            let (c, _host) = core_of("version", versioned, "Router", meta, false);
+            assert_eq!(ran(&c, ZigbeeEvent).await, runs, "{meta}");
+        }
+        let (c, _host) = core("unversioned", "Router", r#"{"configured":1}"#, false);
+        assert!(!ran(&c, ZigbeeEvent).await);
+    }
+
+    /// zigbee2mqtt `Device.interviewed`: a device whose interview failed is configured too.
+    #[tokio::test]
+    async fn a_failed_interview_is_configured() {
+        let failed = ("SNZB-02DR2", "FAILED");
+        let (c, _host) = core_of("failed-interview", failed, "Router", "{}", false);
+        assert!(ran(&c, ZigbeeEvent).await);
+        let pending = ("SNZB-02DR2", "PENDING");
+        let (c, _host) = core_of("pending-interview", pending, "Router", "{}", false);
+        assert!(!ran(&c, ZigbeeEvent).await);
     }
 }

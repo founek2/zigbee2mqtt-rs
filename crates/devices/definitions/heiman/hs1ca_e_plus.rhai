@@ -8,6 +8,7 @@ device(#{
     model: "HS1CA-E-PLUS",
     vendor: "Heiman",
     description: "Smart carbon monoxide alarm",
+    version: "0.0.1",
     ota: true,
 
     from_zigbee: [local::fz_heiman_cluster_special()],

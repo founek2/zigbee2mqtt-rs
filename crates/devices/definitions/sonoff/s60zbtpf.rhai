@@ -31,6 +31,7 @@ device(#{
     model: "S60ZBTPF",
     vendor: "SONOFF",
     description: "Zigbee smart plug",
+    version: "0.0.1",
     ota: true,
     from_zigbee: [sonoff::fz_on_off_clear_electricity(), fz::metering()],
     exposes: [e::energy()],

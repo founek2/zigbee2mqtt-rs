@@ -129,6 +129,7 @@ function describe(model, opts) {
     fingerprint: wl?.fingerprint ?? raw.fingerprint,
     white_label: whiteLabel ? undefined : raw.whiteLabel,
     ota: def.ota ? (def.ota === true ? true : def.ota) : undefined,
+    version: def.version,
     exposes_are_dynamic: typeof def.exposes === 'function',
     meta: raw.meta,
     from_zigbee_clusters: [...new Set(def.fromZigbee.map((c) => c.cluster))],

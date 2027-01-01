@@ -329,6 +329,7 @@ device(#{
     model: "ZHEMI101",
     vendor: "Develco",
     description: "Energy/gas/water meter interface",
+    version: "0.0.1",
     endpoints: #{ "default": 2 },
 
     exposes: [

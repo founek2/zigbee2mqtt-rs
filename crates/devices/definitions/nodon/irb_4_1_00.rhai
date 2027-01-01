@@ -6,6 +6,7 @@ device(#{
     model: "IRB-4-1-00",
     vendor: "NodOn",
     description: "IR Blaster",
+    version: "0.0.1",
     ota: true,
     endpoints: #{ "default": 1 },
 

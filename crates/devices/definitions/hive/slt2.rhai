@@ -6,6 +6,7 @@ device(#{
     model: "SLT2",
     vendor: "Hive",
     description: "Heating thermostat remote control",
+    version: "0.0.1",
 
     exposes: [
         e::battery(),

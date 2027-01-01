@@ -6,6 +6,7 @@ device(#{
     model: "170-01",
     vendor: "Plugwise",
     description: "Emma Wired Pro / Emma Wireless",
+    version: "0.0.6",
     ota: true,
 
     extend: [

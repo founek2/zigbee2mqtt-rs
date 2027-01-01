@@ -8,6 +8,7 @@ device(#{
     model: "BSP-FZ2",
     vendor: "Bosch",
     description: "Smart plug compact (type F plug)",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Bosch", model: "BSP-EZ2", description: "Smart plug compact (type E plug)", fingerprint: [#{ model_id: "RBSH-SP-ZB-FR" }] },
         #{ vendor: "Bosch", model: "BSP-GZ2", description: "Smart plug compact (type G plug)", fingerprint: [#{ model_id: "RBSH-SP-ZB-GB" }] },

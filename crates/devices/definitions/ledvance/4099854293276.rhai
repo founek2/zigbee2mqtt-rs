@@ -8,6 +8,7 @@ device(#{
     model: "4099854293276",
     vendor: "LEDVANCE",
     description: "SMART+ Compact outdoor plug EU with energy meter",
+    version: "0.0.1",
     ota: true,
 
     extend: [

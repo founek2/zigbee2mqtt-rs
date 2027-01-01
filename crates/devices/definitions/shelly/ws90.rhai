@@ -12,6 +12,7 @@ device(#{
     model: "WS90",
     vendor: "Shelly",
     description: "Weather station",
+    version: "0.0.1",
     extend: shelly::ws90_ignore_zero_frames([
         battery(#{ voltage: true }),
         numeric(#{

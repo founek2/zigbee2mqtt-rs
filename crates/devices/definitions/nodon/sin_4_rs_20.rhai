@@ -10,6 +10,7 @@ device(#{
     model: "SIN-4-RS-20",
     vendor: "NodOn",
     description: "Roller shutter relay switch",
+    version: "0.0.1",
     ota: true,
     endpoints: #{ "default": 1 },
 

@@ -13,6 +13,7 @@ device(#{
     model: "ZB-RGBCW",
     vendor: "Lonsonho",
     description: "Zigbee 3.0 LED-bulb, RGBW LED",
+    version: "0.0.2",
 
     extend: [
         light(#{ color_temp: #{ range: [153, 500], startup: false }, color: true, effect: false, power_on_behavior: false }),

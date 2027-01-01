@@ -412,6 +412,15 @@ impl DeviceRecord {
         self.interview_state() == InterviewState::Successful
     }
 
+    /// zigbee2mqtt `Device.interviewed`: the interview succeeded or failed (a failed one still
+    /// leaves the device configurable).
+    pub fn interview_ended(&self) -> bool {
+        matches!(
+            self.interview_state(),
+            InterviewState::Successful | InterviewState::Failed
+        )
+    }
+
     /// The device has a definition: zigbee2mqtt's `Device.interviewed` (interview successful or
     /// failed: a failed re-interview, e.g. of a sleeping device after an OTA update, keeps the
     /// device working), and during a re-interview the definition zigbee2mqtt keeps from the

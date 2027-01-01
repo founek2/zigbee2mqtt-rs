@@ -8,6 +8,7 @@ device(#{
     model: "EMIZB-132",
     vendor: "Develco",
     description: "Wattle AMS HAN power-meter sensor",
+    version: "0.0.2",
     ota: true,
 
     from_zigbee: [local::fz_metering_emizb132(), local::fz_electrical_measurement_emizb132()],

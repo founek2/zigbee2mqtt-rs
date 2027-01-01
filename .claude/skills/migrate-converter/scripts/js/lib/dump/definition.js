@@ -21,6 +21,7 @@ function dumpDefinition(file, d) {
     dp: datapoints(d),
     vendor: d.vendor,
     description: d.description,
+    version: d.version ?? null,
     zigbee_model: d.zigbeeModel ?? [],
     fingerprint: d.fingerprint ?? [],
     white_label: (d.whiteLabel ?? []).map((w) => ({

@@ -8,6 +8,7 @@ device(#{
     model: "SIN-4-2-20",
     vendor: "NodOn",
     description: "Lighting relay switch",
+    version: "0.0.1",
     ota: true,
 
     extend: [

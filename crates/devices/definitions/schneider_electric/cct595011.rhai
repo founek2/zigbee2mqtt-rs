@@ -6,6 +6,7 @@ device(#{
     model: "CCT595011",
     vendor: "Schneider Electric",
     description: "Wiser motion sensor",
+    version: "0.0.1",
     ota: true,
 
     extend: [

@@ -8,6 +8,7 @@ device(#{
     model: "MINI-ZBRBS",
     vendor: "SONOFF",
     description: "Zigbee smart roller shutter switch",
+    version: "0.0.1",
     // imageType is shared with SWV-ZFE/ZNE: the model ID tells the images apart
     ota: #{ model_id: "MINI-ZBRBS" },
 

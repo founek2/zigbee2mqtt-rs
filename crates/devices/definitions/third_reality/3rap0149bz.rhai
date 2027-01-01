@@ -10,6 +10,7 @@ device(#{
     model: "3RAP0149BZ",
     vendor: "Third Reality",
     description: "Smart Filter Sensor",
+    version: "0.0.1",
     ota: true,
 
     extend: [

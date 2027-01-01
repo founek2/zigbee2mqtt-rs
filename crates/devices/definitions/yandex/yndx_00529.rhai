@@ -6,6 +6,7 @@ device(#{
     model: "YNDX_00529",
     vendor: "Yandex",
     description: "Temperature and humidity and pressure sensor",
+    version: "0.0.1",
     ota: true,
 
     extend: [

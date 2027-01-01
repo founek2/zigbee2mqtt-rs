@@ -45,6 +45,7 @@ device(#{
     model: "SBBT-104CUS",
     vendor: "Shelly",
     description: "BLU RC Button 4 ZB",
+    version: "0.0.2",
     white_label: [
         #{ vendor: "Shelly", model: "SBBT-004CEU", description: "BLU Wall Switch 4 ZB", fingerprint: [#{ model_id: "BLU Wall Switch 4 ZB" }] },
         #{ vendor: "Shelly", model: "SBBT-104CEU", description: "BLU Wall Switch 4 ZB DK", fingerprint: [#{ model_id: "BLU Wall Switch 4 ZB DK" }] },

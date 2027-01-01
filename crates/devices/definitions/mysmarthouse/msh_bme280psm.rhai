@@ -6,6 +6,7 @@ device(#{
     model: "msh.bme280psm",
     vendor: "MySmartHouse",
     description: "MSH outdoor thermometer with BME280",
+    version: "0.0.1",
 
     extend: [
         battery(),

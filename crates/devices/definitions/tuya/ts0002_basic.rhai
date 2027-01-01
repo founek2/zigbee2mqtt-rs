@@ -21,6 +21,7 @@ device(#{
     model: "TS0002_basic",
     vendor: "Tuya",
     description: "2 gang switch module",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "OXT", model: "SWTZ22" },
         #{ vendor: "Moes", model: "ZM-104B-M", description: "2 gang switch", fingerprint: [#{ manufacturer_name: "_TZ3000_qaa59zqd" }] },

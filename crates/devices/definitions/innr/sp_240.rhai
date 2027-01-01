@@ -6,6 +6,7 @@ device(#{
     model: "SP 240",
     vendor: "Innr",
     description: "Smart plug (EU)",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Innr", model: "SP 242", description: "Smart plug (UK)", fingerprint: [#{ model_id: "SP 242" }] },
         #{ vendor: "Innr", model: "SP 244", description: "Smart plug (US)", fingerprint: [#{ model_id: "SP 244" }] },

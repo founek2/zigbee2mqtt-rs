@@ -6,6 +6,7 @@ device(#{
     model: "ZBCurtain",
     vendor: "SONOFF",
     description: "Zigbee smart curtain motor",
+    version: "0.0.1",
 
     exposes: [e::cover_position(), e::battery()],
     from_zigbee: [fz::cover_position_tilt(), fz::battery()],

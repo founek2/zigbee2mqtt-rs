@@ -6,6 +6,7 @@ device(#{
     model: "DR3000",
     vendor: "Dowsing & Reynolds",
     description: "Antique brass double dimmer switch",
+    version: "0.0.1",
 
     extend: [
         light(#{ configure_reporting: true }),

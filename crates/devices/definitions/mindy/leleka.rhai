@@ -6,6 +6,7 @@ device(#{
     model: "Leleka",
     vendor: "MindY",
     description: "Advanced Environmental Monitoring Device",
+    version: "0.0.1",
     ota: true,
 
     exposes: [

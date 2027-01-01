@@ -6,6 +6,7 @@ device(#{
     model: "SNZB-05P",
     vendor: "SONOFF",
     description: "Zigbee water sensor",
+    version: "0.0.1",
     ota: true,
     extend: [
         battery(),

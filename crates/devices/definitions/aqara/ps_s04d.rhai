@@ -92,6 +92,7 @@ device(#{
     model: "PS-S04D",
     vendor: "Aqara",
     description: "Presence sensor FP300",
+    version: "0.0.2",
     ota: true,
 
     exposes: [

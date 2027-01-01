@@ -9,6 +9,7 @@ device(#{
     model: "S4PL-00416EU",
     vendor: "Shelly",
     description: "Power strip 4 Gen4",
+    version: "0.0.1",
     extend: [
         device_endpoints(#{ endpoints: [["1", 1], ["2", 2], ["3", 3], ["4", 4]] }),
         on_off(#{ power_on_behavior: false, endpoint_names: ["1", "2", "3", "4"] }),

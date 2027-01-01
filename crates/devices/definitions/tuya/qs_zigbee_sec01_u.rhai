@@ -8,6 +8,7 @@ device(#{
     model: "QS-Zigbee-SEC01-U",
     vendor: "Tuya",
     description: "Zigbee 3.0 smart light switch module 1 gang",
+    version: "0.0.1",
     device_type: "EndDevice",
 
     extend: [

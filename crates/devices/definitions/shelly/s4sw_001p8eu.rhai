@@ -8,6 +8,7 @@ device(#{
     model: "S4SW-001P8EU",
     vendor: "Shelly",
     description: "1PM Mini Gen 4",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Shelly", model: "S4SW-001P16EU", description: "1PM Gen 4", fingerprint: [#{ model_id: "1PM" }] },
     ],

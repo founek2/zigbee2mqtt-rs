@@ -8,6 +8,7 @@ device(#{
     model: "4099854295232",
     vendor: "LEDVANCE",
     description: "SMART+ Plug indoor EU with energy meter ",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "LEDVANCE", model: "4099854295256", description: "SMART+ Plug indoor EU with energy meter (Black)", fingerprint: [#{ model_id: "PLUG EU EM T, black" }] },
     ],

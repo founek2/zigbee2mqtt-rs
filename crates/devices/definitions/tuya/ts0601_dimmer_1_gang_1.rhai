@@ -37,6 +37,7 @@ device(#{
     model: "TS0601_dimmer_1_gang_1",
     vendor: "Tuya",
     description: "1 gang smart dimmer",
+    version: "0.0.2",
     white_label: [
         #{ vendor: "Lerlink", model: "X706U" },
         #{ vendor: "Moes", model: "ZS-EUD_1gang" },

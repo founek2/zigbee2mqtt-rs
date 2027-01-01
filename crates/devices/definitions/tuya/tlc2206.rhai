@@ -8,6 +8,7 @@ device(#{
     model: "TLC2206",
     vendor: "Tuya",
     description: "Water level sensor",
+    version: "0.0.1",
 
     exposes: [
         e::enum_("liquid_state", access::STATE, ["low", "normal", "high"]).with_description("Liquid level status"),

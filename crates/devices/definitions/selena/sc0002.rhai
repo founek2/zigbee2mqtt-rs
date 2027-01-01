@@ -6,6 +6,7 @@ device(#{
     model: "SC0002",
     vendor: "Selena",
     description: "Desktop environmental monitoring station",
+    version: "0.0.1",
 
     extend: [
         temperature(),

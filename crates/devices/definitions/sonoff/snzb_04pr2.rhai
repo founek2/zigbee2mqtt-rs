@@ -6,6 +6,7 @@ device(#{
     model: "SNZB-04PR2",
     vendor: "SONOFF",
     description: "Contact sensor",
+    version: "0.0.1",
     ota: true,
     extend: [
         ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "battery_low"] }),

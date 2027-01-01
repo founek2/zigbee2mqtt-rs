@@ -6,6 +6,7 @@ device(#{
     model: "SNZT-04P",
     vendor: "SONOFF",
     description: "Smart Door/Window Sensor",
+    version: "0.0.1",
     ota: true,
     extend: [
         ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1"] }),

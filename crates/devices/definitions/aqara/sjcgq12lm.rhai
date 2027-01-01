@@ -8,6 +8,7 @@ device(#{
     model: "SJCGQ12LM",
     vendor: "Aqara",
     description: "Water leak sensor T1",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Aqara", model: "WL-S02D" },
         #{ vendor: "Yandex", model: "YNDX-00521" },

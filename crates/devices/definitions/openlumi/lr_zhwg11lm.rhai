@@ -6,6 +6,7 @@ device(#{
     model: "LR-ZHWG11LM",
     vendor: "OpenLumi",
     description: "Lumi Router (for Aqara ZHWG11LM)",
+    version: "0.0.1",
 
     extend: [
         numeric(#{ name: "device_temperature", cluster: "genDeviceTempCfg", attribute: "currentTemperature", reporting: #{ min: "5_MINUTES", max: "1_HOUR", change: 1 }, description: "Temperature of the device", unit: "°C", access: "STATE_GET", entity_category: "diagnostic" }),

@@ -8,6 +8,7 @@ device(#{
     model: "HALO",
     vendor: "Halo Smart Labs",
     description: "Halo smart smoke & CO detector",
+    version: "0.0.1",
     disable_default_response: true,
 
     extend: [

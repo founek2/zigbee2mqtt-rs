@@ -8,6 +8,7 @@ device(#{
     model: "AirQ_Monitor_S01",
     vendor: "Slacky-DIY",
     description: "Air quality monitor",
+    version: "0.0.1",
     ota: true,
 
     extend: [

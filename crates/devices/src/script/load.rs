@@ -491,6 +491,7 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
         skip_default_response: false,
         flags: definition_flags(&m),
         flag_conditions,
+        version: m.get("version").map(ToString::to_string),
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

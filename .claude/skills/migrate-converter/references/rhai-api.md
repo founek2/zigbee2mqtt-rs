@@ -27,6 +27,7 @@ device(#{
     // only an anchored address with `.` wildcards)
     white_label: [#{ vendor: "SONOFF", model: "MINI-ZBD", description: "...", fingerprint: [...] }],
     model: "SP-EUC01", vendor: "Aqara", description: "Smart plug EU",
+    version: "0.0.1",                                   // herdsman `version` (default "0.0.0"): a new one configures the devices again
     device_type: "Router",                              // m.forceDeviceType({type})
     ota: true,                                          // ota: true, or #{ manufacturer_name, model_id, ota_header_string, hardware_version_min, hardware_version_max }
     exposes: [ ... ],                                   // exposes (static list)

@@ -15,6 +15,7 @@ device(#{
     model: "S4SW-0A1X1EUL",
     vendor: "Shelly",
     description: "1L Gen4",
+    version: "0.0.1",
     ota: true,
     from_zigbee: [
         shelly::fz_switch_inputs_events(),

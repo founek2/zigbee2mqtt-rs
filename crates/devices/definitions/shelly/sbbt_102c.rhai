@@ -7,6 +7,7 @@ device(#{
     model: "SBBT-102C",
     vendor: "Shelly",
     description: "BLU Button Tough 1 ZB",
+    version: "0.0.2",
     from_zigbee: [
         // fzLocal.one_button_events
         #{ cluster: "genOnOff", types: ["commandToggle"], convert: |msg, meta| {

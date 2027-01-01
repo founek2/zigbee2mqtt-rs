@@ -28,6 +28,7 @@ device(#{
     model: "DS-K02D/DS-K02E",
     vendor: "Aqara",
     description: "Aqara Shutter Switch H2 EU",
+    version: "0.0.2",
     override_ha_discovery_payload: |payload, options| {
         if js_truthy(payload.position_topic) && js_truthy(payload.set_position_topic) { payload.device_class = "shutter"; }
         payload

@@ -13,6 +13,7 @@ device(#{
     model: "S4DM-0A101WWL",
     vendor: "Shelly",
     description: "Dimmer Gen4",
+    version: "0.0.1",
     from_zigbee: [shelly::fz_switch_inputs_scene_events()],
     exposes: [
         e::action([

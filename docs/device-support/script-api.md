@@ -52,6 +52,7 @@ device(#{
 | `options` | extra device options | `options` |
 | `from_zigbee`, `to_zigbee` | [converters](#converters) | `fromZigbee`, `toZigbee` |
 | `configure` | [actions](#actions) run when the device is configured | `configure` |
+| `version` | the definition's version (`"0.0.0"` when left out): a device configured with another version is configured again, unless the version is `"0.0.0"` | `version` |
 | `endpoints` | endpoint names, `[["l1", 1], ["l2", 2]]` | `endpoint` |
 | `ota` | `true` when the device can be [updated](../guide/ota.md) | `ota` |
 | `poll` | actions repeated on an interval, `#{ interval, option, actions }` | polling in `onEvent` |

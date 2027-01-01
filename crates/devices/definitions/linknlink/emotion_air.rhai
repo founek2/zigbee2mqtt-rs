@@ -159,6 +159,7 @@ device(#{
     model: "eMotion Air",
     vendor: "LinknLink",
     description: "Battery-powered mmWave presence multi-sensor",
+    version: "0.0.1",
 
     exposes: [
         e::action(["single", "double", "triple", "hold", "release"]),

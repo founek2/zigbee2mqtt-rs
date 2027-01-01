@@ -11,6 +11,7 @@ device(#{
     model: "ME201WZ",
     vendor: "Tuya",
     description: "Water level sensor",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Tuya", model: "ME202WZ", description: "Water level sensor", fingerprint: [#{ manufacturer_name: "_TZE284_mxujdmxo" }] },
     ],

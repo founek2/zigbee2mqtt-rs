@@ -61,6 +61,7 @@ device(#{
     model: "BASIC-ZB1GSP",
     vendor: "SONOFF",
     description: "Zigbee smart plug with power monitoring",
+    version: "0.0.1",
     ota: true,
     extend: [
         custom_cluster("customClusterEwelink", 0xfc11, #{

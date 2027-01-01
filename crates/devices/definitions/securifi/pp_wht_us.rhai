@@ -6,6 +6,7 @@ device(#{
     model: "PP-WHT-US",
     vendor: "Securifi",
     description: "Peanut Smart Plug",
+    version: "0.0.1",
     ota: true,
 
     exposes: [

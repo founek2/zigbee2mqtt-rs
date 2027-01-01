@@ -6,6 +6,7 @@ device(#{
     model: "WSDCGQ12LM",
     vendor: "Aqara",
     description: "Temperature and humidity sensor T1",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "Aqara", model: "TH-S02D" },
         #{ vendor: "Yandex", model: "YNDX-00523" },

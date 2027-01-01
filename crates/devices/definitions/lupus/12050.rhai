@@ -6,6 +6,7 @@ device(#{
     model: "12050",
     vendor: "Lupus",
     description: "LUPUSEC mains socket with power meter",
+    version: "0.0.1",
 
     exposes: [
         e::switch_(),

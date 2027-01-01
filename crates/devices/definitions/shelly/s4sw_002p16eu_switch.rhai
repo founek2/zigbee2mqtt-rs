@@ -35,6 +35,7 @@ device(#{
     model: "S4SW-002P16EU-SWITCH",
     vendor: "Shelly",
     description: "2PM Gen4 (Switch mode)",
+    version: "0.0.1",
     ota: true,
     from_zigbee: [
         shelly::fz_switch_inputs_events(),

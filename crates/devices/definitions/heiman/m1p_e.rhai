@@ -8,6 +8,7 @@ device(#{
     model: "M1P-E",
     vendor: "Heiman",
     description: "Smart occupancy sensor",
+    version: "0.0.1",
     ota: true,
 
     extend: [

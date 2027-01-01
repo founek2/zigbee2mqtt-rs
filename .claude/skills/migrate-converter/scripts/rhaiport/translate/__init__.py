@@ -176,6 +176,8 @@ def _render(d, meta, meta_gap, options, exposes_closure, fz, tz, exts, cfg) -> s
         fps = [attempt(partial(fingerprint, f), js_source(f)) for f in d["fingerprint"]]
         L += ["    fingerprint: ["] + [_item(f) for f in fps] + ["    ],"]
     L += [f"    model: {q(d['model'])},", f"    vendor: {q(d['vendor'])},", f"    description: {q(d['description'])},"]
+    if d.get("version"):
+        L.append(f"    version: {q(d['version'])},")
     if meta_gap:
         L.append(_item(meta_gap, 4))
     ddr = meta.disable_default_response

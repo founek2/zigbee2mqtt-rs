@@ -6,6 +6,7 @@ device(#{
     model: "412170",
     vendor: "Legrand",
     description: "DIN smart relay for light control",
+    version: "0.0.1",
     white_label: [
         #{ vendor: "BTicino", model: "FC80RC" },
     ],

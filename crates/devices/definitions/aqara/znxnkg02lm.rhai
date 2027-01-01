@@ -6,6 +6,7 @@ device(#{
     model: "ZNXNKG02LM",
     vendor: "Aqara",
     description: "Smart rotary knob H1 (wireless)",
+    version: "0.0.1",
 
     configure: [
         zcl::attach_input_cluster("manuSpecificLumi", #{ endpoint: 1 }),

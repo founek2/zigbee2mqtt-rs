@@ -8,6 +8,7 @@ device(#{
     model: "EKO07259",
     vendor: "Schneider Electric",
     description: "Smart thermostat",
+    version: "0.0.1",
     ota: true,
 
     extend: [

@@ -49,6 +49,7 @@ class Definition(TypedDict):
     on_event: str | None
     endpoint: str | None
     ota: Any
+    version: str | None
 
 
 def defs_path(given: str | None = None) -> Path:
