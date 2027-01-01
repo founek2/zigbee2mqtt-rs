@@ -943,7 +943,19 @@ zigbee2mqtt with the same file `interview()` throws "interview already in progre
 
 ### F6. Group state and member state diverge
 
-- [ ] not started
+- [x] fix(app): group and member states follow each other as in zigbee2mqtt's groups extension
+
+  `groups/sync.rs` ports `onStateChange` row by row: endpoint suffixes and the endpoint's
+  membership (`EndpointNames::endpoint`, zigbee2mqtt `Device.endpoint`, now shared with the
+  `/set` routing), member payloads under the endpoint name and by `STATE_PROPERTIES` (a
+  light's features), the members' other groups, disabled members skipped,
+  `shouldPublishPayloadForGroup` (`OFF` / `CLOSE`, `state_<endpoint>` of multi endpoint
+  members) and `lastOptimisticState` (in `StateCache`, forgotten with the group).
+  `publish_group_state` runs the group -> members part for every group change (zigbee2mqtt's
+  `publishEntityState` of a group), so `set_group` no longer calls it itself. Kept: the entity
+  that changed is published before those that follow it (zigbee2mqtt publishes them first),
+  and a member without a definition is skipped (zigbee2mqtt can't read its exposes). Tests:
+  `groups/tests.rs`, with `groups.test.ts`' devices and cases.
 
 **Problem.** [groups/sync.rs](../../crates/app/src/groups/sync.rs) against
 `Z/extension/groups.js`:

@@ -147,6 +147,8 @@ pub struct StateCache {
     store: Arc<DeviceStore>,
     /// time (epoch ms) of each device's last converted message (`advanced.elapsed`)
     last_message: HashMap<Ieee, i64>,
+    /// the last state a member gave each group (zigbee2mqtt groups `lastOptimisticState`)
+    last_optimistic: HashMap<u16, Payload>,
     dirty: bool,
 }
 
@@ -171,6 +173,7 @@ impl StateCache {
             timestamps,
             store,
             last_message: HashMap::new(),
+            last_optimistic: HashMap::new(),
             dirty: false,
         }
     }
@@ -217,10 +220,28 @@ impl StateCache {
         self.dirty = true;
         self.values.remove(&id);
         self.timestamps.remove(&id);
-        if let EntityId::Device(ieee) = id {
-            self.store.clear(ieee);
-            self.last_message.remove(&ieee);
+        match id {
+            EntityId::Device(ieee) => {
+                self.store.clear(ieee);
+                self.last_message.remove(&ieee);
+            }
+            EntityId::Group(group) => {
+                self.last_optimistic.remove(&group);
+            }
         }
+    }
+
+    /// The last state a member gave group `id`, unless the group changed since.
+    pub fn last_optimistic(&self, id: u16) -> Option<&Payload> {
+        self.last_optimistic.get(&id)
+    }
+
+    /// `payload` is what a member gave group `id`; `None`: the group changed itself.
+    pub fn set_last_optimistic(&mut self, id: u16, payload: Option<Payload>) {
+        match payload {
+            Some(p) => self.last_optimistic.insert(id, p),
+            None => self.last_optimistic.remove(&id),
+        };
     }
 
     /// Changes the state of one device or group in place.

@@ -5,6 +5,8 @@
 
 mod set_get;
 mod sync;
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 

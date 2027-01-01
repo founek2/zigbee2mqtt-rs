@@ -28,22 +28,7 @@ impl Registry {
         key: &str,
     ) -> Result<Routed, ConvertError> {
         let endpoints = &def.endpoints;
-        // `re.endpoint(key)`
-        let resolve = |name: Option<&str>| -> Option<u8> {
-            match name {
-                Some(n) if n.parse::<u8>().is_ok() => {
-                    let id = n.parse::<u8>().ok()?;
-                    device.ep_list.contains(&id).then_some(id)
-                }
-                Some(n) => endpoints
-                    .id_of(Some(device), n)
-                    .filter(|id| device.ep_list.contains(id)),
-                None => endpoints
-                    .id_of(Some(device), "default")
-                    .filter(|id| device.ep_list.contains(id))
-                    .or_else(|| device.first_endpoint()),
-            }
-        };
+        let resolve = |name: Option<&str>| endpoints.endpoint(device, name);
         let mut endpoint_name = topic_endpoint.map(String::from);
         let mut target = resolve(topic_endpoint)
             .ok_or_else(|| ConvertError::NoEndpoint(topic_endpoint.unwrap_or("default").into()))?;

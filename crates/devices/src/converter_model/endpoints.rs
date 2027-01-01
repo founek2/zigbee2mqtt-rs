@@ -87,6 +87,25 @@ impl EndpointNames {
             .map(|(_, e)| e)
     }
 
+    /// zigbee2mqtt `Device.endpoint(key)`: the endpoint named `name` (a number is the endpoint
+    /// ID), without a name the `default` one or else the device's first; only an endpoint the
+    /// device has.
+    pub fn endpoint(&self, device: &DeviceRecord, name: Option<&str>) -> Option<u8> {
+        let id = match name {
+            Some(n) => match n.parse::<u8>() {
+                Ok(id) => Some(id),
+                Err(_) => self.id_of(Some(device), n),
+            },
+            None => {
+                let default = self.id_of(Some(device), "default");
+                return default
+                    .filter(|id| device.ep_list.contains(id))
+                    .or_else(|| device.first_endpoint());
+            }
+        };
+        id.filter(|id| device.ep_list.contains(id))
+    }
+
     /// herdsman `postfixWithEndpointName`: `value_<endpoint name>` for multi endpoint
     /// definitions (unless the value is skipped or the endpoint has no name).
     pub fn postfix(&self, value: &str, device: Option<&DeviceRecord>, id: u8) -> String {

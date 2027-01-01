@@ -132,8 +132,7 @@ impl App {
             }
         }
         if !to_publish.is_empty() && settings.optimistic() {
-            self.publish_group_state(id, to_publish.clone());
-            self.sync_members_from_group(id, &to_publish);
+            self.publish_group_state(id, to_publish);
         }
         KeyError::result(errors)
     }
