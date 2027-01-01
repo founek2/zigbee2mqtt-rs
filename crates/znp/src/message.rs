@@ -329,6 +329,18 @@ impl Request {
         }
     }
 
+    /// How long the response may take when it is longer than the client's: zigbee-herdsman
+    /// waits 40 s for `startupFromApp` and `bdbStartCommissioning`, which answer only once the
+    /// stack has started.
+    pub fn response_timeout(&self) -> Option<std::time::Duration> {
+        match self {
+            Request::ZdoStartupFromApp { .. } | Request::BdbStartCommissioning { .. } => {
+                Some(std::time::Duration::from_secs(40))
+            }
+            _ => None,
+        }
+    }
+
     /// Subsystem and command id.
     pub fn command(&self) -> (u8, u8) {
         use Request::*;

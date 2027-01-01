@@ -165,7 +165,20 @@ impl Simulator {
 
     /// Make the coordinator itself fail, see [`NcpFault`].
     pub fn fail(&self, fault: NcpFault) {
-        self.lock().mesh.tell(Duration::ZERO, HostEvent::Ncp(fault));
+        let mut s = self.lock();
+        if let NcpFault::SlowAnswer {
+            subsystem,
+            id,
+            delay,
+        } = fault
+        {
+            // a setting of Z-Stack's, whether the host is connected or not
+            if let crate::ncp::Front::Znp(front) = &mut s.front {
+                front.slow_answer(subsystem, id, delay);
+            }
+            return;
+        }
+        s.mesh.tell(Duration::ZERO, HostEvent::Ncp(fault));
     }
 
     /// Pull the coordinator out: the host's port closes. Its network survives.

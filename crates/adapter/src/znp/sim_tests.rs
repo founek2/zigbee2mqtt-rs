@@ -289,3 +289,65 @@ async fn a_legacy_backup_restores_the_network() {
     assert_eq!((restored.pan_id, restored.channel), (0x1a62, 15));
     assert_eq!(restored.network_key.0, [7; 16]);
 }
+
+/// zigbee-herdsman waits 40 s for `startupFromApp` and `bdbStartCommissioning`, which Z-Stack
+/// answers once its stack has started; any other request times out after the client's timeout
+/// (2 s in these tests).
+#[tokio::test(start_paused = true)]
+async fn the_start_commands_may_answer_late() {
+    use zigbee_sim::NcpFault;
+    use zigbee_znp::ids::{app_cnf, subsystem, zdo};
+
+    let slow = |sim: &zigbee_sim::Simulator, delay| {
+        for (subsystem, id) in [
+            (subsystem::ZDO, zdo::STARTUP_FROM_APP),
+            (subsystem::APP_CNF, app_cnf::BDB_START_COMMISSIONING),
+        ] {
+            sim.fail(NcpFault::SlowAnswer {
+                subsystem,
+                id,
+                delay,
+            });
+        }
+    };
+    let dir = temp_dir("znp-slow-start");
+    let sim = simulator(vec![]);
+    slow(&sim, Duration::from_secs(30));
+    let backup = dir.join("coordinator_backup.json");
+    // forming the network: bdbStartCommissioning
+    let started = tokio::time::Instant::now();
+    let (adapter, _events) = start(&sim, network(), &backup).await;
+    assert_eq!(adapter.start_result(), StartResult::Reset);
+    assert!(started.elapsed() >= Duration::from_secs(30));
+    assert!(sim.snapshot().network.is_some());
+    // restoring it on a new adapter: startupFromApp
+    (adapter.backup(vec![]).await.unwrap().file(&backup).unwrap())
+        .write()
+        .unwrap();
+    let new =
+        crate::test_support::simulator(SimNcp::Znp { product: 1 }, 0x0012_4b00_9999_0000, vec![]);
+    new.fail(NcpFault::SlowAnswer {
+        subsystem: subsystem::ZDO,
+        id: zdo::STARTUP_FROM_APP,
+        delay: Duration::from_secs(30),
+    });
+    let started = tokio::time::Instant::now();
+    let (adapter, _events) = start(&new, network(), &backup).await;
+    assert_eq!(adapter.start_result(), StartResult::Restored);
+    assert!(started.elapsed() >= Duration::from_secs(30));
+
+    // beyond 40 s: the request times out
+    let dir = temp_dir("znp-slow-start-timeout");
+    let sim = simulator(vec![]);
+    slow(&sim, Duration::from_secs(41));
+    let started = tokio::time::Instant::now();
+    let err = try_start(&sim, network(), &dir.join("coordinator_backup.json"))
+        .await
+        .err()
+        .expect("the start times out");
+    assert_eq!(
+        format!("{err:#}"),
+        "starting commissioning: no response to 0x0f 0x05"
+    );
+    assert!(started.elapsed() >= Duration::from_secs(40));
+}

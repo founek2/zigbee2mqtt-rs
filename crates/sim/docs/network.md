@@ -82,11 +82,12 @@ matching frame, or as many as `times`, `after` and `always` say.
 
 Only `Lost` applies to broadcasts and group frames.
 
-`Simulator::fail` takes an `NcpFault`, which hits the coordinator itself. Only the EmberZNet NCP has these
-so far, on its serial line ([ash.md](ash.md#when-the-ncp-fails)):
+`Simulator::fail` takes an `NcpFault`, which hits the coordinator itself. The first three are the EmberZNet
+NCP's, on its serial line ([ash.md](ash.md#when-the-ncp-fails)), `SlowAnswer` Z-Stack's:
 
 | `NcpFault` | Effect |
 |---|---|
 | `Reset(code)` | the NCP reboots on its own: an RSTACK with `code`, then nothing until the host's RST |
 | `Error(code)` | an ERROR frame with `code`, then nothing until the host's RST |
 | `Hang` | the port stays open, the NCP sends nothing anymore |
+| `SlowAnswer { subsystem, id, delay }` | Z-Stack answers this MT command `delay` late, from now on (`startupFromApp` and `bdbStartCommissioning` answer once the stack has started) |

@@ -95,7 +95,8 @@ pub enum ZnpEvent {
 /// Client settings.
 #[derive(Debug, Clone)]
 pub struct ClientConfig {
-    /// How long to wait for each synchronous response.
+    /// How long to wait for each synchronous response (longer for the requests whose
+    /// [`Request::response_timeout`] says so).
     pub response_timeout: Duration,
     /// Pings before giving up at start.
     pub ping_attempts: u32,
@@ -221,6 +222,7 @@ impl Znp {
 
     /// Send a synchronous request and return its response data.
     pub async fn request(&self, request: Request) -> Result<Vec<u8>, ZnpError> {
+        let timeout = (request.response_timeout()).unwrap_or(self.inner.timeout);
         let frame = request.encode();
         let bytes = frame.encode()?;
         if frame.kind != Kind::Sreq {
@@ -239,7 +241,7 @@ impl Znp {
         });
         tracing::trace!(subsystem = frame.subsystem, id = frame.id, "znp tx");
         self.send(bytes).await?;
-        let result = match tokio::time::timeout(self.inner.timeout, rx).await {
+        let result = match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(result)) => result,
             Ok(Err(_)) => Err(ZnpError::Down(self.down_reason())),
             Err(_) => Err(ZnpError::Timeout {

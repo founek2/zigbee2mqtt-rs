@@ -23,8 +23,8 @@ pub enum Fault {
 }
 
 /// What goes wrong with the coordinator itself, on its serial line.
-/// [`Simulator::fail`](crate::Simulator::fail) makes it happen. Only the EmberZNet NCP has
-/// these so far.
+/// [`Simulator::fail`](crate::Simulator::fail) makes it happen. `Reset`, `Error` and `Hang` are
+/// the EmberZNet NCP's, `SlowAnswer` Z-Stack's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NcpFault {
     /// The NCP reboots on its own: it sends an RSTACK with this reset code (`RESET_WATCHDOG`
@@ -38,6 +38,14 @@ pub enum NcpFault {
     /// The NCP stops answering while its port stays open (its radio or firmware hangs): it
     /// takes what the host writes and sends nothing, not even an acknowledgement.
     Hang,
+    /// Z-Stack answers this command (MT subsystem and command ID) only after `delay`, from now
+    /// on: `startupFromApp` and `bdbStartCommissioning` answer once the stack has started,
+    /// which takes seconds on some firmware.
+    SlowAnswer {
+        subsystem: u8,
+        id: u8,
+        delay: Duration,
+    },
 }
 
 /// Which frames a [`Fault`] hits: [`Fault::to`] a device, narrowed to a cluster or a command,

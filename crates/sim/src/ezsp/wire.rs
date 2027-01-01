@@ -43,6 +43,8 @@ impl Wire {
                 let _ = self.orders.send(Order::Hang);
                 return;
             }
+            // Z-Stack's, never sent as an event
+            NcpFault::SlowAnswer { .. } => return,
         };
         let mut bytes = vec![CANCEL];
         bytes.extend(frame.encode());

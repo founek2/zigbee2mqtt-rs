@@ -29,6 +29,8 @@ pub(crate) struct ZnpFront {
     state: u8,
     require_key_exchange: bool,
     pub link_keys: BTreeMap<Ieee, Key>,
+    /// the commands answered late ([`crate::NcpFault::SlowAnswer`])
+    slow: HashMap<(u8, u8), Duration>,
 }
 
 impl ZnpFront {
@@ -43,13 +45,24 @@ impl ZnpFront {
             state: state::HOLD,
             require_key_exchange: false,
             link_keys: BTreeMap::new(),
+            slow: HashMap::new(),
         };
         front.empty_device_tables();
         front
     }
 
-    /// The answer to a frame of the host.
-    fn answer(&mut self, mesh: &mut Mesh, frame: &Frame) -> Option<Frame> {
+    /// [`crate::NcpFault::SlowAnswer`]: the command is answered after `delay`.
+    pub fn slow_answer(&mut self, subsystem: u8, id: u8, delay: Duration) {
+        self.slow.insert((subsystem, id), delay);
+    }
+
+    /// The answer to a frame of the host, and how long it takes.
+    fn answer(&mut self, mesh: &mut Mesh, frame: &Frame) -> Option<(Duration, Frame)> {
+        let delay = (self.slow.get(&(frame.subsystem, frame.id)).copied()).unwrap_or_default();
+        self.answer_now(mesh, frame).map(|answer| (delay, answer))
+    }
+
+    fn answer_now(&mut self, mesh: &mut Mesh, frame: &Frame) -> Option<Frame> {
         match Request::decode(frame) {
             Ok(Request::SysReset { .. }) => {
                 self.reset(mesh);
@@ -120,8 +133,16 @@ where
     let (mut read, mut write) = tokio::io::split(io);
     let mut decoder = Decoder::new();
     let mut buf = [0u8; 256];
+    // answers that take time, in the order they are due
+    let mut late: Vec<(tokio::time::Instant, Frame)> = vec![];
     loop {
+        let due = late.first().map(|(at, _)| *at);
         let frames: Vec<Frame> = tokio::select! {
+            () = tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)),
+                if due.is_some() =>
+            {
+                vec![late.remove(0).1]
+            }
             n = read.read(&mut buf) => {
                 let n = n.map_err(|e| SimError::closed(e.to_string()))?;
                 if n == 0 {
@@ -132,7 +153,16 @@ where
                     let Decoded::Frame(frame) = decoded else { return None };
                     with_front(connection, |front, mesh| front.answer(mesh, &frame)).flatten()
                 });
-                answers.collect()
+                let mut now = vec![];
+                for (delay, answer) in answers {
+                    if delay.is_zero() {
+                        now.push(answer);
+                    } else {
+                        late.push((tokio::time::Instant::now() + delay, answer));
+                        late.sort_by_key(|(at, _)| *at);
+                    }
+                }
+                now
             }
             event = connection.next_event() => {
                 let event = event?;

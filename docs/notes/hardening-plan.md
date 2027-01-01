@@ -1150,7 +1150,13 @@ for 64 bits becomes a float.
 
 ### F12. Z-Stack: two start commands time out after 6 s
 
-- [ ] not started
+- [x] fix(adapter): Z-Stack's start commands wait 40 s for their answer, as in zigbee-herdsman
+
+  `Request::response_timeout` (crates/znp) gives 40 s for `startupFromApp` and
+  `bdbStartCommissioning`, which the client uses instead of its own timeout. The simulator's
+  new `NcpFault::SlowAnswer` answers a Z-Stack command late; `the_start_commands_may_answer_late`
+  (`znp/sim_tests.rs`, paused clock) forms a network and restores it with 30 s answers, and
+  a 41 s answer stops the start.
 
 **Problem.** One response timeout of 6 s ([znp/client.rs:111, 242](../../crates/znp/src/client.rs)),
 also for `startupFromApp` ([startup/mod.rs:204-208](../../crates/adapter/src/znp/startup/mod.rs))
