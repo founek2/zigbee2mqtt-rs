@@ -84,14 +84,19 @@ ensure_builder() {
 
 # Builds the image of every architecture in ARCHES from the binaries in BIN_DIR and pushes them as
 # one multi-arch image to every registry in IMAGES: `<hash>`, `latest`, and `<version>` unless it
-# already exists (a released version is never replaced). No per-architecture tag is published.
+# already exists (a released version is never replaced); only `<hash>` when HASH_ONLY is set. No
+# per-architecture tag is published.
 publish_images() {
     local platforms=() tags=() names=() arch image
     for arch in ${ARCHES}; do
         platforms+=("$(docker_platform "${arch}")")
     done
     for image in "${images[@]}"; do
-        names+=("${image}:${GIT_HASH}" "${image}:latest")
+        names+=("${image}:${GIT_HASH}")
+        if [[ -n "${HASH_ONLY:-}" ]]; then
+            continue
+        fi
+        names+=("${image}:latest")
         if tag_exists "${image}:${VERSION}"; then
             echo "${image}:${VERSION} already exists, left unchanged"
         else
