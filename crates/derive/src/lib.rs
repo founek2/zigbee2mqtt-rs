@@ -55,7 +55,8 @@ pub fn log_modules(_input: TokenStream) -> TokenStream {
 
 /// Implements `crate::config::EnvField` for a settings struct: each field is overridden by the
 /// variable `ZIGBEE2MQTT_CONFIG_<PATH>_<FIELD>` (zigbee2mqtt's naming: the setting's path,
-/// upper case, joined by `_`). A field whose type is another settings struct recurses into it.
+/// upper case, joined by `_`). A field whose type is another settings struct recurses into it;
+/// the struct's own variable (`ZIGBEE2MQTT_CONFIG_FRONTEND`, JSON) replaces it first.
 ///
 /// The key of a field is its serde name (`#[serde(rename = "..")]`, else the field name).
 /// `#[env(skip)]` leaves a field out (maps of per-device settings, ...).
@@ -109,6 +110,7 @@ fn expand(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 env: &mut crate::config::EnvOverrides,
                 path: &mut ::std::vec::Vec<&'static str>,
             ) -> ::anyhow::Result<()> {
+                env.section(self, path)?;
                 #(#applies)*
                 Ok(())
             }

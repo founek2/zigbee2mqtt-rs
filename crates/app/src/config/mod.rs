@@ -166,17 +166,29 @@ pub struct Config {
     on_change: Option<Arc<Notify>>,
 }
 
+/// What the `ZIGBEE2MQTT_CONFIG_*` variables did ([`Config::env_notes`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct EnvNotes {
+    /// the variables settings were taken from
+    pub applied: Vec<String>,
+    /// the variables no setting took
+    pub unused: Vec<String>,
+}
+
 impl Config {
+    /// The configuration of `path`, with the process's `ZIGBEE2MQTT_CONFIG_*` variables; what
+    /// they did is in [`Config::env_notes`], for the log once it is set up.
     pub fn load(path: &Path) -> ConfigResult<Self> {
-        let config = Self::load_with_env(path, EnvVars::from_process())?;
-        let names: Vec<&str> = config.applied.iter().map(|a| a.var.as_str()).collect();
-        if !names.is_empty() {
-            tracing::info!("Settings from environment variables: {}", names.join(", "));
+        Self::load_with_env(path, EnvVars::from_process())
+    }
+
+    /// What the `ZIGBEE2MQTT_CONFIG_*` variables did: the variables settings were taken from,
+    /// and those no setting took (misspelled, or a setting zigbee2mqtt-rs doesn't use).
+    pub fn env_notes(&self) -> EnvNotes {
+        EnvNotes {
+            applied: self.applied.iter().map(|a| a.var.clone()).collect(),
+            unused: self.env.unused(&self.applied).map(String::from).collect(),
         }
-        for name in config.env.unused(&config.applied) {
-            tracing::warn!("{name} is not a setting zigbee2mqtt-rs uses, ignored");
-        }
-        Ok(config)
     }
 
     /// [`Config::load`] with the given `ZIGBEE2MQTT_CONFIG_*` variables.

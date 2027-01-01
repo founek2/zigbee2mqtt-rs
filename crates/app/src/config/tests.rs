@@ -299,7 +299,7 @@ fn map_colors_default_per_color() {
     assert_eq!(colors.line.inactive, "#994444");
 }
 
-fn config_env(name: &str, yaml: &str, vars: &[(&str, &str)]) -> Config {
+pub(super) fn config_env(name: &str, yaml: &str, vars: &[(&str, &str)]) -> Config {
     let dir = std::env::temp_dir().join(format!("z2m-rs-env-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("configuration.yaml");

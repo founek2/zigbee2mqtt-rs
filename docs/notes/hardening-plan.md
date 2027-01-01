@@ -1109,7 +1109,14 @@ compared with its expected output.
 
 ### F10. Environment variable messages are never shown
 
-- [ ] not started
+- [x] fix(app): environment variable messages are logged, and a section's variable applies
+
+  `Config::env_notes()` returns what the variables did (the plan's "`Config::load` returns
+  the notes", as a method), and `Built::new` logs it after `init_logging`. `#[derive(EnvOverride)]`
+  applies a struct's own variable first (`EnvOverrides::section`: JSON in place of the file's
+  section, the defaults filling in the rest), then its settings' variables; `bridge/info`
+  applies the variables before merging the defaults, as zigbee2mqtt does. Tests in
+  `config/env.rs`.
 
 **Problem.** `Config::load` logs `Settings from environment variables: ..` and `.. is not a
 setting zigbee2mqtt-rs uses, ignored` ([config/mod.rs:149-155](../../crates/app/src/config/mod.rs))

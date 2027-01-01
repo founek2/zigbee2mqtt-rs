@@ -239,6 +239,16 @@ impl Built {
         let bus = Arc::new(Bus::new());
         let (log_level, log) = init_logging(&config, &bus)?;
         tracing::info!("Starting zigbee2mqtt-rs {}", model::VERSION);
+        let env = config.env_notes();
+        if !env.applied.is_empty() {
+            tracing::info!(
+                "Settings from environment variables: {}",
+                env.applied.join(", ")
+            );
+        }
+        for name in &env.unused {
+            tracing::warn!("{name} is not a setting zigbee2mqtt-rs uses, ignored");
+        }
         for error in &migrated.errors {
             tracing::error!("{error}");
         }

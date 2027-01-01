@@ -10,12 +10,14 @@ impl Config {
         let mut config = defaults(&self.settings, &self.log_directory());
         // zigbee2mqtt's `settings.get()`: the references resolved (the secrets removed below)
         let resolved = super::refs::resolved(&self.raw, &self.path, &self.refs);
-        let raw: Json =
+        let mut raw: Json =
             serde_json::to_value(resolved.as_ref().unwrap_or(&self.raw)).unwrap_or_default();
-        merge(&mut config, &raw);
+        // zigbee2mqtt applies the variables to the persisted settings (a section's replaces the
+        // file's), then merges the defaults under them
         for a in &self.applied {
-            env::set_path(&mut config, &a.path, a.value.clone());
+            env::set_path(&mut raw, &a.path, a.value.clone());
         }
+        merge(&mut config, &raw);
         unsupported_in_effect(&mut config);
         if let Some(m) = config.get_mut("advanced").and_then(Json::as_object_mut) {
             m.remove("network_key");

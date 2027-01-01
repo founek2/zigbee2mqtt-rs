@@ -94,6 +94,31 @@ impl EnvOverrides {
         Ok(env.applied)
     }
 
+    /// A whole section from its variable (`ZIGBEE2MQTT_CONFIG_FRONTEND='{"port": 9000}'`):
+    /// zigbee2mqtt `JSON.parse`s it in place of the file's section, and fills in the defaults.
+    /// The variables of its settings apply after it. Settings structs call it through
+    /// `#[derive(EnvOverride)]`.
+    pub(crate) fn section<T: DeserializeOwned>(
+        &mut self,
+        section: &mut T,
+        path: &[&'static str],
+    ) -> Result<()> {
+        let var = var_name(path);
+        let Some(text) = self.vars.get(&var).filter(|_| !path.is_empty()) else {
+            return Ok(());
+        };
+        let invalid =
+            |e: String| anyhow::Error::new(super::ConfigError::invalid(format!("{var}: {e}")));
+        let value: Json = json(text).map_err(invalid)?;
+        *section = serde_json::from_value(value.clone()).map_err(|e| invalid(e.to_string()))?;
+        self.applied.push(Applied {
+            path: path.to_vec(),
+            var,
+            value,
+        });
+        Ok(())
+    }
+
     fn value<T: FromEnv>(&mut self, field: &mut T, path: &[&'static str]) -> Result<()> {
         let var = var_name(path);
         let Some(text) = self.vars.get(&var) else {
@@ -290,5 +315,88 @@ pub(super) fn set_path(config: &mut Json, path: &[&str], value: Json) {
     }
     if node.is_object() {
         node[*last] = value;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::super::tests::config_env;
+
+    /// zigbee2mqtt `applyEnvironmentVariables`: a section's variable is `JSON.parse`d in place
+    /// of the file's section (the defaults fill in the rest), the variables of its settings
+    /// apply after it.
+    #[test]
+    fn a_section_variable_replaces_the_section() {
+        let c = config_env(
+            "section",
+            "frontend:\n  port: 8080\n  auth_token: secret\n  base_url: /z2m\n",
+            &[
+                (
+                    "ZIGBEE2MQTT_CONFIG_FRONTEND",
+                    r#"{"enabled":true,"port":9000}"#,
+                ),
+                ("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "9001"),
+            ],
+        );
+        let f = &c.settings().frontend;
+        assert!(f.enabled);
+        assert_eq!(f.port, 9001);
+        assert_eq!(f.auth_token, None);
+        assert_eq!(f.base_url, "/");
+        let info = &c.info_json()["frontend"];
+        assert_eq!(
+            (&info["enabled"], &info["port"], &info["base_url"]),
+            (&json!(true), &json!(9001), &json!("/"))
+        );
+        assert_eq!(
+            c.env_notes().applied,
+            [
+                "ZIGBEE2MQTT_CONFIG_FRONTEND",
+                "ZIGBEE2MQTT_CONFIG_FRONTEND_PORT"
+            ]
+        );
+    }
+
+    /// A section's variable that isn't a valid section stops the start (zigbee2mqtt keeps the
+    /// text, which its schema refuses).
+    #[test]
+    fn an_invalid_section_variable_is_an_error() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-env-section-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("configuration.yaml");
+        std::fs::write(&path, "").unwrap();
+        for text in ["not json", r#"{"port":"abc"}"#] {
+            let env = super::EnvVars::from_vars([("ZIGBEE2MQTT_CONFIG_FRONTEND", text)]);
+            let err = super::super::Config::load_with_env(&path, env)
+                .err()
+                .unwrap();
+            assert!(
+                format!("{err:#}").contains("ZIGBEE2MQTT_CONFIG_FRONTEND: "),
+                "{err:#}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The notes of the variables, logged once the log is set up.
+    #[test]
+    fn the_notes_are_returned() {
+        let c = config_env(
+            "notes",
+            "",
+            &[
+                ("ZIGBEE2MQTT_CONFIG_SERIAL_PORT", "/dev/x"),
+                ("ZIGBEE2MQTT_CONFIG_NOT_A_SETTING", "x"),
+            ],
+        );
+        assert_eq!(
+            c.env_notes(),
+            super::super::EnvNotes {
+                applied: vec!["ZIGBEE2MQTT_CONFIG_SERIAL_PORT".into()],
+                unused: vec!["ZIGBEE2MQTT_CONFIG_NOT_A_SETTING".into()],
+            }
+        );
     }
 }

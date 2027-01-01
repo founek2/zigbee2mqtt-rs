@@ -74,8 +74,9 @@ the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
 * Settings of zigbee2mqtt-rs only: `mqtt.enabled` (run without a broker), `frontend.package_dir`,
   `advanced.cache_state_save_interval`, `advanced.log_syslog.facility`.
 * `ZIGBEE2MQTT_CONFIG_*` variables are never written to `configuration.yaml` (removing a variable brings back the
-  file's value), an invalid number is an error instead of `NaN`, and a variable for a setting zigbee2mqtt-rs doesn't
-  use is logged and ignored. A setting a variable sets can't be changed through `bridge/request/options` (the web UI
+  file's value), an invalid number is an error instead of `NaN` (and a section's variable,
+  `ZIGBEE2MQTT_CONFIG_FRONTEND`, that isn't a valid JSON section an error of its own), and a variable for a setting
+  zigbee2mqtt-rs doesn't use is logged and ignored. A setting a variable sets can't be changed through `bridge/request/options` (the web UI
   gets an error naming the variable).
 * A setting that needs a restart asks for one only when its value changed. zigbee2mqtt asks on every save of a
   settings tab that contains one, as the web UI sends the whole tab.
