@@ -55,7 +55,7 @@ Contents:
 | D4 | Schema ranges: validate with a JSON schema crate against `assets/`' schema at run time, or with attributes on the settings structs, checked against the schema in a test? | Attributes and a test, like `RequiresRestart` | X9 |
 |  | **Decided 2026-12-31: derive attributes of the `validator` crate on the settings structs; `SettingsDoc` documents them, and a test checks them against zigbee2mqtt's schema.** |  |  |
 | D5 | The incoming packet limit of MQTT 3.1.1 (10 MiB today, none in zigbee2mqtt) | Raise it to the protocol's maximum, keep the outgoing check | X11 |
-| D6 | After an OTA update zigbee2mqtt interviews the device again; zigbee2mqtt-rs only configures it, on purpose (a sleeping device fails the interview). Keep? | Keep, it is documented as a difference. Listed here only because the comment in `crates/app/src/ota/session.rs:405` says zigbee2mqtt doesn't re-interview, which is wrong for 2.14.4: correct the comment | none |
+| D6 | After an OTA update zigbee2mqtt interviews the device again; zigbee2mqtt-rs only configures it, on purpose (a sleeping device fails the interview). Keep? | Keep, it is documented as a difference. Listed here only because the comment in `crates/app/src/ota/session.rs:405` says zigbee2mqtt doesn't re-interview, which is wrong for 2.14.4: correct the comment (done) | none |
 
 ## 3. Order
 

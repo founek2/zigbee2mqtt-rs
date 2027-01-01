@@ -402,8 +402,9 @@ impl Worker {
             image.file_version
         );
 
-        // zigbee2mqtt re-configures (it does not re-interview) after an update: a sleeping end
-        // device would fail the interview and be left with `interview_state: FAILED`
+        // zigbee2mqtt (`otaUpdate.ts`) re-interviews and re-configures after an update; this
+        // only re-configures, on purpose: a sleeping end device would fail the interview and be
+        // left with `interview_state: FAILED` (a documented difference)
         self.cx.reconfigure(ieee);
         Ok(())
     }
