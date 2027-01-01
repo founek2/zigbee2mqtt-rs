@@ -76,8 +76,46 @@ pub fn data_type_from_name(name: &str) -> Option<u8> {
     })
 }
 
+/// How deep arrays and structures may nest in one value.
+const MAX_DEPTH: u8 = 16;
+
 /// Read one ZCL value of the given type and convert it to the JSON shape herdsman produces.
+///
+/// The counts of arrays and structures come from the wire, and an element of type NO_DATA takes
+/// no bytes: a value holds at most as many elements as bytes are left in the frame, and nests at
+/// most [`MAX_DEPTH`] deep. A value over either limit is malformed (`None`).
 pub fn read_value(r: &mut Reader, data_type: u8) -> Option<Json> {
+    let mut limits = Limits {
+        elements: r.remaining(),
+        depth: 0,
+    };
+    read_limited(r, data_type, &mut limits)
+}
+
+/// What one value may still decode ([`read_value`]).
+struct Limits {
+    elements: usize,
+    depth: u8,
+}
+
+impl Limits {
+    /// One more element, if the value may have it.
+    fn element(&mut self) -> Option<()> {
+        self.elements = self.elements.checked_sub(1)?;
+        Some(())
+    }
+}
+
+fn read_limited(r: &mut Reader, data_type: u8, limits: &mut Limits) -> Option<Json> {
+    if matches!(data_type, dt::ARRAY | 0x50 | 0x51 | dt::STRUCT) {
+        if limits.depth >= MAX_DEPTH {
+            return None;
+        }
+        limits.depth += 1;
+        let value = read_elements(r, data_type, limits);
+        limits.depth -= 1;
+        return value;
+    }
     Some(match data_type {
         dt::NO_DATA => Json::Null,
         // herdsman decodes booleans as plain numbers (fz.on_off checks `onOff === 1`)
@@ -124,32 +162,6 @@ pub fn read_value(r: &mut Reader, data_type: u8) -> Option<Json> {
             let len = r.u16()?;
             json!(String::from_utf8_lossy(r.take(len.into())?))
         }
-        // array / set / bag: element type, count, elements (herdsman returns the elements)
-        dt::ARRAY | 0x50 | 0x51 => {
-            let element_type = r.u8()?;
-            let count = r.u16()?;
-            if count == 0xffff {
-                return Some(json!([]));
-            }
-            let mut items = Vec::with_capacity(count.into());
-            for _ in 0..count {
-                items.push(read_value(r, element_type)?);
-            }
-            Json::Array(items)
-        }
-        // structure: count, then type and value of each element (herdsman `{elmType, elmVal}`)
-        dt::STRUCT => {
-            let count = r.u16()?;
-            if count == 0xffff {
-                return Some(json!([]));
-            }
-            let mut items = Vec::with_capacity(count.into());
-            for _ in 0..count {
-                let elm_type = r.u8()?;
-                items.push(json!({"elmType": elm_type, "elmVal": read_value(r, elm_type)?}));
-            }
-            Json::Array(items)
-        }
         0xe0..=0xe2 => json!(r.uint_n(4)?), // time of day / date / UTC
         0xe8 | 0xe9 => json!(r.u16()?),     // cluster id / attribute id
         0xea => json!(r.uint_n(4)?),        // BACnet OID
@@ -157,6 +169,37 @@ pub fn read_value(r: &mut Reader, data_type: u8) -> Option<Json> {
         0xf1 => json!(r.take(16)?.to_vec()),
         _ => return None,
     })
+}
+
+/// An array, set, bag or structure; no capacity is taken from the count on the wire.
+fn read_elements(r: &mut Reader, data_type: u8, limits: &mut Limits) -> Option<Json> {
+    if data_type == dt::STRUCT {
+        // structure: count, then type and value of each element (herdsman `{elmType, elmVal}`)
+        let count = r.u16()?;
+        if count == 0xffff {
+            return Some(json!([]));
+        }
+        let mut items = Vec::new();
+        for _ in 0..count {
+            limits.element()?;
+            let elm_type = r.u8()?;
+            let value = read_limited(r, elm_type, limits)?;
+            items.push(json!({"elmType": elm_type, "elmVal": value}));
+        }
+        return Some(Json::Array(items));
+    }
+    // array / set / bag: element type, count, elements (herdsman returns the elements)
+    let element_type = r.u8()?;
+    let count = r.u16()?;
+    if count == 0xffff {
+        return Some(json!([]));
+    }
+    let mut items = Vec::new();
+    for _ in 0..count {
+        limits.element()?;
+        items.push(read_limited(r, element_type, limits)?);
+    }
+    Some(Json::Array(items))
 }
 
 fn half_to_f32(h: u16) -> f32 {
@@ -235,5 +278,31 @@ mod tests {
         write_value(&mut out, dt::STRUCT, &value).unwrap();
         assert_eq!(out, [2, 0, 0x29, 0x38, 0xff, 0x29, 0xc8, 0x00]);
         assert_eq!(read_value(&mut Reader::new(&out), dt::STRUCT), Some(value));
+    }
+
+    /// An array of 65,534 NO_DATA elements in 3 bytes is malformed, a normal one still decodes.
+    #[test]
+    fn counts_from_the_wire_are_bounded_by_the_frame() {
+        let read = |data: &[u8], t| read_value(&mut Reader::new(data), t);
+        assert_eq!(read(&[0x00, 0xfe, 0xff], dt::ARRAY), None);
+        assert_eq!(
+            read(&[0x00, 0x02, 0x00], dt::ARRAY),
+            Some(json!([null, null]))
+        );
+        assert_eq!(
+            read(&[0x20, 0x02, 0x00, 7, 9], dt::ARRAY),
+            Some(json!([7, 9]))
+        );
+        // a structure of structures, each nested in the next
+        let nested = |depth: usize| {
+            let mut data = Vec::new();
+            for _ in 0..depth {
+                data.extend_from_slice(&[0x01, 0x00, dt::STRUCT]);
+            }
+            data.extend_from_slice(&[0x00, 0x00]);
+            read_value(&mut Reader::new(&data), dt::STRUCT)
+        };
+        assert!(nested(15).is_some(), "16 levels");
+        assert_eq!(nested(16), None, "17 levels");
     }
 }

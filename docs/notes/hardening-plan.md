@@ -454,7 +454,10 @@ regression; scripts here have no file, network or process access.
 
 ### S11. A 6-byte attribute record decodes to 65,534 values
 
-- [ ] not started
+- [x] fix(protocol): an array or structure holds no more elements than its frame has bytes
+
+  `read_value` gives each value a budget of the bytes left in the frame and a nesting depth of
+  16; no capacity is taken from a count on the wire.
 
 **Problem.** `read_value` for array, set, bag and struct
 ([types/mod.rs:128-150](../../crates/protocol/src/zcl/types/mod.rs)) takes the count from the
