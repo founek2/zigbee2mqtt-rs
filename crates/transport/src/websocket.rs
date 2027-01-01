@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, State};
+use axum::extract::{Extension, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures::{SinkExt, StreamExt};
@@ -90,12 +90,15 @@ async fn ws_handler(
     ws: WebSocketUpgrade,
     Query(q): Query<WsQuery>,
     State(state): State<WsState>,
+    Extension(slot): Extension<http::Slot>,
 ) -> Response {
     let authorized = state
         .auth_token
         .as_deref()
         .is_none_or(|t| q.token.as_deref() == Some(t));
     ws.on_upgrade(move |socket| async move {
+        // the session counts among the connections until it ends
+        let _slot = slot;
         if authorized {
             ws_session(socket, state).await;
         } else {
