@@ -33,7 +33,8 @@ impl Zigbee {
 
     /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
     /// the whole network, or only through `via` (IEEE address): the coordinator alone, or one
-    /// router. `0` closes joining on the whole network.
+    /// router. `0` closes joining on the whole network. zigbee2mqtt's log lines of a
+    /// `permit_join` request are the request's; herdsman logs only a close, at debug level.
     pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> CoreResult<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
         let via = match via {
@@ -42,19 +43,13 @@ impl Zigbee {
         };
         let router = (via.as_ref())
             .filter(|dev| !dev.is_coordinator())
-            .map(|dev| (dev.nwk_addr, self.display_name(dev)));
+            .map(|dev| dev.nwk_addr);
         // herdsman opens Green Power commissioning through the device given, the coordinator
         // included
         let coordinator = via.as_ref().is_some_and(|dev| dev.is_coordinator());
         let proxies = via.map_or(Proxies::All, |dev| Proxies::One(dev.nwk_addr));
-        let via_name = router
-            .as_ref()
-            .map(|(_, n)| format!(" via {n}"))
-            .unwrap_or_default();
-        if secs > 0 {
-            tracing::info!("Zigbee: allowing new devices to join{via_name}.");
-        } else {
-            tracing::info!("Zigbee: disabling joining new devices.");
+        if secs == 0 {
+            tracing::debug!("Disable joining");
         }
         let link = self.link()?;
         // herdsman closes Green Power commissioning first, and opens it after the network
@@ -63,7 +58,7 @@ impl Zigbee {
         }
         match router {
             None if coordinator => link.permit_join(secs, JoinScope::Coordinator).await?,
-            Some((nwk, _)) => {
+            Some(nwk) => {
                 link.permit_join(secs, JoinScope::Router).await?;
                 let rsp = self
                     .zdo_request(nwk, zdo::cluster::MGMT_PERMIT_JOIN_REQ, |s| {

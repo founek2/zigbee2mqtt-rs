@@ -117,12 +117,22 @@ impl Request for PermitJoin {
             Some(id) if !id.is_empty() => Some(b.device_by_name(id)?),
             _ => None,
         };
-        c.zigbee().permit_join(time, device).await?;
         let device = device.and_then(|ieee| c.zigbee().device(ieee));
-        Ok(PermitJoinResponse {
-            time,
-            device: device.map(|dev| c.display_name(&dev)),
-        })
+        let name = device.as_ref().map(|dev| c.display_name(dev));
+        // zigbee2mqtt `Zigbee.permitJoin`
+        if time > 0 {
+            let via = name
+                .as_ref()
+                .map(|n| format!(" via {n}"))
+                .unwrap_or_default();
+            tracing::info!("Zigbee: allowing new devices to join{via}.");
+        } else {
+            tracing::info!("Zigbee: disabling joining new devices.");
+        }
+        c.zigbee()
+            .permit_join(time, device.as_ref().map(|d| d.ieee_addr))
+            .await?;
+        Ok(PermitJoinResponse { time, device: name })
     }
 }
 
@@ -214,5 +224,42 @@ impl Request for CoordinatorCheck {
         Ok(CoordinatorCheckResponse {
             missing_routers: missing,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use tokio::sync::mpsc;
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use crate::log_layer::BusLogLayer;
+    use app::config::LogLevel;
+
+    /// zigbee2mqtt logs "Zigbee: disabling joining new devices." for a `permit_join` request
+    /// (`Zigbee.permitJoin`); closing joining at a stop is herdsman's and logs only at debug.
+    #[tokio::test]
+    async fn only_the_request_logs_the_closed_join() {
+        let (bridge, _bus, dir) = crate::bridge::test_support::test_bridge(
+            "permit-join-log",
+            "homeassistant:\n  enabled: false\n",
+        );
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let subscriber =
+            tracing_subscriber::registry().with(BusLogLayer::new(tx, LogLevel::Info, false));
+        let _default = tracing::subscriber::set_default(subscriber);
+        // without an adapter both fail after their log lines
+        let _ = bridge.app.zigbee().permit_join(0, None).await;
+        assert!(rx.try_recv().is_err(), "the core logs nothing at info");
+        let _ = bridge
+            .handle_request("permit_join", &json!({"time": 0}))
+            .await;
+        let (level, message) = rx.try_recv().expect("logged");
+        assert_eq!(level, "info");
+        assert!(
+            message.ends_with(": Zigbee: disabling joining new devices."),
+            "{message}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
