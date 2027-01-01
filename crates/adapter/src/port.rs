@@ -125,9 +125,13 @@ impl AsyncWrite for Port {
         }
     }
 
+    /// A serial port has nothing to flush: a write hands its bytes to the kernel. tokio-serial's
+    /// flush is `tcdrain`, a blocking call that waits until the bytes are on the wire (12 to
+    /// 22 ms per frame at 115200 baud, for ever when flow control stops the output), on the
+    /// runtime's only thread.
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
-            Self::Serial(s) => Pin::new(s).poll_flush(cx),
+            Self::Serial(_) => Poll::Ready(Ok(())),
             Self::Tcp(s) => Pin::new(s).poll_flush(cx),
         }
     }

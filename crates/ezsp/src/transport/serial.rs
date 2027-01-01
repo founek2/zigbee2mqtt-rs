@@ -77,17 +77,16 @@ impl SerialTransport {
 
 impl Transport for SerialTransport {
     async fn write(&mut self, data: &[u8]) -> Result<(), TransportError> {
+        // No flush: a write hands the bytes to the kernel, and tokio-serial's flush is
+        // `tcdrain`, a blocking call that would hold the async runtime's thread until the bytes
+        // are on the wire.
         self.stream
             .write_all(data)
             .await
             .map_err(|e| TransportError::Io {
                 operation: "write",
                 reason: e.to_string(),
-            })?;
-        self.stream.flush().await.map_err(|e| TransportError::Io {
-            operation: "flush",
-            reason: e.to_string(),
-        })
+            })
     }
 
     async fn read(&mut self) -> Result<Vec<u8>, TransportError> {

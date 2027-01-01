@@ -482,7 +482,10 @@ the frame like any other malformed value. No `with_capacity` from a wire count.
 
 ### S12. Serial writes block the runtime thread
 
-- [ ] not started
+- [x] fix(adapter): a serial write no longer waits for the bytes to leave the port
+
+  `Port::poll_flush` of a serial port does nothing (tokio-serial's flush is `tcdrain`), and
+  rsezsp's `SerialTransport` no longer flushes. **Not yet tried on hardware** (ASH reset timing).
 
 **Problem.** After every frame and every ACK the serial stream is flushed
 ([ezsp/serial.rs:46-47](../../crates/adapter/src/ezsp/serial.rs),
