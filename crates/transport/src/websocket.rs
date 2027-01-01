@@ -19,6 +19,8 @@ use app::config::FrontendSettings;
 use model::tasks::Tasks;
 use protocol::js::stable_stringify;
 
+mod http;
+
 #[derive(Clone)]
 struct WsState {
     bus: Arc<Bus>,
@@ -75,9 +77,7 @@ pub async fn serve_frontend(
         "Started frontend on {host}:{} (WebSocket at {base}/api)",
         settings.port
     );
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move { stop.cancelled().await })
-        .await?;
+    http::serve(listener, app, stop).await;
     Ok(())
 }
 

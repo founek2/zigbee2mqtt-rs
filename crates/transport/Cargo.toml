@@ -17,6 +17,10 @@ api = { workspace = true }
 app = { workspace = true }
 axum = { version = "0.8.9", features = ["ws"] }
 futures = { workspace = true }
+# the frontend's HTTP connections with a header read timeout (axum's `serve` has none); both are
+# axum's own dependencies
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio", "server", "service"] }
 model = { workspace = true }
 protocol = { workspace = true }
 rand = { workspace = true }

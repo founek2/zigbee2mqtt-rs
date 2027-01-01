@@ -798,7 +798,12 @@ connection (or ends it once, per D5); an oversized outgoing message is logged an
 
 ### X12. Idle HTTP connections are never closed
 
-- [ ] not started
+- [x] fix(frontend): idle HTTP connections are closed after 60 s, and at most 256 are open
+
+  `transport/src/websocket/http.rs`: hyper's HTTP/1 connection with a timer and a 60 s header
+  read timeout (Node's `headersTimeout`; idle keep-alive time counts), 256 connections at
+  most (WebSocket sessions included), graceful shutdown as before. `hyper` and `hyper-util`
+  are now direct dependencies (axum's own).
 
 **Problem.** `axum::serve` builds hyper connections without a timer
 ([websocket.rs:79](../../crates/transport/src/websocket.rs)), so hyper's header read timeout

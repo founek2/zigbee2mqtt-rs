@@ -2927,6 +2927,8 @@ dependencies = [
  "anyhow",
  "axum",
  "futures",
+ "hyper",
+ "hyper-util",
  "rand 0.10.5",
  "rumqttc",
  "rustls",
