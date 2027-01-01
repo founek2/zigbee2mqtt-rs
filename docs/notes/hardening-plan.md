@@ -978,7 +978,7 @@ zigbee2mqtt with the same file `interview()` throws "interview already in progre
 
 ### F7. Configure attempts are never reset
 
-- [ ] not started
+- [x] fix(zigbee): a successful configure clears the failed attempts
 
 **Problem.** `end_configure` counts failures and never clears the count
 ([session.rs:56-63](../../crates/zigbee/src/session.rs)): three failures in total, not in a row,

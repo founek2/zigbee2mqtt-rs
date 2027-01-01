@@ -52,13 +52,16 @@ impl Session {
         self.configuring.insert(ieee)
     }
 
-    /// The configure of `ieee` ended; a failure counts as an attempt. Returns the attempts.
+    /// The configure of `ieee` ended; a failure counts as an attempt, a success clears them
+    /// (zigbee2mqtt `this.attempts.delete(..)`). Returns the attempts.
     pub(super) fn end_configure(&mut self, ieee: Ieee, succeeded: bool) -> u8 {
         self.configuring.remove(&ieee);
-        let attempts = self.attempts.entry(ieee).or_default();
-        if !succeeded {
-            *attempts = attempts.saturating_add(1);
+        if succeeded {
+            self.attempts.remove(&ieee);
+            return 0;
         }
+        let attempts = self.attempts.entry(ieee).or_default();
+        *attempts = attempts.saturating_add(1);
         *attempts
     }
 
@@ -161,7 +164,7 @@ mod tests {
     }
 
     /// zigbee2mqtt's configure extension: one configure at a time, at most 3 failed attempts
-    /// unless forced.
+    /// unless forced; a success clears the attempts, so they count failures in a row.
     #[test]
     fn configures_count_failed_attempts() {
         let mut s = Session::default();
@@ -172,7 +175,12 @@ mod tests {
         }
         assert!(!s.start_configure(A, 3, false), "gave up");
         assert!(s.start_configure(A, 3, true), "forced");
-        assert_eq!(s.end_configure(A, true), 3, "a success adds no attempt");
+        assert_eq!(s.end_configure(A, true), 0, "a success clears the attempts");
+        assert!(
+            s.start_configure(A, 3, false),
+            "not forced once it succeeded"
+        );
+        assert_eq!(s.end_configure(A, false), 1);
         s.forget(A);
         assert!(!s.knows(A));
     }
