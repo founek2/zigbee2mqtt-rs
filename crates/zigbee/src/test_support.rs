@@ -157,7 +157,7 @@ impl Adapter for Sleepy {
     ) -> BoxFuture<'_, adapter::AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn backup(&self) -> BoxFuture<'_, adapter::AdapterResult<CoordinatorBackup>> {
+    fn backup(&self, _: Vec<Ieee>) -> BoxFuture<'_, adapter::AdapterResult<CoordinatorBackup>> {
         Box::pin(async { Err(anyhow::anyhow!("no backup").into()) })
     }
 }

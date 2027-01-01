@@ -70,6 +70,7 @@ async fn adapter() -> (ZnpAdapter, Requests) {
             coordinator_type: "zStack3x0",
         },
         start_result: StartResult::Resumed,
+        backup_path: std::path::PathBuf::new(),
     };
     (adapter, requests)
 }

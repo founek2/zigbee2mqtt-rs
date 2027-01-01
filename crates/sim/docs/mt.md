@@ -41,6 +41,7 @@ Z-Stack is configured by writing items of its memory, so most of starting, backi
 | `NWK_ALTERN_KEY_INFO` (0x003B) | the same key again, unless the host writes another |
 | `TCLK_SEED` (0x0101) | the seed of the trust center's link keys |
 | the security material table | the frame counter. An extended item (`SYS_NV_READ`) in 3.x.0, item 0x0075 in 3.0.x |
+| the device tables: address manager, security manager (`APS_LINK_KEY_TABLE`, 0x004C), APS link key data, TCLK | empty on a new stick and after the state is cleared: 16 address manager entries and 8 of each other table, as extended items in 3.x.0 (table ids 0x0001, 0x0006, 0x0004) and as items in 3.0.x (0x0023, 0x0201 on, 0x0111 on). Stored as written: the simulated devices aren't entered in them |
 
 The NIB, the active key, the seed and the security material read and write the network itself: a restore is done by
 writing them. Items the simulator doesn't know are stored and read back.

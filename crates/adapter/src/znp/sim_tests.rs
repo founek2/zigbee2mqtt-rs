@@ -34,7 +34,7 @@ async fn commissions_a_new_network_and_backs_it_up() {
     assert_eq!((network.pan_id, network.channel), (0x1a62, 15));
     assert_eq!(network.network_key.0, [7; 16]);
 
-    let backup = adapter.backup().await.unwrap();
+    let backup = adapter.backup(vec![]).await.unwrap();
     assert_eq!((backup.pan_id, backup.channel), (0x1a62, 15));
     assert_eq!(backup.extended_pan_id, [1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(backup.network_key, [7; 16]);
@@ -94,7 +94,7 @@ async fn restores_the_network_from_the_backup() {
     let old = simulator(vec![]);
     let (adapter, _events) = start(&old, network(), &backup_path).await;
     adapter
-        .backup()
+        .backup(vec![])
         .await
         .unwrap()
         .file(&backup_path)
@@ -118,6 +118,70 @@ async fn restores_the_network_from_the_backup() {
     );
     // the coordinator takes over the old adapter's IEEE address
     assert_eq!(adapter.info().ieee.to_string(), "0x00124b0011223344");
+}
+
+/// herdsman `restoreBackup` / `createBackup`: the devices of the backup, with their link keys,
+/// are written to the new adapter's tables and read back from them, on Z-Stack 3.x.0 (extended
+/// tables, aligned) and 3.0.x (items, packed). A key the TCLK seed derives is kept as its seed
+/// shift, any other in the APS link key data table; the transmit counters are 2500 higher.
+#[tokio::test(start_paused = true)]
+async fn restores_the_devices_and_their_link_keys() {
+    use crate::backup::{BackupDevice, LinkKey};
+    for product in [product::ZSTACK_3X0, product::ZSTACK_30X] {
+        let dir = temp_dir(&format!("znp-restore-keys-{product}"));
+        let backup_path = dir.join("coordinator_backup.json");
+        let ncp = SimNcp::Znp { product };
+        let old = crate::test_support::simulator(ncp, 0x0012_4b00_1122_3344, vec![]);
+        let (adapter, _events) = start(&old, network(), &backup_path).await;
+        let mut backup = adapter.backup(vec![]).await.unwrap();
+        let StackBackup::Zstack {
+            tclk_seed: Some(seed),
+            ..
+        } = backup.stack
+        else {
+            panic!("a Z-Stack backup with a seed: {:?}", backup.stack);
+        };
+        let ieee = |last| [0x00, 0x12, 0x4b, 0x00, 0x33, 0x33, 0x33, last];
+        let key = |key, tx_counter| LinkKey {
+            key,
+            rx_counter: 3,
+            tx_counter,
+        };
+        let seeded = nv::tables::derived_key(&seed, 5, ieee(1));
+        backup.devices = vec![
+            BackupDevice {
+                ieee: ieee(1),
+                nwk: Some(0x1111),
+                is_child: false,
+                link_key: Some(key(seeded, 10)),
+            },
+            BackupDevice {
+                ieee: ieee(2),
+                nwk: Some(0x2222),
+                is_child: true,
+                link_key: Some(key([0x42; 16], 20)),
+            },
+            BackupDevice {
+                ieee: ieee(3),
+                nwk: None,
+                is_child: true,
+                link_key: None,
+            },
+        ];
+        backup.file(&backup_path).unwrap().write().unwrap();
+
+        let new = crate::test_support::simulator(ncp, 0x0012_4b00_9999_0000, vec![]);
+        let (adapter, _events) = start(&new, network(), &backup_path).await;
+        assert_eq!(adapter.start_result(), StartResult::Restored);
+        let restored = adapter.backup(vec![]).await.unwrap();
+        let mut expected = backup.devices.clone();
+        for d in &mut expected {
+            if let Some(k) = &mut d.link_key {
+                k.tx_counter += 2500;
+            }
+        }
+        assert_eq!(restored.devices, expected, "product {product}");
+    }
 }
 
 /// A frame to a device that doesn't answer fails with herdsman's `DataConfirmError` once the

@@ -37,7 +37,7 @@ async fn writes_the_configured_network_and_backs_it_up() {
     assert_eq!(running.extended_pan_id.0, 0xdddd_dddd_dddd_dd01);
     assert_eq!(running.network_key.0, [7; 16]);
 
-    let backup = adapter.backup().await.unwrap();
+    let backup = adapter.backup(vec![]).await.unwrap();
     assert_eq!((backup.pan_id, backup.channel), (0x1a62, 20));
     assert_eq!(backup.channel_mask, [20]);
     assert_eq!(backup.extended_pan_id, network().ext_pan_id);
@@ -121,7 +121,7 @@ async fn a_new_stick_takes_over_the_backed_up_network() {
     let backup_path = dir.join("coordinator_backup.json");
     let old = simulator(vec![]);
     let (adapter, _events) = start(&old, network(), &backup_path).await;
-    let backup = adapter.backup().await.unwrap();
+    let backup = adapter.backup(vec![]).await.unwrap();
     backup.file(&backup_path).unwrap().write().unwrap();
 
     let new = simulator_with(0x0021_2eff_ff09_0909, vec![]);
@@ -132,7 +132,7 @@ async fn a_new_stick_takes_over_the_backed_up_network() {
     let running = new.snapshot().network.unwrap();
     assert_eq!(running.network_key.0, backup.network_key);
     assert_eq!(
-        adapter.backup().await.unwrap().coordinator_ieee,
+        adapter.backup(vec![]).await.unwrap().coordinator_ieee,
         backup.coordinator_ieee
     );
 }

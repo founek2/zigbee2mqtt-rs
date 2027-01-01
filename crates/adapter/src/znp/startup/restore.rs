@@ -1,12 +1,15 @@
 //! Restore of the network from `coordinator_backup.json`, and the backup itself.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use protocol::types::Ieee;
 use zigbee_znp::client::Znp;
 use zigbee_znp::ids::product;
 
 use super::nv::{self, Nib, item};
+use super::tables::{DeviceTables, ex_table, legacy_table};
 use crate::backup::{
     BackupDevice, CoordinatorBackup, StackBackup, channels_from_mask, mask_from_channels,
 };
@@ -43,8 +46,8 @@ impl Manager<'_> {
         self.write_configured_flag().await
     }
 
-    /// herdsman `AdapterBackup.restoreBackup` (network part; per-device link keys are not
-    /// part of this program's backups).
+    /// herdsman `AdapterBackup.restoreBackup`: the network, then the devices and their link
+    /// keys in tables as large as the adapter's.
     pub(super) async fn restore_nv(&mut self, backup: &CoordinatorBackup) -> Result<()> {
         let channels = if backup.channel_mask.is_empty() {
             vec![backup.channel]
@@ -55,6 +58,13 @@ impl Manager<'_> {
             .await?
             .context("Cannot restore - missing NIB")?;
         let mut nib = Nib::parse(raw)?;
+        let alignment = nib.alignment();
+        let current = DeviceTables::read(self.znp, self.product, alignment).await?;
+        let seed = match &backup.stack {
+            StackBackup::Zstack { tclk_seed, .. } => tclk_seed.as_ref(),
+            _ => None,
+        };
+        let tables = DeviceTables::restored(&current, &backup.devices, seed, self.product)?;
         nib.set_pan_id(backup.pan_id);
         nib.set_channel_list(mask_from_channels(&channels));
         nib.set_logical_channel(channels[0]);
@@ -86,6 +96,7 @@ impl Manager<'_> {
             };
             write_sec_material(self.znp, self.product, index, &entry).await?;
         }
+        tables.write(self.znp, self.product, alignment).await?;
         let mut ieee = backup.coordinator_ieee;
         ieee.reverse();
         nv::write(self.znp, item::EXTADDR, &ieee).await
@@ -95,72 +106,13 @@ impl Manager<'_> {
 /// The network security material table (frame counters): extended table on Z-Stack 3.x.0,
 /// legacy items on 3.0.x. `(index, raw entry)` of every existing entry.
 pub(super) async fn sec_material_table(znp: &Znp, product: u8) -> Result<Vec<(u16, Vec<u8>)>> {
-    let mut out = vec![];
-    if product == product::ZSTACK_3X0 {
-        for sub in 0..=255u16 {
-            match znp
-                .nv_ex_read(nv::ex::SYSID_ZSTACK, nv::ex::NWK_SEC_MATERIAL_TABLE, sub)
-                .await
-            {
-                Ok(Some(entry)) => out.push((sub, entry)),
-                Ok(None) => break,
-                Err(e) => return Err(e).context("reading the security material table"),
-            }
-        }
+    let entries = if product == product::ZSTACK_3X0 {
+        ex_table(znp, nv::ex::NWK_SEC_MATERIAL_TABLE, "security material").await?
     } else {
-        for i in 0..nv::LEGACY_SEC_MATERIAL_TABLE_SIZE {
-            if let Some(entry) =
-                nv::read(znp, item::LEGACY_NWK_SEC_MATERIAL_TABLE_START + i).await?
-            {
-                out.push((i, entry));
-            }
-        }
-    }
-    Ok(out)
-}
-
-/// herdsman `createBackup` `devices`: the address manager entries of associated or secured
-/// devices (extended table on Z-Stack 3.x.0, one item otherwise).
-async fn address_manager_devices(znp: &Znp, product: u8) -> Result<Vec<BackupDevice>> {
-    let alignment = match nv::read(znp, item::NIB).await? {
-        Some(raw) => Nib::parse(raw)?.alignment(),
-        None => nv::Alignment::Unaligned,
+        let start = item::LEGACY_NWK_SEC_MATERIAL_TABLE_START;
+        legacy_table(znp, start, nv::LEGACY_SEC_MATERIAL_TABLE_SIZE).await?
     };
-    let mut entries: Vec<Vec<u8>> = vec![];
-    if product == product::ZSTACK_3X0 {
-        for sub in 0..=u16::MAX {
-            match znp
-                .nv_ex_read(nv::ex::SYSID_ZSTACK, nv::ex::ADDRMGR, sub)
-                .await
-            {
-                Ok(Some(entry)) => entries.push(entry),
-                Ok(None) => break,
-                Err(e) => return Err(e).context("reading the address manager table"),
-            }
-        }
-    } else if let Some(table) = nv::read(znp, item::ADDRMGR).await? {
-        entries.extend(
-            table
-                .chunks_exact(nv::addr_mgr_entry_len(alignment))
-                .map(<[u8]>::to_vec),
-        );
-    }
-    Ok(backup_devices(&entries, alignment))
-}
-
-/// The devices of the address manager entries `entries`: those of associated or secured
-/// devices, an unknown network address (`NULL_NODE_ID`, `INVALID_NODE_ADDR`) as none.
-fn backup_devices(entries: &[Vec<u8>], alignment: nv::Alignment) -> Vec<BackupDevice> {
-    entries
-        .iter()
-        .filter_map(|e| nv::parse_addr_mgr_entry(e, alignment))
-        .filter(|(user, _, _)| user & (nv::ADDRMGR_USER_ASSOC | nv::ADDRMGR_USER_SECURITY) != 0)
-        .map(|(user, nwk, ieee)| BackupDevice {
-            ieee,
-            nwk: (!matches!(nwk, 0xffff | 0xfffe)).then_some(nwk),
-            is_child: user & nv::ADDRMGR_USER_ASSOC != 0,
-        })
-        .collect()
+    Ok((0..=u16::MAX).zip(entries).collect())
 }
 
 pub(super) async fn write_sec_material(
@@ -188,8 +140,15 @@ pub(super) async fn write_sec_material(
     }
 }
 
-/// herdsman `AdapterBackup.createBackup` (network part).
-pub async fn create_backup(znp: &Znp, product: u8) -> Result<CoordinatorBackup> {
+/// herdsman `AdapterBackup.createBackup`. `in_database` are the devices of `database.db`: a
+/// device with a link key that the old backup at `backup_path` has and the adapter lost (a
+/// Z-Stack bug) is kept.
+pub async fn create_backup(
+    znp: &Znp,
+    product: u8,
+    in_database: &[Ieee],
+    backup_path: &Path,
+) -> Result<CoordinatorBackup> {
     let ieee = device_info(znp).await?.ieee;
     let (key_seq, network_key) = nv::read(znp, item::NWK_ACTIVE_KEY_INFO)
         .await?
@@ -215,6 +174,14 @@ pub async fn create_backup(znp: &Znp, product: u8) -> Result<CoordinatorBackup> 
         .find(|(_, epid)| *epid == extended_pan_id)
         .or_else(|| entries.iter().find(|(_, epid)| *epid == [0xff; 8]))
         .map_or(1250, |(fc, _)| *fc);
+    let tables = DeviceTables::read(znp, product, nib.alignment()).await?;
+    let mut devices = tables.devices(product, tclk_seed.as_ref());
+    match old_backup(backup_path.to_path_buf()).await {
+        Ok(old) => carry_over(&mut devices, &old.devices, in_database),
+        Err(e) => {
+            tracing::debug!("Failed to read old backup, not checking for missing routers: {e:#}");
+        }
+    }
     Ok(CoordinatorBackup {
         pan_id: nib.pan_id(),
         extended_pan_id,
@@ -230,37 +197,61 @@ pub async fn create_backup(znp: &Znp, product: u8) -> Result<CoordinatorBackup> 
             version: Some(product),
             tclk_seed,
         },
-        devices: address_manager_devices(znp, product).await?,
+        devices,
     })
+}
+
+/// herdsman `getStoredBackup` for the check of [`create_backup`]: an error without a backup.
+async fn old_backup(path: PathBuf) -> Result<CoordinatorBackup> {
+    let old = tokio::task::spawn_blocking(move || stored::load_backup(&path)).await?;
+    old?.context("Old backup doesn't exist")
+}
+
+/// herdsman `createBackup`: the devices of the `old` backup that have a link key, are in the
+/// database and are missing from `devices` are added back.
+fn carry_over(devices: &mut Vec<BackupDevice>, old: &[BackupDevice], in_database: &[Ieee]) {
+    let missing: Vec<BackupDevice> = old
+        .iter()
+        .filter(|d| d.link_key.is_some() && in_database.contains(&d.ieee_addr()))
+        .filter(|d| !devices.iter().any(|n| n.ieee == d.ieee))
+        .cloned()
+        .collect();
+    let list: Vec<String> = missing.iter().map(|d| d.ieee_addr().to_string()).collect();
+    tracing::debug!(
+        "Following devices with link key are missing from new backup but present in old backup and database, adding them back: {}",
+        list.join(", ")
+    );
+    devices.extend(missing);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::LinkKey;
 
+    /// herdsman `createBackup`: only a device with a link key that is in the database comes
+    /// back from the old backup, once.
     #[test]
-    fn backup_devices_of_zigbee_herdsman() {
-        // unaligned entries: user, nwk (LE), ieee (LE)
-        let entry = |user: u8, nwk: u16, last: u8| {
-            let mut e = vec![user];
-            e.extend_from_slice(&nwk.to_le_bytes());
-            e.extend_from_slice(&[last, 0, 0, 0, 0x00, 0x4b, 0x12, 0x00]);
-            e
+    fn devices_with_a_link_key_are_kept_from_the_old_backup() {
+        let device = |last: u8, key: bool| BackupDevice {
+            ieee: [0x00, 0x12, 0x4b, 0, 0, 0, 0, last],
+            nwk: None,
+            is_child: false,
+            link_key: key.then_some(LinkKey {
+                key: [last; 16],
+                rx_counter: 0,
+                tx_counter: 0,
+            }),
         };
-        let entries = [
-            entry(nv::ADDRMGR_USER_ASSOC, 0x1234, 1),
-            entry(nv::ADDRMGR_USER_SECURITY, 0xfffe, 2),
-            entry(nv::ADDRMGR_USER_SECURITY, 0xffff, 3),
-            entry(0, 0x4321, 4),
+        let mut devices = vec![device(1, true)];
+        let old = [
+            device(1, true),
+            device(2, true),
+            device(3, false),
+            device(4, true),
         ];
-        let devices = backup_devices(&entries, nv::Alignment::Unaligned);
-        let nwks: Vec<_> = devices
-            .iter()
-            .map(|d| (d.ieee[7], d.nwk, d.is_child))
-            .collect();
-        assert_eq!(
-            nwks,
-            [(1, Some(0x1234), true), (2, None, false), (3, None, false)]
-        );
+        let in_database: Vec<Ieee> = [1, 2, 3].map(|l| device(l, false).ieee_addr()).to_vec();
+        carry_over(&mut devices, &old, &in_database);
+        assert_eq!(devices, [device(1, true), device(2, true)]);
     }
 }

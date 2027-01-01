@@ -89,7 +89,7 @@ impl Adapter for Recorder {
     fn add_install_code(&self, _: Ieee, _: Vec<u8>, _: bool) -> BoxFuture<'_, AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+    fn backup(&self, _: Vec<Ieee>) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
         Box::pin(async { Err(anyhow::anyhow!("no backup").into()) })
     }
     fn default_concurrent(&self) -> u8 {

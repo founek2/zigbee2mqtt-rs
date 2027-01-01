@@ -50,8 +50,9 @@ pub struct CoordinatorBackup {
     /// As the adapter wrote it (see the module documentation).
     pub coordinator_ieee: [u8; 8],
     pub stack: StackBackup,
-    /// The devices the coordinator knows (herdsman `backup.devices`, without link keys): the
-    /// Z-Stack address manager table; empty for EmberZNet, like herdsman (app key requests off).
+    /// The devices the coordinator knows (herdsman `backup.devices`): the Z-Stack address
+    /// manager table with the link keys of the security tables; empty for EmberZNet, like
+    /// herdsman (app key requests off).
     pub devices: Vec<BackupDevice>,
 }
 
@@ -62,6 +63,24 @@ pub struct BackupDevice {
     pub ieee: [u8; 8],
     pub nwk: Option<u16>,
     pub is_child: bool,
+    /// The device's own APS link key, when the coordinator keeps one (a Zigbee 3.0 device).
+    pub link_key: Option<LinkKey>,
+}
+
+/// A device's APS link key and its frame counters (herdsman `linkKey`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkKey {
+    pub key: [u8; 16],
+    pub rx_counter: u32,
+    pub tx_counter: u32,
+}
+
+/// `link_key` of a backup device (herdsman `toUnifiedBackup`).
+#[derive(Serialize, Deserialize)]
+struct UnifiedLinkKey {
+    key: String,
+    rx_counter: u32,
+    tx_counter: u32,
 }
 
 impl BackupDevice {
@@ -70,17 +89,29 @@ impl BackupDevice {
         Ieee(u64::from_be_bytes(self.ieee))
     }
 
-    /// herdsman `toUnifiedBackup` device entry
+    /// herdsman `toUnifiedBackup` device entry (`link_key` left out without one)
     fn unified(&self) -> Json {
-        serde_json::json!({
+        let mut device = serde_json::json!({
             "nwk_address": self.nwk.map(|n| format!("{n:x}")),
             "ieee_address": hex::encode(self.ieee),
             "is_child": self.is_child,
-        })
+        });
+        if let Some(k) = &self.link_key {
+            device["link_key"] = serde_json::json!(UnifiedLinkKey {
+                key: hex::encode(k.key),
+                rx_counter: k.rx_counter,
+                tx_counter: k.tx_counter,
+            });
+        }
+        device
     }
 
-    /// herdsman `fromUnifiedBackup` device entry (link keys are not kept)
+    /// herdsman `fromUnifiedBackup` device entry
     fn from_unified(d: &Json) -> Option<Self> {
+        let link_key = match d.get("link_key").filter(|k| js::truthy(k)) {
+            Some(k) => Some(Self::link_key(k)?),
+            None => None,
+        };
         Some(Self {
             ieee: hex::decode(d["ieee_address"].as_str()?)
                 .ok()?
@@ -90,6 +121,18 @@ impl BackupDevice {
                 .as_str()
                 .and_then(|n| u16::from_str_radix(n, 16).ok()),
             is_child: d["is_child"].as_bool().unwrap_or(true),
+            link_key,
+        })
+    }
+
+    /// A `link_key` that can't be read leaves the device out, as one without an address is:
+    /// restored without its key, the device could no longer talk to the coordinator.
+    fn link_key(k: &Json) -> Option<LinkKey> {
+        let k: UnifiedLinkKey = serde_json::from_value(k.clone()).ok()?;
+        Some(LinkKey {
+            key: hex::decode(&k.key).ok()?.try_into().ok()?,
+            rx_counter: k.rx_counter,
+            tx_counter: k.tx_counter,
         })
     }
 }

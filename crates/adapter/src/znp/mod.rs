@@ -12,7 +12,7 @@ mod send;
 mod startup;
 mod status;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8};
 use std::time::Duration;
 
@@ -52,6 +52,8 @@ pub struct ZnpAdapter {
     inter_pan_registered: AtomicBool,
     info: NetworkInfo,
     start_result: StartResult,
+    /// `coordinator_backup.json`, read again when a backup is made
+    backup_path: PathBuf,
 }
 
 /// How to talk to the NCP while starting.
@@ -173,6 +175,7 @@ impl ZnpAdapter {
                 inter_pan_registered: AtomicBool::new(false),
                 info,
                 start_result,
+                backup_path: backup_path.to_path_buf(),
             },
             events_rx,
         ))
@@ -267,8 +270,11 @@ impl Adapter for ZnpAdapter {
         })
     }
 
-    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
-        crate::boxed(startup::create_backup(&self.znp, self.product))
+    fn backup(&self, in_database: Vec<Ieee>) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+        crate::boxed(async move {
+            let (znp, product) = (&self.znp, self.product);
+            startup::create_backup(znp, product, &in_database, &self.backup_path).await
+        })
     }
 
     /// herdsman z-stack `start`: the transmit power (herdsman sends `SYS_STACK_TUNE` operation 0,

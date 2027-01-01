@@ -354,7 +354,20 @@ the test broker. A Home Assistant test with 300 devices publishes every config.
 
 ### S8. Z-Stack: the backup drops link keys, and a restore doesn't restore the tables
 
-- [ ] not started
+- [x] fix(adapter): a Z-Stack backup keeps the devices' link keys, and a restore writes them back
+
+  `znp/nv/tables.rs` holds herdsman's layouts of the address manager, security manager, APS
+  link key data and TCLK entries (unaligned and aligned); `znp/startup/tables.rs` reads and
+  writes the tables (extended tables on 3.x.0, items on 3.0.x) and ports `createBackup`'s
+  devices (the key of the security manager entry, or derived from the TCLK seed) and
+  `restoreBackup` (tables as large as the new adapter's, a key the seed derives as its shift,
+  any other in the APS key data table, tx counters + 2500, herdsman's "table size
+  insufficient" errors). `BackupDevice.link_key` is read and written as `utils/backup.js`
+  does. `Adapter::backup` takes the database's IEEE addresses (herdsman
+  `getDeviceIeeeAddresses`): a device with a link key that the old backup has and the adapter
+  lost is kept. The simulator has empty device tables on a new stick and after a state reset
+  (`crates/sim/docs/mt.md`). Left as before: items over 492 bytes on 3.0.x (`SYS_OSAL_NV_READ`
+  takes a one-byte offset; herdsman uses the `_EXT` commands).
 
 **Problem.** `BackupDevice` has `ieee`, `nwk`, `is_child` only
 ([backup.rs:57-94](../../crates/adapter/src/backup.rs)); `create_backup`

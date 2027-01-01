@@ -114,8 +114,8 @@ impl Link {
         (self.unkeyed(self.adapter.add_install_code(ieee, key, hashed))).await
     }
 
-    pub(crate) async fn backup(&self) -> Result<CoordinatorBackup> {
-        self.unkeyed(self.adapter.backup()).await
+    pub(crate) async fn backup(&self, in_database: Vec<Ieee>) -> Result<CoordinatorBackup> {
+        self.unkeyed(self.adapter.backup(in_database)).await
     }
 
     /// herdsman `setChannelInterPAN`, see [`Adapter::set_channel_inter_pan`].

@@ -13,6 +13,7 @@ mod commission;
 mod restore;
 mod stored;
 mod strategy;
+mod tables;
 
 use std::path::Path;
 use std::time::Duration;

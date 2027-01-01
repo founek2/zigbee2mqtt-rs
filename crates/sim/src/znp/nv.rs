@@ -15,6 +15,13 @@ pub(super) type ExId = (u8, u16, u16);
 
 const SEC_MATERIAL: ExId = (nv_ex::SYSID_ZSTACK, nv_ex::NWK_SEC_MATERIAL_TABLE, 0);
 
+/// Entries of the device tables of a new stick (Z-Stack builds choose their own; the host reads
+/// the sizes): the address manager, and the security manager, APS link key data and TCLK tables.
+const ADDRESS_ENTRIES: u16 = 16;
+const KEY_ENTRIES: u16 = 8;
+/// An unused security manager entry: no address manager entry (0xfffe).
+const FREE_SEC_MGR: [u8; 5] = [0xfe, 0xff, 0, 0, 0];
+
 /// Where the network information base (`nwkIB_t`) keeps what the simulator knows. The compiler
 /// for the CC2652 aligns 16 and 32 bit members to even offsets, the one for the CC2531 doesn't.
 struct NibLayout {
@@ -202,6 +209,39 @@ impl ZnpFront {
         status::SUCCESS
     }
 
+    /// The device tables of a new stick, empty, in the platform's layout (see [`NibLayout`]):
+    /// extended tables in 3.x.0, items in 3.0.x. The host reads and writes them as they are.
+    pub(super) fn empty_device_tables(&mut self) {
+        let aligned = self.product == product::ZSTACK_3X0;
+        let (address, sec_mgr, tclk) = if aligned { (12, 6, 20) } else { (11, 5, 19) };
+        // the security manager table: the count of used entries, then the entries
+        let mut table = vec![0, 0];
+        for _ in 0..KEY_ENTRIES {
+            table.extend(&FREE_SEC_MGR);
+            table.resize(table.len() + sec_mgr - FREE_SEC_MGR.len(), 0);
+        }
+        self.nv.insert(nv::APS_LINK_KEY_TABLE, table);
+        if aligned {
+            let ex = |item, sub| (nv_ex::SYSID_ZSTACK, item, sub);
+            for sub in 0..ADDRESS_ENTRIES {
+                self.nv_ex.insert(ex(nv_ex::ADDRMGR, sub), vec![0; address]);
+            }
+            for sub in 0..KEY_ENTRIES {
+                self.nv_ex
+                    .insert(ex(nv_ex::APS_KEY_DATA_TABLE, sub), vec![0; 24]);
+                self.nv_ex.insert(ex(nv_ex::TCLK_TABLE, sub), vec![0; tclk]);
+            }
+        } else {
+            let entries = usize::from(ADDRESS_ENTRIES) * address;
+            self.nv.insert(nv::ADDRMGR, vec![0; entries]);
+            for i in 0..KEY_ENTRIES {
+                self.nv.insert(nv::APS_LINK_KEY_DATA_START + i, vec![0; 24]);
+                self.nv
+                    .insert(nv::LEGACY_TCLK_TABLE_START + i, vec![0; tclk]);
+            }
+        }
+    }
+
     /// Z-Stack restarts, clearing what the startup option asks for.
     pub(super) fn reset(&mut self, mesh: &mut Mesh) {
         mesh.reset();
@@ -217,6 +257,7 @@ impl ZnpFront {
             self.link_keys.clear();
             self.nv_ex.clear();
             self.nv.remove(&nv::NWK_ALTERN_KEY_INFO);
+            self.empty_device_tables();
         }
         if option & startup_option::CLEAR_CONFIG != 0 {
             for id in [

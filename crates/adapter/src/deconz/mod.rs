@@ -361,7 +361,7 @@ impl Adapter for DeconzAdapter {
         })
     }
 
-    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+    fn backup(&self, _: Vec<Ieee>) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
         crate::boxed(self.create_backup())
     }
 }

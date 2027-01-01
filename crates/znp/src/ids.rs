@@ -220,6 +220,9 @@ pub mod nv {
     pub const NWK_ALTERN_KEY_INFO: u16 = 0x003B;
     /// Use the configured extended PAN id.
     pub const APS_USE_EXT_PANID: u16 = 0x0047;
+    /// The security manager table (`APS_LINK_KEY_TABLE`): which address manager entry uses
+    /// which APS link key data entry.
+    pub const APS_LINK_KEY_TABLE: u16 = 0x004C;
     /// zigbee-herdsman's "has configured" flag for Z-Stack 3: [`CONFIGURED`]
     /// once a network was commissioned. Without it the NV holds no network
     /// to resume, and `ZDO_STARTUP_FROM_APP` forms one.
@@ -242,6 +245,10 @@ pub mod nv {
     pub const ZDO_DIRECT_CB: u16 = 0x008F;
     /// The trust center's link key seed (unique keys are derived from it).
     pub const TCLK_SEED: u16 = 0x0101;
+    /// The trust center link key table (Z-Stack 3.0.x), first entry (of at most 239).
+    pub const LEGACY_TCLK_TABLE_START: u16 = 0x0111;
+    /// The APS link key data table (Z-Stack 3.0.x), first entry (of at most 255).
+    pub const APS_LINK_KEY_DATA_START: u16 = 0x0201;
 }
 
 /// Extended NV tables (Z-Stack 3.x.0), system id 1.
@@ -252,6 +259,10 @@ pub mod nv_ex {
     pub const NWK_SEC_MATERIAL_TABLE: u16 = 0x0007;
     /// `ZCD_NV_EX_ADDRMGR`: the address manager table, one entry per sub id.
     pub const ADDRMGR: u16 = 0x0001;
+    /// The trust center link key table.
+    pub const TCLK_TABLE: u16 = 0x0004;
+    /// `ZCD_NV_EX_APS_KEY_DATA_TABLE`: the APS link key data table.
+    pub const APS_KEY_DATA_TABLE: u16 = 0x0006;
 }
 
 /// Start-up option bits.

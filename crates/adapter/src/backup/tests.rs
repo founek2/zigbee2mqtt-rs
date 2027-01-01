@@ -95,13 +95,18 @@ fn zstack_backup_roundtrips_and_is_refused_by_ember() {
         [0x00, 0x12, 0x4b, 0x00, 0x12, 0x34, 0x56, 0x78]
     );
     assert_eq!(b.network_key_frame_counter, 4321);
-    // devices without their link keys
+    // devices with their link keys
     assert_eq!(
         b.devices,
         [BackupDevice {
             ieee: [0x00, 0x12, 0x4b, 0x00, 0x22, 0x22, 0x22, 0x22],
             nwk: Some(0x5678),
             is_child: true,
+            link_key: Some(LinkKey {
+                key: std::array::from_fn(|i| u8::try_from(i).unwrap()),
+                rx_counter: 0,
+                tx_counter: 0,
+            }),
         }]
     );
     assert_eq!(b.devices[0].ieee_addr().to_string(), "0x00124b0022222222");
@@ -112,6 +117,17 @@ fn zstack_backup_roundtrips_and_is_refused_by_ember() {
     );
     b.file(&path).unwrap().write().unwrap();
     assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
+    // herdsman's shape of the key, and none without one
+    let written: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(
+        written["devices"][0]["link_key"],
+        serde_json::json!({"key": "000102030405060708090a0b0c0d0e0f", "rx_counter": 0, "tx_counter": 0})
+    );
+    let mut keyless = b.clone();
+    keyless.devices[0].link_key = None;
+    keyless.file(&path).unwrap().write().unwrap();
+    let written: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(written["devices"][0].get("link_key").is_none());
     std::fs::remove_dir_all(&dir).ok();
 }
 

@@ -22,7 +22,8 @@ impl Zigbee {
             return;
         };
         let path = self.backup_file();
-        let written = match link.backup().await.and_then(|b| b.file(&path)) {
+        let backup = link.backup(self.ieees_in_database()).await;
+        let written = match backup.and_then(|b| b.file(&path)) {
             Ok(file) => file.write_async().await.map_err(anyhow::Error::from),
             Err(e) => Err(e),
         };
@@ -32,10 +33,15 @@ impl Zigbee {
         }
     }
 
+    /// herdsman `getDeviceIeeeAddresses`: every device of the database.
+    fn ieees_in_database(&self) -> Vec<Ieee> {
+        self.devices().iter().map(|d| d.ieee_addr).collect()
+    }
+
     /// herdsman `coordinatorCheck()`: the routers of the database the coordinator doesn't know
     /// (missing from its backup), as `(IEEE address, friendly name)`.
     pub async fn coordinator_check(&self) -> CoreResult<Vec<(Ieee, String)>> {
-        let backup = self.link()?.backup().await?;
+        let backup = self.link()?.backup(self.ieees_in_database()).await?;
         let known: HashSet<Ieee> = backup
             .devices
             .iter()

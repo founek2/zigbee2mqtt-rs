@@ -250,8 +250,10 @@ pub trait Adapter: Send + Sync {
         hashed: bool,
     ) -> BoxFuture<'_, AdapterResult<()>>;
 
-    /// Reads the network state for `coordinator_backup.json`.
-    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>>;
+    /// Reads the network state for `coordinator_backup.json`. `in_database` are the devices of
+    /// `database.db` (herdsman `getDeviceIeeeAddresses`): Z-Stack keeps those of the old backup
+    /// that have a link key and that the adapter lost.
+    fn backup(&self, in_database: Vec<Ieee>) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>>;
 
     /// Requests running at once without `advanced.adapter_concurrent` (zigbee-herdsman's
     /// adapter queue default: 16 on EmberZNet). The core's request queue reads it.

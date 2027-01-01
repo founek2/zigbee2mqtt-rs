@@ -57,10 +57,6 @@ Devices behave as with zigbee-herdsman-converters 26.139.0.
 * **All:** connecting to a `tcp://` port gives up after 10 seconds (zigbee-herdsman waits as long as the
   system does, about two minutes), and a connection whose data stays unacknowledged for 20 seconds counts as
   lost, so the program stops and its supervisor restarts it.
-* **All:** per-device link keys aren't in the backup. zigbee-herdsman leaves them out for EmberZNet too, but
-  writes and restores them for Z-Stack. A `coordinator_backup.json` written by zigbee2mqtt loses them with the
-  first backup zigbee2mqtt-rs writes (keep a copy if you may go back), and a Z-Stack network restored onto
-  another stick comes without them and without the coordinator's list of children.
 :::
 
 How to set up each one: [Coordinators](../guide/coordinators.md).

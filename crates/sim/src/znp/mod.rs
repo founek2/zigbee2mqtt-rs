@@ -33,7 +33,7 @@ pub(crate) struct ZnpFront {
 
 impl ZnpFront {
     pub fn new(product: u8) -> ZnpFront {
-        ZnpFront {
+        let mut front = ZnpFront {
             product,
             nv: HashMap::new(),
             nv_ex: HashMap::new(),
@@ -43,7 +43,9 @@ impl ZnpFront {
             state: state::HOLD,
             require_key_exchange: false,
             link_keys: BTreeMap::new(),
-        }
+        };
+        front.empty_device_tables();
+        front
     }
 
     /// The answer to a frame of the host.
