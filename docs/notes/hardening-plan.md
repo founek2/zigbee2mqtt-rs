@@ -1143,7 +1143,10 @@ logged and the publish isn't forced. Apply the note's fix and close the note.
 
 ### F15. OTA: Lumi file version and one device quirk
 
-- [ ] not started
+- [x] fix(app): OTA checks use the Lumi file version, and write the scenes group of PP-WHT-US
+
+  `crates/app/src/ota/quirks.rs`; the write comes where herdsman's `checkOta` makes it (before
+  Image Notify for a check, before the index lookup otherwise).
 
 **Problem.** `check_current` ([ota/mod.rs:305-347](../../crates/app/src/ota/mod.rs)) uses the
 file version the device reports. herdsman takes `meta.lumiFileVersion` instead for

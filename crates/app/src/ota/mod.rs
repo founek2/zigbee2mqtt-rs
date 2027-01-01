@@ -20,6 +20,7 @@
 
 mod image;
 mod index;
+mod quirks;
 mod request;
 mod server;
 mod session;
@@ -309,6 +310,26 @@ impl Worker {
         dev: &DeviceRecord,
         extra: &OtaExtraMetas,
     ) -> Result<Check> {
+        self.before_check(dev).await?;
+        self.lookup(source, current, dev, extra).await
+    }
+
+    /// The write `checkOta` starts with for some devices ([`quirks::before_check`]).
+    async fn before_check(&self, dev: &DeviceRecord) -> Result<()> {
+        match quirks::before_check(dev) {
+            Some(action) => self.cx.execute(dev.ieee_addr, &action).await,
+            None => Ok(()),
+        }
+    }
+
+    /// `checkOta` after its first write and Image Notify: the index's image for `current`.
+    async fn lookup(
+        &self,
+        source: &Source,
+        current: &Current,
+        dev: &DeviceRecord,
+        extra: &OtaExtraMetas,
+    ) -> Result<Check> {
         tracing::debug!(
             "Checking OTA {} {} image availability, current={current:?}",
             dev.ieee_addr,
@@ -324,6 +345,7 @@ impl Worker {
             .ota
             .zigbee_ota_override_index_location
             .clone();
+        let current = &quirks::current_version(dev, current);
         let images = index::get_index(&self.data_dir, override_index.as_deref(), source).await?;
         let Some(meta) = find_image(&images, current, dev, extra).cloned() else {
             return Ok(Check {
@@ -410,6 +432,7 @@ impl Worker {
             .and_then(|d| d.ota.clone())
             .unwrap_or_default();
         let endpoint = ota_endpoint(&dev)?;
+        self.before_check(&dev).await?;
         let (current, query) = self.notify(&dev, endpoint, session).await?;
         self.send(
             &dev,
@@ -420,7 +443,7 @@ impl Worker {
             None,
         )
         .await?;
-        self.check_current(source, &current, &dev, &extra).await
+        self.lookup(source, &current, &dev, &extra).await
     }
 
     /// Downloads / reads and validates an image.
