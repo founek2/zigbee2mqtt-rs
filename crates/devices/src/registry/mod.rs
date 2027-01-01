@@ -117,8 +117,10 @@ impl Registry {
     /// model match; then a white label with a matching fingerprint replaces model / vendor /
     /// description. Only the matched definition's script is compiled.
     pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        // a device without a modelID gets the fingerprints without one, as in herdsman
-        let model_id = dev.model_id.as_deref().unwrap_or(NO_MODEL_ID);
+        // a device without a modelID gets the fingerprints without one, as in herdsman; an empty
+        // one is none (`zigbeeModel ? .. : "null"`, `if (device.modelID)`)
+        let given = dev.model_id.as_deref().filter(|m| !m.is_empty());
+        let model_id = given.unwrap_or(NO_MODEL_ID);
         let candidates = self.candidates(model_id);
         if candidates.is_empty() {
             return None;
@@ -135,7 +137,7 @@ impl Registry {
                 }
             }
             best.map(|(_, i)| i).or_else(|| {
-                dev.model_id.as_ref()?;
+                given?;
                 candidates
                     .iter()
                     .copied()
@@ -400,6 +402,9 @@ impl Registry {
                 }
             }
         }
+        if def.to_zigbee.get(index).is_some_and(|t| t.meta_options) {
+            result.actions = with_request_timeout(result.actions, set);
+        }
         Ok(result)
     }
 
@@ -448,8 +453,40 @@ impl Registry {
             Some(GetImpl::Script(s)) => Ok(script::call_get(&self.engine, s, key, set)?),
             None => Err(ConvertError::NoConvert(Verb::Get)),
         };
-        tz_contained(convert)
+        let actions = tz_contained(convert)?;
+        Ok(
+            match def.to_zigbee.get(index).is_some_and(|t| t.meta_options) {
+                true => with_request_timeout(actions, set),
+                false => actions,
+            },
+        )
     }
+}
+
+/// The definition's `meta.timeout` on the ZCL requests of a converter calling herdsman's
+/// `utils.getOptions` ([`ToZigbee::meta_options`]) that give none themselves (the options of a
+/// `write` request win, herdsman's `Object.assign(options, value.options)`).
+fn with_request_timeout(actions: Vec<Action>, set: &SetMeta) -> Vec<Action> {
+    let Some(timeout) = set.request_timeout() else {
+        return actions;
+    };
+    let options = |mut options: crate::ZclOptions| {
+        options.timeout_ms.get_or_insert(timeout);
+        options
+    };
+    (actions.into_iter())
+        .map(|a| match a {
+            Action::Zcl(action) => Action::WithOptions {
+                options: options(crate::ZclOptions::default()),
+                action: Box::new(action),
+            },
+            Action::WithOptions { options: o, action } => Action::WithOptions {
+                options: options(o),
+                action,
+            },
+            other => other,
+        })
+        .collect()
 }
 
 /// A fromZigbee converter's result; a panic is logged as zigbee2mqtt logs a converter's

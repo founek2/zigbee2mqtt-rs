@@ -217,6 +217,17 @@ impl<'a> SetMeta<'a> {
         }
     }
 
+    /// `utils.getOptions(meta.mapped, entity).timeout`: of a group, the last member's with one
+    /// (`getMetaValues` lets each definition overwrite it).
+    pub fn request_timeout(&self) -> Option<u32> {
+        match self.target {
+            ConvertTarget::Group(group) => {
+                group.members.iter().rev().find_map(|m| m.flags.timeout_ms)
+            }
+            ConvertTarget::Endpoint(_) => self.meta.flags.timeout_ms,
+        }
+    }
+
     /// herdsman `entity.ID` of a request to an endpoint: the target endpoint, else the one
     /// `endpoint_name` names, else the device's first.
     pub fn endpoint_id(&self) -> u8 {

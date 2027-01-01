@@ -95,7 +95,7 @@ device(#{
                 } }],
         }),
         thermostat::wiser_smart_setpoint_command(),
-        // fzLocal.cctfr6400_ignore_thermostat_read: the reads answered from the cache
+        thermostat::fz_ignore_thermostat_read(),
     ],
     to_zigbee: [
         #{ key: ["local_temperature_calibration"],

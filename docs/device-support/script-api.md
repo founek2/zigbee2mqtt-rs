@@ -105,13 +105,16 @@ Your own are maps with a closure.
 ```
 
 * `msg`: `cluster`, `type`, `endpoint`, `endpoint_name`, `data` (attributes by name, unknown ones by their ID as a
-  string), `linkquality`. An attribute whose value means "invalid" (such as 0x8000 from a temperature sensor without
+  string), `linkquality`. The types are zigbee-herdsman's: `attributeReport`, `readResponse`, `write` and `read`
+  (the device writes or reads attributes of the coordinator; a read's `data` has the names it asks for, each `()`),
+  `command<Name>` and `raw`. An attribute whose value means "invalid" (such as 0x8000 from a temperature sensor without
   its probe) is the float `NaN`, as zigbee-herdsman gives it to zigbee2mqtt's converters: arithmetic with it gives
   `NaN`, comparisons are false, and a `NaN` property is published as `null`.
 * `meta`: `state` (current state), `options` (device options), `device` (`ieee_address`, `model_id`,
   `manufacturer_name`, `sw_build_id`, ...).
 
-**To Zigbee:** handles keys of `/set` and `/get`. `convert_set` returns the actions to send and the state to
+**To Zigbee:** handles keys of `/set` and `/get` (a map without `key` handles every key the converters before it
+don't). `convert_set` returns the actions to send and the state to
 publish; `convert_get` returns actions.
 
 ```rhai

@@ -21,6 +21,8 @@ device(#{
     vendor: "Woox",
     description: "Smart smoke alarm",
     disable_default_response: true,
+    // herdsman meta.timeout: requests of the generic write / command / reset wait 30 s
+    timeout: 30000,
 
     exposes: [
         e::battery_low(),

@@ -385,3 +385,37 @@ fn control4_vibrant_brightness_scale() {
         json!({"brightness": 127})
     );
 }
+
+/// `utils.getTransition`: `utils.toNumber` (`parseFloat`) of the transition, times 10, written
+/// with Node's `writeUInt16LE` (a fraction is cut off, a time out of range is its `RangeError`).
+#[test]
+fn transitions_are_read_like_herdsman() {
+    let reg = registry();
+    let def = reg
+        .find(Some("Undercabinet TW Z3"), None)
+        .expect("4058075173989");
+    let dev = device("Undercabinet TW Z3");
+    let set = |transition: Json| {
+        let message = json!({"brightness": 100, "transition": transition});
+        set_with(&reg, &def, &dev, json!({}), message, "brightness")
+    };
+    let time = |transition: Json| {
+        let r = set(transition).unwrap();
+        let (cluster, _, p) = command_of(&r.actions[0]);
+        assert_eq!(cluster, "genLevelCtrl");
+        transtime(p, 1)
+    };
+    assert_eq!(time(json!("1.5s")), 15);
+    assert_eq!(time(json!(1.55)), 15);
+    assert_eq!(time(json!("2")), 20);
+    let error = |transition: Json| format!("{:#}", set(transition).unwrap_err());
+    assert_eq!(
+        error(json!("fast")),
+        "'transition' is not a number, got string (fast)"
+    );
+    assert!(
+        error(json!(7000)).contains("It must be >= 0 and <= 65535. Received 70000"),
+        "{}",
+        error(json!(7000))
+    );
+}

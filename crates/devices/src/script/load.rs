@@ -182,17 +182,16 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         let Some(map) = item.try_cast::<Map>() else {
             bail!("to_zigbee entries must be tz::* or maps")
         };
+        let keys = (map.get("key").or_else(|| map.get("keys"))).filter(|k| !k.is_unit());
         to_zigbee.push(ToZigbee {
-            keys: map
-                .get("key")
-                .or_else(|| map.get("keys"))
-                .map(strings)
-                .unwrap_or_default(),
+            any_key: keys.is_none(),
+            keys: keys.map(strings).unwrap_or_default(),
             options: cast_all(get_array(&map, "options"), "Expose")?,
             set: script_fn(map.get("convert_set"), script).map(SetImpl::Script),
             get: script_fn(map.get("convert_get"), script).map(GetImpl::Script),
             endpoints: map.get("endpoints").map(strings),
             endpoint_keys: false,
+            meta_options: false,
         });
     }
 
@@ -280,6 +279,10 @@ fn definition_flags(m: &Map) -> crate::DefinitionFlags {
         publish_duplicate_transaction: flag(m, "publish_duplicate_transaction", false),
         disable_action_group: flag(m, "disable_action_group", false),
         pin_code_count: opt_u16(m, "pin_code_count"),
+        timeout_ms: m
+            .get("timeout")
+            .and_then(|v| v.as_int().ok())
+            .and_then(|v| u32::try_from(v).ok()),
         separate_white: flag(m, "separate_white", false),
         tuya_color_temp_in_mireds: flag(m, "tuya_color_temp_in_mireds", false),
     }

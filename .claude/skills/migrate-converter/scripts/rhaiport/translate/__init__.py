@@ -185,6 +185,8 @@ def _render(d, meta, meta_gap, options, exposes_closure, fz, tz, exts, cfg) -> s
         L.append("    omit_optional_level_and_color_params: true,")
     if meta.pin_code_count is not None:
         L.append(f"    pin_code_count: {meta.pin_code_count},")
+    if meta.timeout is not None:
+        L.append(f"    timeout: {meta.timeout},")
     if meta.enhanced_hue:
         L.append(f"    supports_enhanced_hue: {meta.enhanced_hue if isinstance(meta.enhanced_hue, str) else 'true'},")
     if _bool(meta.raw, "publishDuplicateTransaction"):

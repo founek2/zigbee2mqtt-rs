@@ -6,6 +6,8 @@ device(#{
     model: "T000R_ZG",
     vendor: "HZC Electric",
     description: "Thermostat",
+    // herdsman meta.timeout: requests of the generic write / command / reset wait 30 s
+    timeout: 30000,
 
     extend: [
         custom_cluster("hzcWindow", 57344, #{ "windowCheck": #{ id: 0, type: 16, write: true }, "windowStatus": #{ id: 1, type: 16 } }),

@@ -21,7 +21,7 @@ pub use tz::{
 pub(crate) use tz::{color_set, effect_set, onoff_brightness_set};
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use crate::DefinitionFlags;
@@ -37,6 +37,8 @@ use crate::{
 use fz::fz_brightness;
 pub(crate) use fz::fz_color_colortemp;
 use model::database::DeviceRecord;
+use protocol::js::buffer::{Endian, IntFormat, checked_int};
+use protocol::js::number_json;
 use protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use tz::ignore;
 pub(crate) use tz::{
@@ -96,19 +98,18 @@ fn memory<T>(meta: &Meta, f: impl FnOnce(&mut Memory) -> T) -> T {
     meta.store.with(meta.device.ieee_addr, "light", f)
 }
 
-/// `utils.getTransition` (`time` in 1/10 s).
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
-)]
+/// `utils.getTransition` (`time` in 1/10 s): `utils.toNumber` of the message's or the options'
+/// `transition` (`parseFloat`, so `"1.5s"` is 1.5), times 10. herdsman writes the time into the
+/// frame with Node's `writeUInt16LE`: a fraction is cut off, a value out of range is its
+/// `RangeError`.
 pub(crate) fn transition(set: &SetMeta) -> Result<(u16, bool)> {
-    let num = |v: &Json, what: &str| -> Result<f64> {
-        v.as_f64()
-            .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
-            .ok_or_else(|| anyhow!("{what} must be a number, got {v}"))
+    let time = |v: &Json| -> Result<u16> {
+        let tenths = crate::utils::to_number(v, Some("transition"))? * 10.0;
+        let format = IntFormat::unsigned(2, Endian::Little);
+        Ok(u16::try_from(checked_int(&number_json(tenths), format)?)?)
     };
     if let Some(t) = set.message.defined("transition") {
-        return Ok(((num(t, "transition")? * 10.0) as u16, true));
+        return Ok((time(t)?, true));
     }
     if let Some(t) = set
         .meta
@@ -116,7 +117,7 @@ pub(crate) fn transition(set: &SetMeta) -> Result<(u16, bool)> {
         .get("transition")
         .filter(|v| !v.is_null() && v.as_str() != Some(""))
     {
-        return Ok(((num(t, "transition")? * 10.0) as u16, true));
+        return Ok((time(t)?, true));
     }
     Ok((0, false))
 }

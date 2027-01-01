@@ -549,3 +549,28 @@ async fn livolo_frames_are_raw_messages() {
         (&json!("ON"), &json!("ON"))
     );
 }
+
+/// zigbee-herdsman answers a device's read request and emits it as a `read` message too
+/// (`Controller.onZclPayload`), so the device was seen.
+#[tokio::test(start_paused = true)]
+async fn a_read_request_is_a_read_message() {
+    let (c, host) = core();
+    let from = super::Source {
+        nwk: 59453,
+        endpoint: 1,
+        lqi: 90,
+        group: 0,
+        broadcast: false,
+    };
+    // global, client to server; read genTime localTime (0x0007) and 0x7777
+    c.handle_zcl(from, 0x000a, &[0x00, 0x07, 0x00, 0x07, 0x00, 0x77, 0x77]);
+    settle().await;
+    assert!(c.device(IEEE).unwrap().last_seen.is_some());
+    let events = host.take_events();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, crate::CoreEvent::DeviceSeen { ieee } if *ieee == IEEE)),
+        "{events:?}"
+    );
+}

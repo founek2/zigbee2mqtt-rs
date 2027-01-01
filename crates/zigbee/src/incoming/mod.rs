@@ -180,11 +180,6 @@ impl Zigbee {
         let manuf = h.manufacturer_code;
         let cluster_name = clusters.cluster_name(cluster);
         let malformed = malformed_global(&h, &frame.payload);
-        // a read request of the device: answered like zigbee-herdsman does
-        if is_global(&h) && h.command == cmd::READ && !h.server_to_client && !malformed {
-            self.answer_read_request(sender, endpoint, cluster, frame, def.as_deref());
-            return;
-        }
         let (msg_type, msg_data): (MessageType, Payload) = if h.reserved_frame_type || malformed {
             // zigbee-herdsman can't parse it (Livolo's frames): a `raw` message
             (MessageType::Raw, Payload::new())
@@ -214,6 +209,19 @@ impl Zigbee {
                 ),
                 // the device writes attributes of the coordinator (zigbee-herdsman's `write`
                 // message; write records are laid out like report records)
+                // a read request of the device: answered like zigbee-herdsman does, then a
+                // `read` message (`ZclFrameConverter.attributeList`)
+                cmd::READ => {
+                    if !h.server_to_client {
+                        self.answer_read_request(sender, endpoint, cluster, frame, def.as_deref());
+                    }
+                    let names = (frame.payload.as_chunks::<2>().0.iter())
+                        .map(|id| clusters.attribute_name(cluster, u16::from_le_bytes(*id), manuf));
+                    (
+                        MessageType::Read,
+                        names.map(|n| (n, serde_json::Value::Null)).collect(),
+                    )
+                }
                 cmd::WRITE => (
                     MessageType::Write,
                     clusters.named_data(cluster, manuf, zcl::parse_report(&frame.payload), ignored),

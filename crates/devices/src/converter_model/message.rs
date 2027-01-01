@@ -20,6 +20,11 @@ pub enum MessageType {
     /// `write`: the device writes attributes of the coordinator (scene buttons of Müller Licht /
     /// Paulmann remotes); the data are the written attributes, as in a report.
     Write,
+    /// `read`: the device reads attributes of the coordinator, after zigbee-herdsman answered
+    /// it. herdsman's data is the list of attribute names (the ID of an unknown one); here
+    /// they are the keys of `data`, with `null` values (`"localTime" in msg.data` works as on
+    /// the array, an index doesn't).
+    Read,
 }
 
 impl MessageType {
@@ -56,6 +61,7 @@ impl std::fmt::Display for MessageType {
             Self::ReadResponse => f.write_str("readResponse"),
             Self::Command(name) => write!(f, "command{}", model::util::capitalize(name)),
             Self::Raw => f.write_str("raw"),
+            Self::Read => f.write_str("read"),
             Self::Write => f.write_str("write"),
         }
     }
@@ -63,7 +69,9 @@ impl std::fmt::Display for MessageType {
 
 /// Error for a string that is not a herdsman message type.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("invalid message type '{0}' (attributeReport, readResponse, raw, write or command<Name>)")]
+#[error(
+    "invalid message type '{0}' (attributeReport, readResponse, raw, write, read or command<Name>)"
+)]
 pub struct InvalidMessageType(String);
 
 impl std::str::FromStr for MessageType {
@@ -75,6 +83,7 @@ impl std::str::FromStr for MessageType {
             "readResponse" => Ok(Self::ReadResponse),
             "raw" => Ok(Self::Raw),
             "write" => Ok(Self::Write),
+            "read" => Ok(Self::Read),
             _ => match s.strip_prefix("command") {
                 Some(name) if !name.is_empty() => {
                     let mut c = name.chars();

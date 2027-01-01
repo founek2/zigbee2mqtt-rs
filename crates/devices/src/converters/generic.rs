@@ -9,6 +9,7 @@ use serde_json::{Map, Value as Json};
 use crate::utils::assert_object;
 use crate::{
     Action, CommandKey, Fields, Meta, Payload, SetResult, ToZigbee, ZclAction, ZclCommand,
+    ZclOptions,
 };
 use protocol::zcl::specific::gen_basic;
 use protocol::zcl::{Clusters, status_name};
@@ -21,9 +22,10 @@ pub fn generic_to_zigbee() -> Vec<ToZigbee> {
     let mut converters = super::scenes::scene_to_zigbee();
     converters.extend([
         set_only("read", read),
-        set_only("write", write),
-        set_only("command", command),
-        set_only("reset", factory_reset),
+        // these three send with `utils.getOptions(meta.mapped, entity)`
+        set_only("write", write).with_meta_options(),
+        set_only("command", command).with_meta_options(),
+        set_only("reset", factory_reset).with_meta_options(),
         set_only("zclcommand", zcl_command),
     ]);
     converters
@@ -63,11 +65,12 @@ fn cluster_key(value: &Json) -> Result<String> {
 }
 
 /// The herdsman request options a converter takes from the message (`options`):
-/// `manufacturerCode`, `disableResponse` and `disableDefaultResponse`.
+/// `manufacturerCode`, `disableResponse`, `disableDefaultResponse` and `timeout`.
 struct Options {
     manufacturer_code: Option<u16>,
     disable_response: bool,
     disable_default_response: bool,
+    timeout_ms: Option<u32>,
 }
 
 impl Options {
@@ -84,14 +87,27 @@ impl Options {
             disable_default_response: get("disableDefaultResponse")
                 .and_then(Json::as_bool)
                 .unwrap_or(false),
+            timeout_ms: get("timeout")
+                .and_then(Json::as_u64)
+                .and_then(|t| u32::try_from(t).ok()),
         }
     }
 
-    fn apply(&self, action: ZclAction) -> ZclAction {
-        action
+    fn apply(&self, action: ZclAction) -> Action {
+        let action = action
             .manufacturer(self.manufacturer_code)
             .disable_response(self.disable_response)
-            .disable_default_response(self.disable_default_response)
+            .disable_default_response(self.disable_default_response);
+        match self.timeout_ms {
+            Some(timeout_ms) => Action::WithOptions {
+                options: ZclOptions {
+                    timeout_ms: Some(timeout_ms),
+                    ..ZclOptions::default()
+                },
+                action: Box::new(action),
+            },
+            None => action.into(),
+        }
     }
 }
 
@@ -143,8 +159,9 @@ fn write(value: &Json, _: &Meta) -> Result<Vec<Action>> {
             }
         })
         .collect::<Result<Vec<_>>>()?;
-    let write = Options::of(value).apply(ZclAction::write(cluster, attributes));
-    Ok(vec![write.into()])
+    Ok(vec![
+        Options::of(value).apply(ZclAction::write(cluster, attributes)),
+    ])
 }
 
 /// A cluster specific command with its parameters from `payload`, encoded when it is sent (the
@@ -166,7 +183,7 @@ fn specific_command(value: &Json, options: &Options) -> Result<Action> {
         Some(p) => assert_object(p, Some("payload"))?.clone(),
     };
     let command = ZclAction::Command(ZclCommand::named(cluster, command, params));
-    Ok(options.apply(command).into())
+    Ok(options.apply(command))
 }
 
 /// `tz.command`: `{cluster, command, payload?}`; the message's `options` are not used.
@@ -175,6 +192,7 @@ fn command(value: &Json, _: &Meta) -> Result<Vec<Action>> {
         manufacturer_code: None,
         disable_response: false,
         disable_default_response: false,
+        timeout_ms: None,
     };
     Ok(vec![specific_command(value, &options)?])
 }

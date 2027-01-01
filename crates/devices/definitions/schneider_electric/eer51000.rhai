@@ -18,7 +18,7 @@ device(#{
     from_zigbee: [
         fz::battery(#{ voltage_to_percentage: #{ min: 3000, max: 4200 } }),
         fz::hvac_user_interface(),
-        // fzLocal.cctfr6400_ignore_thermostat_read: the reads answered from the cache
+        thermostat::fz_ignore_thermostat_read(),
         thermostat::wiser_smart_setpoint_command(),
         thermostat::fz_temperature(),
     ],

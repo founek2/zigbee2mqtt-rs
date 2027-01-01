@@ -104,6 +104,7 @@ class DefinitionMeta:
     omit_optional: bool | None = None
     enhanced_hue: bool | str | None = None
     pin_code_count: int | None = None
+    timeout: int | None = None
     weekly: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -122,8 +123,9 @@ class DefinitionMeta:
         if thermostat is not None and set(thermostat) - {"dontMapPIHeatingDemand", *WEEKLY}:
             raise Unsupported(f"meta thermostat {sorted(thermostat)}")
         m.weekly = {WEEKLY[k]: v for k, v in (thermostat or {}).items() if k in WEEKLY}
-        # meta.timeout is read by utils.getOptions, which no legacy converter calls
-        if "timeout" in meta and not all(t.startswith("legacy.") for t in d["to_zigbee"]):
+        # meta.timeout, read by utils.getOptions: the script's `timeout`
+        m.timeout = meta.get("timeout")
+        if m.timeout is not None and not isinstance(m.timeout, int):
             raise Unsupported("meta timeout")
         m.dont_map_pi_heating_demand = bool((thermostat or {}).get("dontMapPIHeatingDemand"))
         if any(not isinstance(v, bool) for v in m.cover.values()):

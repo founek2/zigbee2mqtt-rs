@@ -367,3 +367,65 @@ fn busch_jaeger_rows_and_relay() {
     assert_eq!(properties(Some(&relay)), ["light", "action"]);
     assert_eq!(properties(None), ["light", "action"]);
 }
+
+/// herdsman's `read` message (a device reads attributes of the coordinator) reaches a converter
+/// of that type, with the attribute names; a toZigbee converter without `key` takes every key
+/// (zigbee2mqtt `publish.ts`: `!c.key || c.key.includes(key)`) that no converter before it takes.
+#[test]
+fn read_messages_and_converters_without_key() {
+    let script = r#"
+device(#{
+    zigbee_model: ["RD1"], model: "RD1", vendor: "Acme", description: "Test",
+    from_zigbee: [#{ cluster: "genTime", types: ["read"],
+        convert: |msg, meta| #{ local_time_read: "localTime" in msg.data, type: msg.type } }],
+    to_zigbee: [
+        #{ key: ["a"], convert_set: |key, value, meta| #{ state: #{ a: value } } },
+        #{ convert_set: |key, value, meta| #{ state: #{ any: key } } },
+    ],
+    exposes: [],
+});
+"#;
+    let dir = scripts_dir("read-any-key", &[("acme/rd1.rhai", script)]);
+    let reg = Registry::load_dir(&dir).unwrap();
+    let dev = device("RD1");
+    let def = reg.find_device(&dev).unwrap();
+    let read = msg("genTime", "read", json!({"localTime": null}));
+    assert_eq!(
+        convert(&reg, &def, &dev, read),
+        json!({"local_time_read": true, "type": "read"})
+    );
+    // after herdsman's generic converters (`read`, `write`, the scenes, ..), which come first
+    let own = def.to_zigbee.len() - 2;
+    assert_eq!(reg.find_converter(&def, "a"), Some(own));
+    assert_eq!(reg.find_converter(&def, "b"), Some(own + 1));
+    assert_eq!(reg.find_converter(&def, "read"), Some(6));
+    let set = set_with(&reg, &def, &dev, json!({}), json!({"b": 1}), "b").unwrap();
+    assert_eq!(Json::Object(set.state), json!({"any": "b"}));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// herdsman `utils.getOptions(meta.mapped, entity)`: the definition's `meta.timeout` (T000R_ZG:
+/// 30 s) goes with the requests of the converters that call it (the generic `write`), not with
+/// the others (`tz.thermostat_occupied_heating_setpoint`); a `write`'s own options win.
+#[test]
+fn the_definition_timeout_goes_with_its_requests() {
+    let reg = registry();
+    let dev = device("T000R_ZG");
+    let def = model(&reg, "T000R_ZG");
+    let timeout = |message: Json, key: &str| {
+        let set = set_with(&reg, &def, &dev, json!({}), message, key).unwrap();
+        match set.actions.as_slice() {
+            [Action::WithOptions { options, .. }] => options.timeout_ms,
+            [Action::Zcl(_)] => None,
+            other => panic!("{other:?}"),
+        }
+    };
+    let write = |options: Json| json!({"write": {"cluster": "hvacThermostat", "payload": {"occupiedHeatingSetpoint": 2100}, "options": options}});
+    assert_eq!(timeout(write(json!(null)), "write"), Some(30_000));
+    assert_eq!(
+        timeout(write(json!({"timeout": 5000})), "write"),
+        Some(5_000)
+    );
+    let setpoint = json!({"occupied_heating_setpoint": 21});
+    assert_eq!(timeout(setpoint, "occupied_heating_setpoint"), None);
+}

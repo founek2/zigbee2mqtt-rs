@@ -169,20 +169,37 @@ pub struct ToZigbee {
     /// endpoint's name (`state` for `l1` with `state_l1`). herdsman's `tuya.tz.datapoints` has no
     /// `key`, so it takes any.
     pub endpoint_keys: bool,
+    /// herdsman's converter without `key`: it takes every key (`!c.key`). An empty `keys` alone
+    /// takes none, like `key: []`.
+    pub any_key: bool,
+    /// herdsman's converter sends its requests with `utils.getOptions(meta.mapped, entity)`: the
+    /// definition's `meta.timeout` goes with them
+    pub meta_options: bool,
 }
 
 impl ToZigbee {
     /// Whether this is the converter for `key` of a group's message (zigbee2mqtt `publish.ts`:
     /// `c.key.includes(key)`; a group has no endpoint names, so the key is taken as it is, and
     /// the endpoints the converter is limited to don't count).
+    /// The converter's requests take the definition's `meta.timeout` (herdsman's converter calls
+    /// `utils.getOptions(meta.mapped, entity)`).
+    #[must_use]
+    pub fn with_meta_options(self) -> Self {
+        Self {
+            meta_options: true,
+            ..self
+        }
+    }
+
     pub(crate) fn handles_in_group(&self, key: &str) -> bool {
-        self.keys.iter().any(|k| k == key)
+        self.any_key || self.keys.iter().any(|k| k == key)
     }
 
     /// Whether this is the converter for `key`, sent to the endpoint `endpoint_name` when there
     /// is one.
     pub(crate) fn handles(&self, key: &str, endpoint_name: Option<&str>) -> bool {
-        let listed = self.keys.iter().any(|k| k == key)
+        let listed = self.any_key
+            || self.keys.iter().any(|k| k == key)
             || self.endpoint_keys
                 && endpoint_name.is_some_and(|name| {
                     let suffixed = |k: &String| {

@@ -16,6 +16,7 @@ use protocol::zcl::specific::{gen_identify, gen_on_off, ss_ias_wd};
 /// option, else 3 seconds.
 pub fn tz_identify() -> ToZigbee {
     ToZigbee::new(["identify"])
+        .with_meta_options()
         .on_set(|_, value, set| {
             // `value ?? meta.options.identify_timeout ?? 3`
             let time = [Some(value), set.meta.options.get("identify_timeout")]

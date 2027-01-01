@@ -348,6 +348,9 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   A definition's own `onEvent` `deviceAnnounce` actions go to `on_device_announce: [actions]`.
   `meta: {disableDefaultResponse: true}` → `disable_default_response: true` (cluster commands of `/set`
   set the frame bit and don't wait for a default response; writes already do, as in herdsman).
+  `meta: {timeout: 30000}` → `timeout: 30000` (the requests of the converters calling herdsman's
+  `utils.getOptions` wait that long for their response: the generic `write`, `command`, `reset`,
+  and `identify`; a native converter says so with `ToZigbee::with_meta_options`).
   When herdsman's `disableDefaultResponse` or `supportsEnhancedHue` is a function of the device, the
   key takes a device condition: `(entity) => !!entity.getDevice().getEndpoint(12)` →
   `disable_default_response: #{ endpoint: [12] }`, `(entity) =>
@@ -426,8 +429,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `fz_x5h_thermostat()` carries the factory reset timer, like `fz_legacy_cover()`), `hy_thermostat`;
   `moesS_thermostat*` → `tuya::fz/tz_moes_s_thermostat*()` in snake case
   (`moesS_thermostat_boostHeatingCountdownTimeSet` → `tz_moes_s_thermostat_boost_heating_countdown_time_set`,
-  `moesS_thermostat_moesSecoMode` → `tz_moes_s_thermostat_eco_mode`). The definition meta key
-  `timeout` is allowed only when every `toZigbee` is a legacy one. Local converters of `devices/tuya.ts` used by several definitions
+  `moesS_thermostat_moesSecoMode` → `tz_moes_s_thermostat_eco_mode`). Local converters of `devices/tuya.ts` used by several definitions
   are in the base module `crates/devices/definitions/tuya/base/local.rhai` (section 5, "Shared code"; rhaiport maps
   them and adds `import "local";`): `fzLocal.TS0201_battery` → `local::fz_ts0201_battery()`,
   `fzLocal.ZM35HQ_attr` / `tzLocal.ZM35HQ_attr` → `local::fz_zm35hq_attr()` /
@@ -728,6 +730,11 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   clusters. Attributes the
   device writes to the coordinator (a global write) arrive as `type: "write"`, the data keyed like
   a report (`crates/devices/definitions/paulmann/500_67.rhai`).
+  Attributes the device reads from the coordinator (a global read) arrive, after they are
+  answered, as `type: "read"`: the attribute names are the keys of `data`, each `()` (herdsman's
+  array of names: `msg.data.includes("localTime")` → `"localTime" in msg.data`).
+* A toZigbee map without `key` takes every key no converter before it takes (herdsman's
+  converter without `key`, `!c.key`); `key: []` takes none.
 * A converter's `options` (herdsman's `options: [exposes.options.x()]`) are exposes:
   `e::simulated_brightness()`, `e::transition()`, `e::measurement_poll_interval()`,
   `e::no_occupancy_since_false()`, `e::invert_cover()`, `e::cover_position_tilt_disable_report()`, or built with

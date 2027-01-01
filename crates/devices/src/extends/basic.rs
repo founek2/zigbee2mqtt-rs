@@ -240,6 +240,7 @@ pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend 
         .with_value_max(json!(30));
     let to_zigbee = vec![
         ToZigbee::new(["identify"])
+            .with_meta_options()
             .on_set(|_, _, set| {
                 let secs = set.meta.options.get_f64("identify_timeout").unwrap_or(3.0) as u16;
                 Ok(SetResult {

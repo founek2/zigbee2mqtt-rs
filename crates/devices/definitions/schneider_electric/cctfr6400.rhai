@@ -172,7 +172,7 @@ device(#{
                 convert: |msg, meta| if !already_processed(msg, meta) { boost(msg, meta) } }],
             responders: [#{ cluster: "hvacThermostat", types: ["commandSchneiderWiserThermostatBoost"], respond: |msg, meta| take_steps(msg, meta) }],
         }),
-        // fzLocal.cctfr6400_ignore_thermostat_read: the reads answered from the cache
+        thermostat::fz_ignore_thermostat_read(),
         // fzLocal.cctfr6400_ignore_setpoint_raise_lower: the device also sends this command for every +/-
         // press, which ui_action has applied already
         #{ cluster: "hvacThermostat", types: ["commandSetpointRaiseLower"], convert: |msg, meta| () },

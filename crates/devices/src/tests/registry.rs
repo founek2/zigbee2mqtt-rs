@@ -452,3 +452,21 @@ fn a_panicking_converter_is_contained() {
     assert_eq!(get.err().map(|e| e.to_string()).as_deref(), Some("get bug"));
     assert_eq!(broken.exposes_for(None).len(), def.exposes_for(None).len());
 }
+
+/// herdsman `getFromIndex(zigbeeModel)`: `zigbeeModel ? zigbeeModel.toLowerCase() : "null"`, so
+/// an empty modelID finds the fingerprints without one, like a missing one (Salus KL08RF).
+#[test]
+fn an_empty_model_id_is_no_model_id() {
+    let reg = registry();
+    let centre = |model_id: Option<&str>| {
+        let mut dev = DeviceRecord {
+            model_id: model_id.map(String::from),
+            manuf_name: Some("Computime".into()),
+            ..with_endpoints(device("x"), &[(8, &[0, 0xfc00], &[])])
+        };
+        dev.endpoint_mut(8).prof_id = Some(260);
+        reg.find_device(&dev).map(|d| d.model.clone())
+    };
+    assert_eq!(centre(None).as_deref(), Some("KL08RF"));
+    assert_eq!(centre(Some("")).as_deref(), Some("KL08RF"));
+}

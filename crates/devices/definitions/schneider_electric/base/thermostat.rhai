@@ -45,6 +45,12 @@ fn fixed_load_demand() {
     ]
 }
 
+// fzLocal.cctfr6400_ignore_thermostat_read: the display's poll reads, answered from the attribute
+// cache, reach the converters too; this one takes them without a "No converter available" line
+fn fz_ignore_thermostat_read() {
+    #{ cluster: "hvacThermostat", types: ["read"], convert: |msg, meta| () }
+}
+
 // fzLocal.schneider_temperature
 fn fz_temperature() {
     #{ cluster: "msTemperatureMeasurement", types: ["attributeReport", "readResponse"],

@@ -1163,7 +1163,14 @@ for `PP-WHT-US` (`:1270-1276`).
 
 ### F16. Smaller engine differences
 
-- [ ] not started
+- [x] fix(devices): read messages, converters without key, the definition timeout and transitions as in herdsman
+
+  No bundled script had a converter without `key`. A `read` message's data is a map of the
+  attribute names (herdsman: an array); the CCTFR6400, EER51000 and EER53000 now have
+  `fzLocal.cctfr6400_ignore_thermostat_read`. `meta.timeout` goes with the requests of the
+  converters calling herdsman's `utils.getOptions` (`ToZigbee::meta_options`: the generic
+  `write`, `command`, `reset`, and `identify`; none of the thermostat or Tuya converters of the
+  three definitions with a timeout, T000R_ZG, R7049 and SA12IZL); rhaiport emits it.
 
 * A script toZigbee converter without `key` handles nothing
   ([converters.rs:184](../../crates/devices/src/converter_model/converters.rs)); in zigbee2mqtt it

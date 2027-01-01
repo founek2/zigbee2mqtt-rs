@@ -25,6 +25,9 @@ pub struct DefinitionFlags {
     pub disable_default_response: bool,
     /// `meta.pinCodeCount`: the number of pincode users of a lock (`tz.pincode_lock`, ..)
     pub pin_code_count: Option<u16>,
+    /// `meta.timeout` in milliseconds: how long the requests of a `/set` / `/get` wait for
+    /// their response (herdsman `utils.getOptions`)
+    pub timeout_ms: Option<u32>,
     /// `meta.separateWhite`: `tuya_light_wz5` keeps the white channel's brightness apart
     /// (`white_brightness`)
     pub separate_white: bool,
@@ -57,6 +60,7 @@ impl DefinitionFlags {
                 || other.disable_default_response,
             // the first extend's value wins (`{...ext.meta, ...meta}`)
             pin_code_count: self.pin_code_count.or(other.pin_code_count),
+            timeout_ms: self.timeout_ms.or(other.timeout_ms),
             separate_white: self.separate_white || other.separate_white,
             tuya_color_temp_in_mireds: self.tuya_color_temp_in_mireds
                 || other.tuya_color_temp_in_mireds,
