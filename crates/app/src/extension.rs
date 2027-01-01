@@ -246,9 +246,9 @@ impl ExtensionCx {
 
     // --- Zigbee -----------------------------------------------------------------------------
 
-    /// `convertGet` of the converter handling `key`.
-    pub fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>> {
-        Ok(self.app.get_actions(ieee, key)?)
+    /// See [`App::get_actions`].
+    pub fn get_actions(&self, ieee: Ieee, keys: &[&str]) -> Result<Option<Vec<Action>>> {
+        Ok(self.app.get_actions(ieee, keys)?)
     }
 
     pub async fn execute(&self, ieee: Ieee, action: &Action) -> Result<()> {

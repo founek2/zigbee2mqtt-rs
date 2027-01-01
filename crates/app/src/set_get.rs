@@ -136,14 +136,27 @@ impl App {
         KeyError::result(errors)
     }
 
-    /// `convertGet` of the converter handling `key`: the actions that read it from the device.
-    pub fn get_actions(&self, ieee: Ieee, key: &str) -> CoreResult<Vec<Action>> {
+    /// `convertGet` of the first converter handling one of `keys`, called with the first key:
+    /// the actions that read it from the device. zigbee2mqtt's availability reads
+    /// `["color", "color_temp"]` this way (`availability.ts` `retrieveState`), so a light with
+    /// only a color temperature converter is read with `color`. `None` when no converter
+    /// handles any of them.
+    pub fn get_actions(&self, ieee: Ieee, keys: &[&str]) -> CoreResult<Option<Vec<Action>>> {
         let z = &self.zigbee;
         let dev = z.device_snapshot(ieee)?;
         let def = z.definition_for(&dev).ok_or(CoreError::Unsupported(ieee))?;
+        let registry = z.registry();
+        let first = keys
+            .iter()
+            .filter_map(|k| registry.find_converter_on(&def, k, None))
+            .min();
+        let (Some(index), Some(key)) = (first, keys.first()) else {
+            return Ok(None);
+        };
+        let mut routed = registry.route(&def, &dev, None, key)?;
+        routed.converter = Some(index);
         let state = self.state(ieee);
-        let routed = z.registry().route(&def, &dev, None, key)?;
-        Ok(self.get_actions_with(&dev, &def, &routed, &state)?)
+        Ok(Some(self.get_actions_with(&dev, &def, &routed, &state)?))
     }
 
     fn get_actions_with(

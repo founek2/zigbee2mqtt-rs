@@ -218,3 +218,26 @@ async fn cached_states_are_published_at_start() {
         assert_eq!(states, expected, "{advanced}");
     }
 }
+
+/// zigbee2mqtt's availability reads `["color", "color_temp"]` with the first converter handling
+/// either key, called with `color` (`availability.ts` `retrieveState`): a light with only a
+/// color temperature reads its `colorTemperature` (`tz.light_colortemp`).
+#[tokio::test]
+async fn get_actions_take_the_converter_of_any_key() {
+    let ieee = Ieee(0x0017_8801_0000_0002);
+    let record = json!({
+        "id": 2, "type": "Router", "ieeeAddr": ieee, "nwkAddr": 4660,
+        "manufName": "IKEA of Sweden", "modelId": "TRADFRI bulb E27 WS opal 980lm", "epList": [1],
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6, 8, 768], "outClusterList": []}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let c = controller_with(
+        "get-any-key",
+        "homeassistant:\n  enabled: false\n",
+        &[record],
+    );
+    let actions = c.get_actions(ieee, &["color", "color_temp"]).unwrap();
+    let text = format!("{actions:?}");
+    assert!(text.contains("colorTemperature"), "{text}");
+    assert!(c.get_actions(ieee, &["no_such_key"]).unwrap().is_none());
+}

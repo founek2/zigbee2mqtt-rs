@@ -57,25 +57,22 @@ pub(super) async fn ping(cx: ExtensionCx, dev: Arc<DeviceRecord>, available: boo
 /// `retrieveState`: reads state / brightness / color through the device's converters.
 pub(super) async fn read_state(cx: ExtensionCx, ieee: Ieee) {
     let Some(dev) = cx.device(ieee) else { return };
-    let Some(def) = cx.definition_for(&dev) else {
+    if cx.definition_for(&dev).is_none() {
         return;
-    };
+    }
     let name = cx.friendly_name(ieee);
     tracing::debug!("Retrieving state of '{name}' after reconnect");
     for (keys, only_when_on) in RETRIEVE_ON_RECONNECT {
         if only_when_on && cx.state(ieee).get_str("state") != Some("ON") {
             continue;
         }
-        // the first converter handling one of the keys, `convertGet` with the first key
-        if !def
-            .to_zigbee
-            .iter()
-            .any(|t| t.keys.iter().any(|k| keys.contains(&k.as_str())))
-        {
-            continue;
-        }
-        let Ok(actions) = cx.get_actions(ieee, keys[0]) else {
-            continue;
+        let actions = match cx.get_actions(ieee, keys) {
+            // herdsman pauses after an item no converter handles too
+            Ok(actions) => actions.unwrap_or_default(),
+            Err(e) => {
+                tracing::error!("Failed to read state of '{name}' after reconnect ({e:#})");
+                Vec::new()
+            }
         };
         for a in &actions {
             if let Err(e) = cx.execute(ieee, a).await {

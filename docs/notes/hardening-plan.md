@@ -1117,7 +1117,10 @@ with a delayed answer on a paused clock.
 
 ### F13. Availability: color temperature isn't read back on some lights
 
-- [ ] not started
+- [x] fix(app): a light with only a color temperature is read back when it reconnects
+
+  `App::get_actions` takes the item's keys; it also pauses 500 ms after an item no converter
+  handles, as herdsman does.
 
 **Problem.** After a device comes back, `read_state` asks for the first key of each item
 ([ping.rs:16, 58-88](../../crates/app/src/availability/ping.rs)): for `["color", "color_temp"]`
