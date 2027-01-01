@@ -1,7 +1,10 @@
 # Requests zigbee2mqtt doesn't know get an error response
 
-Status: **open**, found on 2026-12-09 while moving the request dispatch to router tables
-(migration step 8.1). Not changed by that step, so it kept the old behaviour.
+Status: **resolved** on 2027-01-01 (hardening plan X13): only the names of zigbee2mqtt's
+extensions are answered (`crates/api/src/requests/names.rs`); a name it has that
+zigbee2mqtt-rs lacks (`extension/save`) gets the "not supported" error, any other name no
+response. Found on 2026-12-09 while moving the request dispatch to router tables (migration
+step 8.1).
 
 ## Problem
 

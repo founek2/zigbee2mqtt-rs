@@ -12,6 +12,7 @@ mod bridge;
 mod converter;
 mod device;
 mod group;
+mod names;
 mod ota;
 #[cfg(test)]
 mod ota_sim_tests;
@@ -138,16 +139,20 @@ fn set_get_values(verb: Verb, attr: Option<&str>, payload: &Json) -> Option<Map<
 impl Bridge {
     pub(super) async fn handle_inbound(&self, msg: Inbound) {
         if let Some(name) = msg.topic.strip_prefix("bridge/request/") {
+            // zigbee2mqtt answers only the names its extensions take
+            if names::response_topic(name, true).is_none() {
+                return;
+            }
             let result = self.handle_request(name, &msg.payload).await;
             if let Err(e) = &result {
                 tracing::error!("Request 'bridge/request/{name}' failed with error: '{e:#}'");
             }
+            let Some(topic) = names::response_topic(name, result.is_ok()) else {
+                return;
+            };
             // after the snapshots the request changed, like zigbee2mqtt
-            self.publish_response(
-                format!("bridge/response/{name}"),
-                response(&msg.payload, result),
-            )
-            .await;
+            self.publish_response(topic, response(&msg.payload, result))
+                .await;
             return;
         }
         if let Some((name, verb, attr)) = parse_device_topic(&msg.topic) {
@@ -195,8 +200,8 @@ impl Bridge {
     async fn handle_request(&self, name: &str, p: &Json) -> Result<Json> {
         let name = name.to_lowercase();
         // zigbee2mqtt's OTA extension matches its topics by a pattern of its own
-        if let Some(kind) = name.strip_prefix("device/ota_update/") {
-            return self.ota_update_request(kind, p).await;
+        if let Some(ota) = names::OtaName::parse(&name) {
+            return self.ota_update_request(&ota.request(), p).await;
         }
         let tables = [
             BRIDGE_REQUESTS,
@@ -233,8 +238,8 @@ impl Bridge {
     }
 }
 
-/// zigbee2mqtt-rs's answer to a request in none of the tables. zigbee2mqtt answers nothing to
-/// a name it doesn't know: see `docs/notes/unsupported-request.md`.
+/// zigbee2mqtt-rs's answer to a request zigbee2mqtt knows ([`names::response_topic`]) that is
+/// in none of the tables. A name zigbee2mqtt doesn't know isn't answered at all.
 fn unsupported(name: &str) -> ApiError {
     ApiError::UnsupportedRequest(name.into())
 }
@@ -302,6 +307,42 @@ mod tests {
         // not in a table
         let r = bridge.handle_request("device/nope", &json!({})).await;
         assert!(matches!(r, Err(ApiError::UnsupportedRequest(n)) if n == "device/nope"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// zigbee2mqtt answers only the names of its extensions: `device/nope` gets no response,
+    /// `extension/save` (which zigbee2mqtt-rs doesn't support) an error.
+    #[tokio::test]
+    async fn unknown_names_get_no_response() {
+        let (bridge, bus, dir) = crate::bridge::test_support::test_bridge(
+            "unknown-names",
+            "homeassistant:\n  enabled: false\n",
+        );
+        let mut published = bus.subscribe();
+        for name in [
+            "device/nope",
+            "Device/Bind",
+            "extension/save",
+            "Health_Check",
+        ] {
+            bridge
+                .handle_inbound(Inbound {
+                    topic: format!("bridge/request/{name}"),
+                    payload: json!({"transaction": 1}),
+                })
+                .await;
+        }
+        let topics: Vec<String> = std::iter::from_fn(|| published.try_recv().ok())
+            .map(|p| p.topic.clone())
+            .filter(|t| t.starts_with("bridge/response/"))
+            .collect();
+        assert_eq!(
+            topics,
+            [
+                "bridge/response/extension/save",
+                "bridge/response/Health_Check"
+            ]
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -819,7 +819,12 @@ of 60 s, a cap on open connections, graceful shutdown as today.
 
 ### X13. A WebSocket client chooses the response topic
 
-- [ ] not started
+- [x] fix(api): only request names zigbee2mqtt knows are answered
+
+  `requests/names.rs`: the bridge extension's `requestLookup` (any case), the names of the
+  other extensions (exact), and the OTA pattern (answered on zigbee2mqtt's fixed topics:
+  `check/downgrade` on `check`, a successful abort on `update/abort`). Any other name gets no
+  response; [unsupported-request.md](unsupported-request.md) is resolved.
 
 **Problem.** Any `bridge/request/<name>` is answered on `bridge/response/<name>` with the raw
 name ([requests/mod.rs:139-151](../../crates/api/src/requests/mod.rs)), also a name with control

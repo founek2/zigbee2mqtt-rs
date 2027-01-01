@@ -12,7 +12,7 @@ Status: ✅ implemented · 🟡 partial (see notes) · ❌ not implemented · �
 
 ## Requests (`bridge/request/<name>` → `bridge/response/<name>`)
 
-Unsupported requests get an error response (`Request '<name>' is not supported by zigbee2mqtt-rs yet`).
+A request zigbee2mqtt has and zigbee2mqtt-rs doesn't support gets an error response (`Request '<name>' is not supported by zigbee2mqtt-rs yet`). A name zigbee2mqtt doesn't know gets no response, as in zigbee2mqtt.
 
 | Request                                   | UI | Status | Notes                                                                                                                                                                                  |
 | ----------------------------------------- | -- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
