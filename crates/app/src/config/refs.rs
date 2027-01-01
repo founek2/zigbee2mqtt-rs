@@ -203,7 +203,7 @@ fn parse_ref_file(
         source,
     };
     let text = text.map_err(|e| error(FileOp::Read, Box::new(e)))?;
-    serde_yaml::from_str(&text).map_err(|e| error(FileOp::Parse, Box::new(e)))
+    super::yaml::parse(&text).map_err(|e| error(FileOp::Parse, Box::new(e)))
 }
 
 impl Config {
@@ -290,7 +290,7 @@ pub(super) fn write_ref(
 ) -> Result<serde_yaml::Value> {
     let mut doc: serde_yaml::Value = match std::fs::read_to_string(file) {
         Ok(text) => {
-            serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, file, e))?
+            super::yaml::parse(&text).map_err(|e| ConfigError::file(FileOp::Parse, file, e))?
         }
         Err(_) => serde_yaml::Value::Mapping(Default::default()),
     };

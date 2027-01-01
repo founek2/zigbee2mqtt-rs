@@ -1091,7 +1091,12 @@ zigbee2mqtt parses it as JSON (`Z/util/settings.js:376`).
 
 ### F11. YAML that js-yaml reads stops the start
 
-- [ ] not started
+- [x] fix(app): configuration.yaml with numeric keys or integers beyond 64 bits loads
+
+  `crates/app/src/config/yaml.rs` reads `configuration.yaml` and the files of `!secret`
+  references: every key of a mapping becomes a string (JavaScript object keys), so the keys of
+  all sections are covered, not only `groups` and `devices`; a key given twice (`1` and `'1'`)
+  is refused as js-yaml does.
 
 **Problem.** **(run)** `groups:` with unquoted numeric keys (`1:`) fails with
 `groups/?: invalid type: integer 1, expected a string`; an integer above 64 bits anywhere in

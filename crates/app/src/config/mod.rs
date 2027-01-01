@@ -30,6 +30,7 @@ mod schema;
 mod sections;
 mod settings;
 mod values;
+mod yaml;
 
 pub use advanced::AdvancedSettings;
 use env::Applied;
@@ -108,8 +109,7 @@ fn entry_key<'a, T>(
 fn read_raw(path: &Path) -> ConfigResult<serde_yaml::Value> {
     let text =
         std::fs::read_to_string(path).map_err(|e| ConfigError::file(FileOp::Read, path, e))?;
-    let raw: serde_yaml::Value =
-        serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, path, e))?;
+    let raw = yaml::parse(&text).map_err(|e| ConfigError::file(FileOp::Parse, path, e))?;
     Ok(if raw.is_null() {
         serde_yaml::Value::Mapping(Default::default())
     } else {

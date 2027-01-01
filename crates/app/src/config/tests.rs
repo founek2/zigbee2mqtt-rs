@@ -745,3 +745,21 @@ fn cache_state_save_interval_from_file_or_env() {
     assert_eq!(c.settings.advanced.cache_state_save_interval, 900);
     assert_eq!(c.info_json()["advanced"]["cache_state_save_interval"], 900);
 }
+
+/// js-yaml reads `1:` as the key `"1"` and an integer beyond 64 bits as a number; zigbee2mqtt
+/// writes the file back with the key quoted.
+#[test]
+fn yaml_that_js_yaml_reads_loads() {
+    let mut c = config(
+        "js-yaml",
+        "groups:\n  1:\n    friendly_name: kitchen\n  2:\n    friendly_name: hall\n    big: 123456789012345678901234567890\n",
+    );
+    assert_eq!(c.group_name(1), "kitchen");
+    assert_eq!(c.resolve_group("hall"), Some(2));
+    c.rename_group(1, "dining").unwrap();
+    c.write_now().unwrap();
+    let text = std::fs::read_to_string(&c.path).unwrap();
+    assert!(text.contains("'1':\n    friendly_name: dining"), "{text}");
+    assert!(text.contains("'2':"), "{text}");
+    assert_eq!(Config::load(&c.path).unwrap().group_name(1), "dining");
+}
