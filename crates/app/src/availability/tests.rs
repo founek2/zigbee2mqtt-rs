@@ -121,6 +121,23 @@ async fn a_passive_device_goes_offline_after_its_timeout() {
     );
 }
 
+/// zigbee2mqtt's timer of a passive device is `publishAvailability.bind(this, device, true)`:
+/// the "last seen" line is logged, the publish isn't forced, so a device already offline emits
+/// nothing when it fires.
+#[tokio::test(start_paused = true)]
+async fn a_passive_device_already_offline_isnt_published_again() {
+    let yaml = "homeassistant:\n  enabled: false\navailability:\n  enabled: true\n  passive:\n    timeout: 1\ngroups:\n  '1':\n    friendly_name: Sensors\n";
+    let app = controller_with(
+        "availability-passive-offline",
+        yaml,
+        &[sensor(PLUG, 2), group(1, &[PLUG])],
+    );
+    let (_extensions, mut events) = started(&app).await;
+    assert!(emitted(&mut events).contains(&(EntityId::Device(PLUG), false, None)));
+    tokio::time::sleep(Duration::from_secs(62)).await;
+    assert_eq!(emitted(&mut events), []);
+}
+
 /// Nothing is tracked before the extensions start.
 #[tokio::test(start_paused = true)]
 async fn nothing_is_emitted_before_the_start() {

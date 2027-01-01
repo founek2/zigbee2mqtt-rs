@@ -225,9 +225,9 @@ impl Tracker {
         match kind {
             TimeoutKind::Ping => self.ping_queue.push_back(ieee),
             TimeoutKind::Offline => {
-                // possibly not zigbee2mqtt's flags: docs/notes/availability-passive-timeout.md
+                // `publishAvailability.bind(this, device, true)`: not forced
                 let publish = Publish {
-                    force: true,
+                    log_last_seen: true,
                     ..Publish::default()
                 };
                 self.publish_device(ieee, publish);

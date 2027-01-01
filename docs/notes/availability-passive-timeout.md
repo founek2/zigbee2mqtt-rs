@@ -1,7 +1,10 @@
 # Availability: what a passive device's timeout publishes
 
-Status: **open**, found on 2026-12-09 while moving availability to `app/availability/`
-(migration step 7.2). Not changed by that move, so the move kept the old behaviour.
+Status: **resolved** on 2027-01-01 (hardening plan F14): zigbee2mqtt 2.14.4's `resetTimer` is
+`setTimeout(this.publishAvailability.bind(this, device, true), ..)`, as assumed below, and
+`on_timeout` in `crates/app/src/availability/mod.rs` now logs the last seen line without forcing
+the publish (test `a_passive_device_already_offline_isnt_published_again`). Found on 2026-12-09
+while moving availability to `app/availability/` (migration step 7.2).
 
 ## Problem
 

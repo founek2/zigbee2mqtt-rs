@@ -1134,7 +1134,7 @@ with the first key (`Z/extension/availability.js:311, 331`).
 
 ### F14. Availability: a passive device's timeout
 
-- [ ] not started
+- [x] fix(app): a passive device already offline isn't published again at its timeout
 
 **Problem.** Described in [availability-passive-timeout.md](availability-passive-timeout.md).
 Its assumption is now checked: `Z/extension/availability.js:139` is
