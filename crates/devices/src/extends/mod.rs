@@ -7,6 +7,7 @@ mod battery;
 mod commands;
 mod commands_color;
 mod cover;
+mod fan;
 mod green_power;
 mod ias;
 mod lock;
@@ -18,7 +19,9 @@ mod thermostat;
 mod warning;
 
 pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
-pub use attribute::{AttributeArgs, NumericArgs, Scale, binary, enum_lookup, numeric, text};
+pub use attribute::{
+    AttributeArgs, NumericArgs, NumericValues, Scale, binary, enum_lookup, numeric, text,
+};
 pub use basic::{
     bind_cluster, force_power_source, identify, lighting_ballast, link_quality, on_off,
     poll_control, quirk_add_endpoint_cluster, quirk_checkin_interval,
@@ -36,6 +39,7 @@ pub use cover::{
     fz_cover_position_tilt, invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state,
     window_covering,
 };
+pub use fan::fan_control;
 pub use green_power::generic_green_power;
 pub(crate) use green_power::new_command as new_green_power_command;
 pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};

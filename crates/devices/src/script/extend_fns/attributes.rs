@@ -1,7 +1,7 @@
 //! Generic attribute extends: `binary`, `numeric`, `enum_lookup`, `text`, `action_enum_lookup`
 //! and the measurements.
 
-use rhai::{Engine, Map};
+use rhai::{Dynamic, Engine, Map};
 
 use super::args::{access_value, reporting_config};
 use crate::Extend;
@@ -12,6 +12,17 @@ use crate::script::convert::{
     attr_name, flag, lookup_table, opt_f64, opt_u16, pair, strings, to_json,
 };
 use protocol::zcl;
+
+/// herdsman's `Array.isArray(x) ? x : [x]`: a value for every endpoint, or a list of more than one
+/// with the value of each endpoint of `endpoint_names` (`()` in it: none).
+fn each(m: &Map, key: &str) -> (Option<Dynamic>, Option<Vec<Option<Dynamic>>>) {
+    let given = |d: Dynamic| (!d.is_unit()).then_some(d);
+    match m.get(key).map(|d| d.clone().into_array()) {
+        Some(Ok(list)) if list.len() > 1 => (None, Some(list.into_iter().map(given).collect())),
+        Some(Ok(list)) => (list.into_iter().next().and_then(given), None),
+        _ => (m.get(key).cloned().and_then(given), None),
+    }
+}
 
 pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::AttributeArgs> {
     let s = |k: &str| {
@@ -46,8 +57,18 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
         Some(a) => (attr_name(a), None),
         None => return Err("missing 'attribute'".into()),
     };
+    let (name, names) = each(m, "name");
+    let (label, labels) = each(m, "label");
+    let endpoint_properties = names
+        .map(|n| n.into_iter().map(|n| n.map(|n| n.to_string())).collect())
+        .map(|n: Option<Vec<String>>| n.ok_or("a name of the list is missing"))
+        .transpose()?;
     Ok(extends::AttributeArgs {
-        name: s("name")?,
+        name: match (name, &endpoint_properties) {
+            (Some(n), _) => n.to_string(),
+            (None, Some(names)) => names[0].clone(),
+            (None, None) => s("name")?,
+        },
         cluster: s("cluster")?,
         attribute,
         data_type,
@@ -60,7 +81,7 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
         access: access_value(m.get("access"), default_access)?,
         reporting,
         entity_category: m.get("entity_category").map(ToString::to_string),
-        label: m.get("label").map(ToString::to_string),
+        label: label.map(|l| l.to_string()),
         manufacturer_code: opt_u16(m, "manufacturer_code"),
         default_response: !flag(m, "disable_default_response", true),
         // m.numeric / m.enumLookup `endpointNames`, m.binary `endpointName` (one or several)
@@ -69,6 +90,8 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
             .or_else(|| m.get("endpoint_name"))
             .map(strings),
         homeassistant: m.get("homeassistant").map(to_json),
+        endpoint_properties,
+        endpoint_labels: labels.map(|l| l.into_iter().map(|l| l.map(|l| l.to_string())).collect()),
     })
 }
 
@@ -121,22 +144,16 @@ fn attribute_extend_of(kind: &str, m: &Map) -> RhaiResult<Extend> {
                 }
                 _ => opt_f64(m, "scale").map(extends::Scale::Factor),
             };
-            let num = |k: &str| m.get(k).map(to_json);
-            let n = extends::NumericArgs {
-                // `if (unit) expose.withUnit(unit)`: an empty unit is left out
-                unit: m
-                    .get("unit")
-                    .map(ToString::to_string)
-                    .filter(|u| !u.is_empty()),
-                value_min: num("value_min"),
-                value_max: num("value_max"),
-                value_step: num("value_step"),
+            let mut n = extends::NumericArgs {
                 scale,
-                precision: m
-                    .get("precision")
-                    .and_then(|v| v.as_int().ok())
-                    .map(|p| p.clamp(0, 10) as u32),
+                per_endpoint: numeric_values(m)?,
+                ..Default::default()
             };
+            if n.per_endpoint.is_none() {
+                let v = values_at(m, 0);
+                (n.unit, n.value_min, n.value_max, n.value_step, n.precision) =
+                    (v.unit, v.value_min, v.value_max, v.value_step, v.precision);
+            }
             let mut ext = extends::numeric(attribute, n);
             // `fzConvert` replaces the converter
             if let Some(fz) = native_fz(m, "numeric")? {
@@ -153,6 +170,41 @@ fn attribute_extend_of(kind: &str, m: &Map) -> RhaiResult<Extend> {
             lookup_table(m.get("lookup"))?,
         )),
     }
+}
+
+const NUMERIC_VALUES: [&str; 5] = ["unit", "value_min", "value_max", "value_step", "precision"];
+
+/// The numeric values of the `i`th endpoint (`i` of a list, or the value given for all).
+fn values_at(m: &Map, i: usize) -> extends::NumericValues {
+    let at = |k: &str| match each(m, k) {
+        (_, Some(list)) => list.get(i).cloned().flatten(),
+        (v, None) => v,
+    };
+    extends::NumericValues {
+        // `if (unit) expose.withUnit(unit)`: an empty unit is left out
+        unit: at("unit").map(|u| u.to_string()).filter(|u| !u.is_empty()),
+        value_min: at("value_min").as_ref().map(to_json),
+        value_max: at("value_max").as_ref().map(to_json),
+        value_step: at("value_step").as_ref().map(to_json),
+        precision: at("precision")
+            .and_then(|v| v.as_int().ok())
+            .map(|p| p.clamp(0, 10) as u32),
+    }
+}
+
+/// `unit: [..]`, `value_min: [..]`, ..: the values of each endpoint, when one of them is a list.
+fn numeric_values(m: &Map) -> RhaiResult<Option<Vec<extends::NumericValues>>> {
+    let Some(len) = NUMERIC_VALUES
+        .iter()
+        .filter_map(|k| each(m, k).1.map(|l| l.len()))
+        .max()
+    else {
+        return Ok(None);
+    };
+    if m.get("endpoint_names").map(strings).map(|n| n.len()) != Some(len) {
+        return Err("numeric: a list of values needs endpoint_names of the same length".into());
+    }
+    Ok(Some((0..len).map(|i| values_at(m, i)).collect()))
 }
 
 /// `action_enum_lookup(#{ action_lookup, cluster, attribute, endpoint_names, button_lookup,

@@ -21,33 +21,21 @@ pub(super) const INPUT: &[(&[&str], Gen)] = &[
     (&["msIlluminanceMeasurement"], Gen::Illuminance),
     (&["msOccupancySensing"], Gen::Occupancy),
     (&["ssIasZone"], Gen::IasZone),
-    (&["ssIasWd"], Gen::Unsupported("iasWarning")),
+    (&["ssIasWd"], Gen::IasWarning),
     (&["genDeviceTempCfg"], Gen::Numeric("deviceTemperature")),
     (&["pm25Measurement"], Gen::Numeric("pm25")),
     (&["msFlowMeasurement"], Gen::Numeric("flow")),
     (&["msSoilMoisture"], Gen::Numeric("soilMoisture")),
     (&["closuresWindowCovering"], Gen::Covering),
-    (
-        &["genBinaryInput"],
-        Gen::Unsupported("binary (genBinaryInput)"),
-    ),
-    (
-        &["genBinaryOutput"],
-        Gen::Unsupported("binary (genBinaryOutput)"),
-    ),
-    (
-        &["genAnalogInput"],
-        Gen::Unsupported("numeric (genAnalogInput)"),
-    ),
-    (
-        &["genAnalogOutput"],
-        Gen::Unsupported("numeric (genAnalogOutput)"),
-    ),
-    (&["hvacThermostat"], Gen::Unsupported("thermostat")),
-    (&["hvacFanCtrl"], Gen::Unsupported("fanControl")),
-    (&["hvacUserInterfaceCfg"], Gen::Unsupported("thermostatUi")),
+    (&["genBinaryInput"], Gen::BinaryInput),
+    (&["genBinaryOutput"], Gen::BinaryOutput),
+    (&["genAnalogInput"], Gen::AnalogInput),
+    (&["genAnalogOutput"], Gen::AnalogOutput),
+    (&["hvacThermostat"], Gen::Thermostat),
+    (&["hvacFanCtrl"], Gen::FanControl),
+    (&["hvacUserInterfaceCfg"], Gen::ThermostatUi),
     (&["genIdentify"], Gen::Identify),
-    (&["lightingBallastCfg"], Gen::Unsupported("lightingBallast")),
+    (&["lightingBallastCfg"], Gen::LightingBallast),
 ];
 
 /// `OUTPUT_EXTENDERS`

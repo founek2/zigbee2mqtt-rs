@@ -26,7 +26,7 @@ pub(crate) const KEYPAD_LOCKOUT: &[(i64, &str)] = &[
 /// `constants.temperatureDisplayMode`
 pub(crate) const TEMPERATURE_DISPLAY: &[(i64, &str)] = &[(0, "celsius"), (1, "fahrenheit")];
 /// `constants.fanMode`
-const FAN_MODES: [(&str, u64); 7] = [
+pub(crate) const FAN_MODES: [(&str, u64); 7] = [
     ("off", 0),
     ("low", 1),
     ("medium", 2),

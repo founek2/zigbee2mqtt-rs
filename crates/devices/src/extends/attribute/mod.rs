@@ -9,12 +9,15 @@ use crate::REPORT;
 use crate::converters::fz;
 use crate::exposes::{Expose, access};
 use crate::extends::ReportingConfig;
-use crate::utils::{assert_number, get_from_lookup};
+use crate::utils::get_from_lookup;
 use crate::{
     Action, Extend, FromZigbee, Meta, Payload, SetMeta, SetResult, ToZigbee, ZclAction, ZclOptions,
-    number_json,
 };
 use protocol::js;
+
+mod numeric;
+
+pub use numeric::{NumericArgs, NumericValues, Scale, numeric};
 
 /// Common arguments of `m.numeric()`, `m.binary()` and `m.enumLookup()`.
 #[derive(Clone, Debug)]
@@ -41,6 +44,11 @@ pub struct AttributeArgs {
     /// `homeassistant`: overrides of the Home Assistant discovery (`expose.withHomeAssistant`);
     /// a list has those of each endpoint of `endpoint_names`
     pub homeassistant: Option<Json>,
+    /// `name: [..]` of `m.numeric`: the name of each endpoint of `endpoint_names`; the endpoints
+    /// of one name share a converter
+    pub endpoint_properties: Option<Vec<String>>,
+    /// `label: [..]`: the label of each endpoint of `endpoint_names` (`None`: the default label)
+    pub endpoint_labels: Option<Vec<Option<String>>>,
 }
 
 /// The attribute an extend reads from reports and read responses.
@@ -92,14 +100,57 @@ impl AttributeArgs {
             default_response: false,
             endpoint_names: None,
             homeassistant: None,
+            endpoint_properties: None,
+            endpoint_labels: None,
         }
+    }
+
+    /// The name of the `i`th endpoint of `endpoint_names`.
+    fn name_at(&self, i: usize) -> &str {
+        (self.endpoint_properties.as_ref())
+            .and_then(|p| p.get(i))
+            .unwrap_or(&self.name)
+    }
+
+    /// The distinct names, in order (one converter each, herdsman's `uniqueNames`).
+    fn unique_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = vec![];
+        for n in self.endpoint_properties.iter().flatten() {
+            if !names.contains(n) {
+                names.push(n.clone());
+            }
+        }
+        if names.is_empty() {
+            names.push(self.name.clone());
+        }
+        names
+    }
+
+    /// The index in `endpoint_names` of a `/set` to `key` on `endpoint` (the key's first
+    /// endpoint without one; `None` for an endpoint that doesn't have the key).
+    fn endpoint_index(&self, key: &str, endpoint: Option<&str>) -> Option<usize> {
+        let names = self.endpoint_names.as_ref()?;
+        (0..names.len())
+            .filter(|i| self.name_at(*i) == key)
+            .find(|i| endpoint.is_none_or(|e| names[*i] == e))
     }
 
     /// The extend with the endpoint names applied (or as it is without them).
     fn finish(&self, e: Expose, from_zigbee: Vec<FromZigbee>, to_zigbee: Vec<ToZigbee>) -> Extend {
+        self.finish_each(|_| e.clone(), from_zigbee, to_zigbee)
+    }
+
+    /// [`finish`](Self::finish) with the expose of each endpoint: `expose(i)` for the `i`th of
+    /// `endpoint_names` (`0` without them), before its endpoint is set.
+    fn finish_each(
+        &self,
+        expose: impl Fn(usize) -> Expose,
+        from_zigbee: Vec<FromZigbee>,
+        to_zigbee: Vec<ToZigbee>,
+    ) -> Extend {
         let Some(names) = self.endpoint_names.clone() else {
             return Extend {
-                exposes: vec![e],
+                exposes: vec![expose(0)],
                 from_zigbee,
                 to_zigbee,
                 configure: self.configure(),
@@ -110,33 +161,34 @@ impl AttributeArgs {
             .iter()
             .enumerate()
             .map(|(i, n)| {
-                let e = e.clone().with_endpoint(n);
+                let mut e = expose(i);
+                if let Some(Some(l)) = self.endpoint_labels.as_ref().and_then(|l| l.get(i)) {
+                    e = e.with_label(l);
+                }
+                let e = e.with_endpoint(n);
                 let e = match self.endpoint_descriptions.as_ref().and_then(|d| d.get(i)) {
                     Some(d) => e.with_description(d),
                     None => e,
                 };
-                match self.homeassistant.as_ref().and_then(|h| h.get(i)) {
+                match self.homeassistant_at(i) {
                     Some(h) => e.with_homeassistant(h.clone()),
                     None => e,
                 }
             })
             .collect();
-        let name = self.name.clone();
         let from_zigbee = from_zigbee
             .into_iter()
             .map(|f| {
                 let Some(inner) = f.native().cloned() else {
                     return f;
                 };
-                let (names, name) = (names.clone(), name.clone());
+                let (names, args) = (names.clone(), self.clone());
                 f.with_convert(move |msg, meta| {
                     let ep = meta.endpoint_name_of(msg)?;
-                    if !names.contains(&ep) {
-                        return None;
-                    }
+                    let i = names.iter().position(|n| *n == ep)?;
                     let mut p = inner(msg, meta)?;
-                    let v = p.remove(&name)?;
-                    p.insert(format!("{name}_{ep}"), v);
+                    let v = p.remove(&args.name)?;
+                    p.insert(format!("{}_{ep}", args.name_at(i)), v);
                     Some(p)
                 })
             })
@@ -158,10 +210,23 @@ impl AttributeArgs {
         if let Some(c) = &self.entity_category {
             e = e.with_category(c);
         }
-        if let Some(h) = self.homeassistant.as_ref().filter(|h| !h.is_array()) {
+        if self.endpoint_names.is_none()
+            && let Some(h) = self.homeassistant_at(0)
+        {
             e = e.with_homeassistant(h.clone());
         }
         e
+    }
+
+    /// The `homeassistant` of the `i`th endpoint: herdsman's `homeassistantArray.length === 1 ?
+    /// [0] : [i]`, `if (homeassistant)`.
+    fn homeassistant_at(&self, i: usize) -> Option<&Json> {
+        let h = match self.homeassistant.as_ref()? {
+            Json::Array(list) if list.len() == 1 => list.first(),
+            Json::Array(list) => list.get(i),
+            h => Some(h),
+        };
+        h.filter(|h| !h.is_null())
     }
 
     fn read(&self) -> Action {
@@ -208,115 +273,28 @@ impl AttributeArgs {
         .collect()
     }
 
-    /// The converter of the attribute: `set` when the access allows it, and the read.
+    /// The converters of the attribute, one per name: `set` when the access allows it, and the
+    /// read.
     fn to_zigbee(
         &self,
         set: impl Fn(&str, &Json, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
     ) -> Vec<ToZigbee> {
-        let mut tz = ToZigbee::new([&self.name]);
-        if self.access & access::SET != 0 {
-            tz = tz.on_set(set);
-        }
-        if self.access & access::GET != 0 {
-            tz = tz.get_actions(vec![self.read()]);
-        }
-        vec![tz]
-    }
-}
-
-/// `scale` of `m.numeric()`.
-#[derive(Clone, Debug)]
-pub enum Scale {
-    /// A number: reports are divided by it, written values multiplied (and rounded).
-    Factor(f64),
-    /// A function, `scale(value, "from")` of reports; only for read-only numerics
-    /// (`m.illuminance()`'s `luxScale`), its `"to"` side isn't ported.
-    From(fn(f64) -> f64),
-    /// A function written in the script, `|v, meta| ..`, as [`From`](Self::From); `()` publishes
-    /// nothing.
-    Script(crate::ScriptClosure),
-    /// Both sides of `scale(value, direction)` written in the script, `#{ from: |v, meta| ..,
-    /// to: |v, meta| .. }`: `to` gives the written value (it may `throw`, as herdsman's asserts).
-    Scripts {
-        from: crate::ScriptClosure,
-        to: crate::ScriptClosure,
-    },
-}
-
-/// Numeric specifics of `m.numeric()`.
-#[derive(Clone, Debug, Default)]
-pub struct NumericArgs {
-    pub unit: Option<String>,
-    pub value_min: Option<Json>,
-    pub value_max: Option<Json>,
-    pub value_step: Option<Json>,
-    pub scale: Option<Scale>,
-    pub precision: Option<u32>,
-}
-
-/// `m.numeric()`
-pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
-    let mut e = a.decorate(Expose::numeric(&a.name, a.access));
-    if let Some(u) = &n.unit {
-        e = e.with_unit(u);
-    }
-    if let Some(v) = &n.value_min {
-        e = e.with_value_min(v.clone());
-    }
-    if let Some(v) = &n.value_max {
-        e = e.with_value_max(v.clone());
-    }
-    if let Some(v) = &n.value_step {
-        e = e.with_value_step(v.clone());
-    }
-    let (name, attribute, precision) = (a.name.clone(), a.key(), n.precision);
-    let scale = n.scale.clone();
-    let from_zigbee = vec![fz(
-        &a.cluster,
-        REPORT,
-        vec![],
-        Arc::new(move |msg, meta| {
-            let mut v = attribute.value(&msg.data, meta)?.as_f64()?;
-            match &scale {
-                Some(Scale::Factor(s)) => v /= s,
-                Some(Scale::From(f)) => v = f(v),
-                Some(Scale::Script(f) | Scale::Scripts { from: f, .. }) => {
-                    match f.call_value(&number_json(v), meta) {
-                        Ok(scaled) => v = js::number(&scaled?),
-                        Err(e) => {
-                            tracing::error!("{}: {name}: {e:#}", meta.device.ieee_addr);
-                            return None;
-                        }
-                    }
+        let set = Arc::new(set);
+        self.unique_names()
+            .iter()
+            .map(|name| {
+                let mut tz = ToZigbee::new([name]);
+                if self.access & access::SET != 0 {
+                    let set = set.clone();
+                    tz = tz.on_set(move |k, v, s| set(k, v, s));
                 }
-                None => {}
-            }
-            if let Some(p) = precision {
-                v = crate::precision_round(v, p);
-            }
-            Some(Payload::from_iter([(name.clone(), number_json(v))]))
-        }),
-    )];
-    let w = a.clone();
-    let to_zigbee = a.to_zigbee(move |key, value, set| {
-        let v = assert_number(value, Some(key))?;
-        let mut payload = match &n.scale {
-            Some(Scale::Factor(s)) => js::math_round(v * s),
-            Some(Scale::Scripts { to, .. }) => match to.call_value_to(&number_json(v), set)? {
-                crate::script::ScriptTo::Value(j) => js::number(&j),
-                _ => anyhow::bail!("'{key}': the scale's 'to' must return a number"),
-            },
-            Some(Scale::From(_) | Scale::Script(_)) | None => v,
-        };
-        if let Some(p) = precision {
-            payload = crate::precision_round(payload, p);
-        }
-        Ok(SetResult {
-            actions: vec![w.write(number_json(payload))],
-            state: Payload::from_iter([(key.to_string(), value.clone())]),
-        })
-    });
-    a.finish(e, from_zigbee, to_zigbee)
+                if self.access & access::GET != 0 {
+                    tz = tz.get_actions(vec![self.read()]);
+                }
+                tz
+            })
+            .collect()
+    }
 }
 
 /// `m.binary()`: `value_on` / `value_off` are `(state value, attribute value)`.

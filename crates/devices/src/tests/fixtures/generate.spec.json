@@ -1,0 +1,679 @@
+[
+ {
+  "name": "empty",
+  "model_id": "empty",
+  "endpoints": [
+   {
+    "inputs": [],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msTemperatureMeasurement),output(genIdentify)",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": [
+     "genIdentify"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "input(msPressureMeasurement)",
+  "model_id": "pressure",
+  "endpoints": [
+   {
+    "inputs": [
+     "msPressureMeasurement"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msRelativeHumidity)",
+  "model_id": "humidity",
+  "endpoints": [
+   {
+    "inputs": [
+     "msRelativeHumidity"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msTemperatureMeasurement, genOnOff)",
+  "model_id": "combo",
+  "manufacturer": "vendor",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msTemperatureMeasurement_2, genOnOff_2)",
+  "model_id": "combo",
+  "manufacturer": "vendor",
+  "endpoints": [
+   {
+    "id": 2,
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msTemperatureMeasurement, genOnOff, msTemperatureMeasurement)",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "binary light",
+  "model_id": "onoff_light",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": [],
+    "profile": 260,
+    "device": 256
+   }
+  ]
+ },
+ {
+  "name": "input(genOnOff, lightingColorCtrl)",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 254,
+      "colorTempPhysicalMin": 100,
+      "colorTempPhysicalMax": 500
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "Philips light with color and color temperature",
+  "model_id": "combo",
+  "manufacturer_id": 4107,
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 254,
+      "colorTempPhysicalMin": 100,
+      "colorTempPhysicalMax": 500
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "Electricity meter",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "seMetering",
+     "haElectricalMeasurement"
+    ],
+    "outputs": [],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "acPowerDivisor": 1000,
+      "acPowerMultiplier": 1,
+      "acCurrentDivisor": 1000,
+      "acCurrentMultiplier": 1,
+      "acVoltageDivisor": 1000,
+      "acVoltageMultiplier": 1
+     },
+     "seMetering": {
+      "divisor": 1000,
+      "multiplier": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "Electricity DC meter",
+  "model_id": "dc",
+  "endpoints": [
+   {
+    "id": 2,
+    "inputs": [
+     "haElectricalMeasurement"
+    ],
+    "outputs": [],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "measurementType": 64,
+      "dcPowerDivisor": 10000,
+      "dcPowerMultiplier": 1,
+      "dcCurrentDivisor": 1000,
+      "dcCurrentMultiplier": 1,
+      "dcVoltageDivisor": 100,
+      "dcVoltageMultiplier": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "input(genBinaryInput, genAnalogInput), output(genBinaryOutput, genAnalogOutput)",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "id": 10,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genBinaryInput": {
+      "description": "my_binary_name"
+     },
+     "genAnalogOutput": {
+      "description": "my_output_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0.0,
+      "maxPresentValue": 30.0,
+      "resolution": 0.1,
+      "presentValue": 15.0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "input(genBinaryInput, genAnalogInput), output(genBinaryOutput, genAnalogOutput), x2 endpoints",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "id": 10,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "description": "my_custom_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0.0,
+      "maxPresentValue": 30.0,
+      "resolution": 0.1,
+      "presentValue": 15.0
+     },
+     "genBinaryInput": {
+      "description": "my_binary_name"
+     },
+     "genAnalogOutput": {
+      "description": "my_output_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0.0,
+      "maxPresentValue": 30.0,
+      "resolution": 0.1,
+      "presentValue": 15.0
+     }
+    }
+   },
+   {
+    "id": 11,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(hvacFanCtrl)",
+  "model_id": "fan",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(hvacUserInterfaceCfg)",
+  "model_id": "thermostat_ui",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat) heating only",
+  "model_id": "thermo_heat",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat, hvacFanCtrl) on same endpoint",
+  "model_id": "thermo_fan",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat) cooling only",
+  "model_id": "thermo_cool",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 0
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat) heating only (ctrlSeqeOfOper=2)",
+  "model_id": "thermo_heat2",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 2
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat) heating and cooling",
+  "model_id": "thermo_both",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "input(hvacThermostat, hvacFanCtrl, hvacUserInterfaceCfg) full HVAC",
+  "model_id": "full_hvac",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl",
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(genIdentify)",
+  "model_id": "identify_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "genIdentify"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(lightingBallastCfg)",
+  "model_id": "ballast_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "lightingBallastCfg"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "input(msTemperatureMeasurement), output(genOta)",
+  "model_id": "ota_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": [
+     "genOta"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "input(genOnOff), output(genOta_2)",
+  "model_id": "ota_device_2",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [],
+    "outputs": [
+     "genOta"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "input(genOta) does not enable OTA",
+  "model_id": "ota_server",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOta"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "ctrlSeqeOfOper kept in the device's meta",
+  "model_id": "thermo_meta",
+  "meta": {
+   "ctrlSeqeOfOper": {
+    "1": 0
+   }
+  },
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "a thermostat on one endpoint of two",
+  "model_id": "thermo_2",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "hvacThermostat",
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "two thermostats with fans",
+  "model_id": "thermo_x2",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 3,
+    "inputs": [
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "a switch and a dimmer",
+  "model_id": "switch_dimmer",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "two lights",
+  "model_id": "two_lights",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 16
+     }
+    }
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "a metering-only meter",
+  "model_id": "metering",
+  "endpoints": [
+   {
+    "inputs": [
+     "seMetering"
+    ],
+    "outputs": [],
+    "attributes": {
+     "seMetering": {
+      "divisor": 1000,
+      "multiplier": 1
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "a siren",
+  "model_id": "siren",
+  "endpoints": [
+   {
+    "inputs": [
+     "genPowerCfg",
+     "ssIasZone",
+     "ssIasWd"
+    ],
+    "outputs": []
+   }
+  ]
+ },
+ {
+  "name": "analog inputs with application types and units",
+  "model_id": "analog",
+  "endpoints": [
+   {
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "applicationType": 256,
+      "resolution": 0.5,
+      "minPresentValue": -10,
+      "maxPresentValue": 50
+     }
+    }
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "applicationType": 786432,
+      "engineeringUnits": 95,
+      "description": ""
+     }
+    }
+   },
+   {
+    "id": 3,
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "engineeringUnits": 98,
+      "description": "Level"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "control characters in the model",
+  "model_id": "a\bb\fc\"d\\e\u0001",
+  "manufacturer": "tab\there",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ]
+ }
+]

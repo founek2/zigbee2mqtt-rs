@@ -198,20 +198,27 @@ pub(super) fn register_thermostat(engine: &mut Engine) {
     );
     engine.register_fn("thermostat_ui", || extends::thermostat_ui(None, true));
     engine.register_fn("thermostat_ui", |m: Map| -> RhaiResult<_> {
-        if let Some(k) = (m.keys()).find(|k| !matches!(k.as_str(), "endpoint_names" | "reporting"))
-        {
-            return Err(format!("thermostat_ui: unsupported argument '{k}'").into());
-        }
-        let reporting = match m.get("reporting") {
-            None => true,
-            Some(r) if r.as_bool() == Ok(false) => false,
-            Some(_) => {
-                return Err("thermostat_ui: reporting other than false is unsupported".into());
-            }
-        };
-        Ok(extends::thermostat_ui(
-            crate::script::convert::endpoint_names(&m),
-            reporting,
-        ))
+        let (names, reporting) = names_and_reporting("thermostat_ui", &m)?;
+        Ok(extends::thermostat_ui(names, reporting))
     });
+    // m.fanControl({endpointNames, reporting: false})
+    engine.register_fn("fan_control", || extends::fan_control(None, true));
+    engine.register_fn("fan_control", |m: Map| -> RhaiResult<_> {
+        let (names, reporting) = names_and_reporting("fan_control", &m)?;
+        Ok(extends::fan_control(names, reporting))
+    });
+}
+
+/// `#{ endpoint_names, reporting: false }` of `thermostat_ui` / `fan_control`: their other
+/// arguments keep their defaults.
+fn names_and_reporting(f: &str, m: &Map) -> RhaiResult<(Option<Vec<String>>, bool)> {
+    if let Some(k) = (m.keys()).find(|k| !matches!(k.as_str(), "endpoint_names" | "reporting")) {
+        return err(format!("{f}: unsupported argument '{k}'"));
+    }
+    let reporting = match m.get("reporting") {
+        None => true,
+        Some(r) if r.as_bool() == Ok(false) => false,
+        Some(_) => return err(format!("{f}: reporting other than false is unsupported")),
+    };
+    Ok((crate::script::convert::endpoint_names(m), reporting))
 }

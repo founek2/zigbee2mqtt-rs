@@ -1,0 +1,3098 @@
+[
+ {
+  "name": "empty",
+  "model_id": "empty",
+  "endpoints": [
+   {
+    "inputs": [],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "\n\nexport default {\n    zigbeeModel: ['empty'],\n    model: 'empty',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [],\n};\n",
+   "ota": false,
+   "exposes": []
+  }
+ },
+ {
+  "name": "input(msTemperatureMeasurement),output(genIdentify)",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": [
+     "genIdentify"
+    ]
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['temp'],\n    model: 'temp',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.temperature()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "property": "temperature",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msPressureMeasurement)",
+  "model_id": "pressure",
+  "endpoints": [
+   {
+    "inputs": [
+     "msPressureMeasurement"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['pressure'],\n    model: 'pressure',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.pressure()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "pressure",
+     "label": "Pressure",
+     "access": 5,
+     "type": "numeric",
+     "property": "pressure",
+     "description": "The measured atmospheric pressure",
+     "unit": "hPa"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msRelativeHumidity)",
+  "model_id": "humidity",
+  "endpoints": [
+   {
+    "inputs": [
+     "msRelativeHumidity"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['humidity'],\n    model: 'humidity',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.humidity()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "humidity",
+     "label": "Humidity",
+     "access": 5,
+     "type": "numeric",
+     "property": "humidity",
+     "description": "Measured relative humidity",
+     "unit": "%"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msTemperatureMeasurement, genOnOff)",
+  "model_id": "combo",
+  "manufacturer": "vendor",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: 'vendor',\n    description: 'Automatically generated definition',\n    extend: [m.temperature(), m.onOff()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "property": "temperature",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    },
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msTemperatureMeasurement_2, genOnOff_2)",
+  "model_id": "combo",
+  "manufacturer": "vendor",
+  "endpoints": [
+   {
+    "id": 2,
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: 'vendor',\n    description: 'Automatically generated definition',\n    extend: [m.temperature(), m.onOff()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "property": "temperature",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    },
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msTemperatureMeasurement, genOnOff, msTemperatureMeasurement)",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement",
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2},\"multiEndpointSkip\":[\"state\",\"on\",\"off\",\"power_on_behavior\"]}), m.temperature({\"endpointNames\":[\"1\",\"2\"]}), m.onOff()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "1",
+     "property": "temperature_1",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    },
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "2",
+     "property": "temperature_2",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    },
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "binary light",
+  "model_id": "onoff_light",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": [],
+    "profile": 260,
+    "device": 256
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['onoff_light'],\n    model: 'onoff_light',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.light({\"brightness\":false})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "light",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 2,
+     "type": "enum",
+     "property": "effect",
+     "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "finish_effect",
+      "stop_effect"
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genOnOff, lightingColorCtrl)",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 254,
+      "colorTempPhysicalMin": 100,
+      "colorTempPhysicalMax": 500
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.light({\"colorTemp\":{\"range\":[100,500]},\"color\":{\"enhancedHue\":true}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "light",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "property": "brightness",
+       "description": "Brightness of this light",
+       "value_max": 254,
+       "value_min": 0
+      },
+      {
+       "name": "color_temp",
+       "label": "Color temp",
+       "access": 7,
+       "type": "numeric",
+       "property": "color_temp",
+       "description": "Color temperature of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 100,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 100,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        }
+       ]
+      },
+      {
+       "name": "color_temp_startup",
+       "label": "Color temp startup",
+       "access": 7,
+       "type": "numeric",
+       "property": "color_temp_startup",
+       "description": "Color temperature after cold power on of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 100,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 100,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        },
+        {
+         "name": "previous",
+         "value": 65535,
+         "description": "Restore previous color_temp on cold power on"
+        }
+       ]
+      },
+      {
+       "name": "color_xy",
+       "label": "Color (X/Y)",
+       "access": 7,
+       "type": "composite",
+       "property": "color",
+       "description": "Color of this light in the CIE 1931 color space (x/y)",
+       "features": [
+        {
+         "name": "x",
+         "label": "X",
+         "access": 7,
+         "type": "numeric",
+         "property": "x"
+        },
+        {
+         "name": "y",
+         "label": "Y",
+         "access": 7,
+         "type": "numeric",
+         "property": "y"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 2,
+     "type": "enum",
+     "property": "effect",
+     "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "finish_effect",
+      "stop_effect",
+      "colorloop",
+      "stop_colorloop"
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Philips light with color and color temperature",
+  "model_id": "combo",
+  "manufacturer_id": 4107,
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 254,
+      "colorTempPhysicalMin": 100,
+      "colorTempPhysicalMax": 500
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as philips from 'zigbee-herdsman-converters/lib/philips';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [philips.m.light({\"colorTemp\":{\"range\":[100,500]},\"color\":{\"enhancedHue\":true}})],\n};\n",
+   "ota": true,
+   "exposes": [
+    {
+     "type": "light",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "property": "brightness",
+       "description": "Brightness of this light",
+       "value_max": 254,
+       "value_min": 0
+      },
+      {
+       "name": "color_temp",
+       "label": "Color temp",
+       "access": 7,
+       "type": "numeric",
+       "property": "color_temp",
+       "description": "Color temperature of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 100,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 100,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        }
+       ]
+      },
+      {
+       "name": "color_temp_startup",
+       "label": "Color temp startup",
+       "access": 7,
+       "type": "numeric",
+       "property": "color_temp_startup",
+       "description": "Color temperature after cold power on of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 100,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 100,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        },
+        {
+         "name": "previous",
+         "value": 65535,
+         "description": "Restore previous color_temp on cold power on"
+        }
+       ]
+      },
+      {
+       "name": "color_xy",
+       "label": "Color (X/Y)",
+       "access": 7,
+       "type": "composite",
+       "property": "color",
+       "description": "Color of this light in the CIE 1931 color space (x/y)",
+       "features": [
+        {
+         "name": "x",
+         "label": "X",
+         "access": 7,
+         "type": "numeric",
+         "property": "x"
+        },
+        {
+         "name": "y",
+         "label": "Y",
+         "access": 7,
+         "type": "numeric",
+         "property": "y"
+        }
+       ]
+      },
+      {
+       "name": "color_hs",
+       "label": "Color (HS)",
+       "access": 7,
+       "type": "composite",
+       "property": "color",
+       "description": "Color of this light expressed as hue/saturation",
+       "features": [
+        {
+         "name": "hue",
+         "label": "Hue",
+         "access": 7,
+         "type": "numeric",
+         "property": "hue"
+        },
+        {
+         "name": "saturation",
+         "label": "Saturation",
+         "access": 7,
+         "type": "numeric",
+         "property": "saturation"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 3,
+     "type": "enum",
+     "property": "effect",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "candle",
+      "fireplace",
+      "colorloop",
+      "sunset",
+      "sunrise",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant",
+      "none",
+      "finish_effect",
+      "stop_effect",
+      "stop_hue_effect"
+     ]
+    },
+    {
+     "name": "effect_speed",
+     "label": "Effect speed",
+     "access": 3,
+     "type": "numeric",
+     "property": "effect_speed",
+     "description": "Animation speed for the active effect (0=slowest, 1=fastest)",
+     "value_max": 1,
+     "value_min": 0,
+     "value_step": 0.01
+    },
+    {
+     "name": "effect_color",
+     "label": "Effect color",
+     "access": 2,
+     "type": "text",
+     "property": "effect_color",
+     "description": "Set the base color of the active effect without stopping it (hex e.g. #FF4400, or JSON {\"x\":0.6,\"y\":0.3})"
+    }
+   ]
+  }
+ },
+ {
+  "name": "Electricity meter",
+  "model_id": "combo",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "seMetering",
+     "haElectricalMeasurement"
+    ],
+    "outputs": [],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "acPowerDivisor": 1000,
+      "acPowerMultiplier": 1,
+      "acCurrentDivisor": 1000,
+      "acCurrentMultiplier": 1,
+      "acVoltageDivisor": 1000,
+      "acVoltageMultiplier": 1
+     },
+     "seMetering": {
+      "divisor": 1000,
+      "multiplier": 1
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['combo'],\n    model: 'combo',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.onOff(), m.electricityMeter()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "name": "power",
+     "label": "Power",
+     "access": 5,
+     "type": "numeric",
+     "property": "power",
+     "description": "Instantaneous measured power",
+     "unit": "W"
+    },
+    {
+     "name": "voltage",
+     "label": "Voltage",
+     "access": 5,
+     "type": "numeric",
+     "property": "voltage",
+     "description": "Measured electrical potential value",
+     "homeassistant": {
+      "entityCategory": "diagnostic"
+     },
+     "unit": "V"
+    },
+    {
+     "name": "current",
+     "label": "Current",
+     "access": 5,
+     "type": "numeric",
+     "property": "current",
+     "description": "Instantaneous measured electrical current",
+     "unit": "A"
+    },
+    {
+     "name": "energy",
+     "label": "Energy",
+     "access": 5,
+     "type": "numeric",
+     "property": "energy",
+     "description": "Sum of consumed energy",
+     "unit": "kWh"
+    }
+   ]
+  }
+ },
+ {
+  "name": "Electricity DC meter",
+  "model_id": "dc",
+  "endpoints": [
+   {
+    "id": 2,
+    "inputs": [
+     "haElectricalMeasurement"
+    ],
+    "outputs": [],
+    "attributes": {
+     "haElectricalMeasurement": {
+      "measurementType": 64,
+      "dcPowerDivisor": 10000,
+      "dcPowerMultiplier": 1,
+      "dcCurrentDivisor": 1000,
+      "dcCurrentMultiplier": 1,
+      "dcVoltageDivisor": 100,
+      "dcVoltageMultiplier": 1
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['dc'],\n    model: 'dc',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.electricityMeter({\"cluster\":\"electrical\",\"electricalMeasurementType\":\"dc\",\"endpointNames\":[\"2\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "power",
+     "label": "Power",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "2",
+     "property": "power_2",
+     "description": "Instantaneous measured power",
+     "unit": "W"
+    },
+    {
+     "name": "voltage",
+     "label": "Voltage",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "2",
+     "property": "voltage_2",
+     "description": "Measured electrical potential value",
+     "homeassistant": {
+      "entityCategory": "diagnostic"
+     },
+     "unit": "V"
+    },
+    {
+     "name": "current",
+     "label": "Current",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "2",
+     "property": "current_2",
+     "description": "Instantaneous measured electrical current",
+     "unit": "A"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genBinaryInput, genAnalogInput), output(genBinaryOutput, genAnalogOutput)",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "id": 10,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genBinaryInput": {
+      "description": "my_binary_name"
+     },
+     "genAnalogOutput": {
+      "description": "my_output_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0,
+      "maxPresentValue": 30,
+      "resolution": 0.1,
+      "presentValue": 15
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['temp'],\n    model: 'temp',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.binary({\"name\":\"binary_input\",\"label\":[\"my_binary_name\"],\"cluster\":\"genBinaryInput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"valueOn\":[\"ON\",1],\"valueOff\":[\"OFF\",0],\"description\":[\"Binary Input my_binary_name on endpoint 10\"],\"access\":\"STATE_GET\",\"homeassistant\":[{\"name\":\"my_binary_name\"}]}), m.binary({\"name\":\"binary_output\",\"label\":[null],\"cluster\":\"genBinaryOutput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"valueOn\":[\"ON\",1],\"valueOff\":[\"OFF\",0],\"description\":[\"Binary Output binary_output on endpoint 10\"],\"access\":\"ALL\",\"homeassistant\":[null]}), m.numeric({\"name\":[\"analog_input\"],\"label\":[null],\"valueMin\":[null],\"valueMax\":[null],\"valueStep\":[null],\"cluster\":\"genAnalogInput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"description\":[\"Analog Input analog_input on endpoint 10\"],\"access\":\"STATE_GET\",\"unit\":[null],\"homeassistant\":[null],\"precision\":[null]}), m.numeric({\"name\":[\"analog_out_temperature\"],\"label\":[\"my_output_name\"],\"valueMin\":[0],\"valueMax\":[30],\"valueStep\":[0.1],\"cluster\":\"genAnalogOutput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"description\":[\"Analog Output my_output_name on endpoint 10\"],\"access\":\"ALL\",\"unit\":[\"°C\"],\"homeassistant\":[{\"name\":\"my_output_name\"}],\"precision\":[1]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "binary_input",
+     "label": "my_binary_name",
+     "access": 5,
+     "type": "binary",
+     "property": "binary_input",
+     "description": "Binary Input my_binary_name on endpoint 10",
+     "homeassistant": {
+      "name": "my_binary_name"
+     },
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "binary_output",
+     "label": "Binary output",
+     "access": 7,
+     "type": "binary",
+     "property": "binary_output",
+     "description": "Binary Output binary_output on endpoint 10",
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "analog_input",
+     "label": "Analog input",
+     "access": 5,
+     "type": "numeric",
+     "property": "analog_input",
+     "description": "Analog Input analog_input on endpoint 10"
+    },
+    {
+     "name": "analog_out_temperature",
+     "label": "my_output_name",
+     "access": 7,
+     "type": "numeric",
+     "property": "analog_out_temperature",
+     "description": "Analog Output my_output_name on endpoint 10",
+     "homeassistant": {
+      "name": "my_output_name"
+     },
+     "unit": "°C",
+     "value_max": 30,
+     "value_min": 0,
+     "value_step": 0.1
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genBinaryInput, genAnalogInput), output(genBinaryOutput, genAnalogOutput), x2 endpoints",
+  "model_id": "temp",
+  "endpoints": [
+   {
+    "id": 10,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "description": "my_custom_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0,
+      "maxPresentValue": 30,
+      "resolution": 0.1,
+      "presentValue": 15
+     },
+     "genBinaryInput": {
+      "description": "my_binary_name"
+     },
+     "genAnalogOutput": {
+      "description": "my_output_name",
+      "applicationType": 0,
+      "engineeringUnits": 62,
+      "minPresentValue": 0,
+      "maxPresentValue": 30,
+      "resolution": 0.1,
+      "presentValue": 15
+     }
+    }
+   },
+   {
+    "id": 11,
+    "inputs": [
+     "genBinaryInput",
+     "genBinaryOutput",
+     "genAnalogInput",
+     "genAnalogOutput"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['temp'],\n    model: 'temp',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"10\":10,\"11\":11}}), m.binary({\"name\":\"binary_input\",\"label\":[\"my_binary_name\",null],\"cluster\":\"genBinaryInput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"valueOn\":[\"ON\",1],\"valueOff\":[\"OFF\",0],\"description\":[\"Binary Input my_binary_name on endpoint 10\",\"Binary Input binary_input on endpoint 11\"],\"access\":\"STATE_GET\",\"endpointName\":[\"10\",\"11\"],\"homeassistant\":[{\"name\":\"my_binary_name\"},null]}), m.binary({\"name\":\"binary_output\",\"label\":[null,null],\"cluster\":\"genBinaryOutput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"valueOn\":[\"ON\",1],\"valueOff\":[\"OFF\",0],\"description\":[\"Binary Output binary_output on endpoint 10\",\"Binary Output binary_output on endpoint 11\"],\"access\":\"ALL\",\"endpointName\":[\"10\",\"11\"],\"homeassistant\":[null,null]}), m.numeric({\"name\":[\"analog_in_temperature\",\"analog_input\"],\"label\":[\"my_custom_name\",null],\"valueMin\":[0,null],\"valueMax\":[30,null],\"valueStep\":[0.1,null],\"cluster\":\"genAnalogInput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"description\":[\"Analog Input my_custom_name on endpoint 10\",\"Analog Input analog_input on endpoint 11\"],\"access\":\"STATE_GET\",\"endpointNames\":[\"10\",\"11\"],\"unit\":[\"°C\",null],\"homeassistant\":[{\"name\":\"my_custom_name\"},null],\"precision\":[1,null]}), m.numeric({\"name\":[\"analog_out_temperature\",\"analog_output\"],\"label\":[\"my_output_name\",null],\"valueMin\":[0,null],\"valueMax\":[30,null],\"valueStep\":[0.1,null],\"cluster\":\"genAnalogOutput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"description\":[\"Analog Output my_output_name on endpoint 10\",\"Analog Output analog_output on endpoint 11\"],\"access\":\"ALL\",\"endpointNames\":[\"10\",\"11\"],\"unit\":[\"°C\",null],\"homeassistant\":[{\"name\":\"my_output_name\"},null],\"precision\":[1,null]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "binary_input",
+     "label": "my_binary_name",
+     "access": 5,
+     "type": "binary",
+     "endpoint": "10",
+     "property": "binary_input_10",
+     "description": "Binary Input my_binary_name on endpoint 10",
+     "homeassistant": {
+      "name": "my_binary_name"
+     },
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "binary_input",
+     "label": "Binary input",
+     "access": 5,
+     "type": "binary",
+     "endpoint": "11",
+     "property": "binary_input_11",
+     "description": "Binary Input binary_input on endpoint 11",
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "binary_output",
+     "label": "Binary output",
+     "access": 7,
+     "type": "binary",
+     "endpoint": "10",
+     "property": "binary_output_10",
+     "description": "Binary Output binary_output on endpoint 10",
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "binary_output",
+     "label": "Binary output",
+     "access": 7,
+     "type": "binary",
+     "endpoint": "11",
+     "property": "binary_output_11",
+     "description": "Binary Output binary_output on endpoint 11",
+     "value_on": "ON",
+     "value_off": "OFF"
+    },
+    {
+     "name": "analog_in_temperature",
+     "label": "my_custom_name",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "10",
+     "property": "analog_in_temperature_10",
+     "description": "Analog Input my_custom_name on endpoint 10",
+     "homeassistant": {
+      "name": "my_custom_name"
+     },
+     "unit": "°C",
+     "value_max": 30,
+     "value_min": 0,
+     "value_step": 0.1
+    },
+    {
+     "name": "analog_input",
+     "label": "Analog input",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "11",
+     "property": "analog_input_11",
+     "description": "Analog Input analog_input on endpoint 11"
+    },
+    {
+     "name": "analog_out_temperature",
+     "label": "my_output_name",
+     "access": 7,
+     "type": "numeric",
+     "endpoint": "10",
+     "property": "analog_out_temperature_10",
+     "description": "Analog Output my_output_name on endpoint 10",
+     "homeassistant": {
+      "name": "my_output_name"
+     },
+     "unit": "°C",
+     "value_max": 30,
+     "value_min": 0,
+     "value_step": 0.1
+    },
+    {
+     "name": "analog_output",
+     "label": "Analog output",
+     "access": 7,
+     "type": "numeric",
+     "endpoint": "11",
+     "property": "analog_output_11",
+     "description": "Analog Output analog_output on endpoint 11"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacFanCtrl)",
+  "model_id": "fan",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['fan'],\n    model: 'fan',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.fanControl()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "fan",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of this fan",
+       "value_on": "ON",
+       "value_off": "OFF"
+      },
+      {
+       "name": "mode",
+       "label": "Mode",
+       "access": 7,
+       "type": "enum",
+       "property": "fan_mode",
+       "description": "Mode of this fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "on",
+        "auto",
+        "smart"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacUserInterfaceCfg)",
+  "model_id": "thermostat_ui",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermostat_ui'],\n    model: 'thermostat_ui',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostatUi()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "temperature_display_mode",
+     "label": "Temperature display mode",
+     "access": 7,
+     "type": "enum",
+     "property": "temperature_display_mode",
+     "description": "Temperature display mode",
+     "values": [
+      "celsius",
+      "fahrenheit"
+     ]
+    },
+    {
+     "name": "keypad_lockout",
+     "label": "Keypad lockout",
+     "access": 7,
+     "type": "enum",
+     "property": "keypad_lockout",
+     "description": "Keypad lockout mode",
+     "values": [
+      "unlock",
+      "lock1",
+      "lock2",
+      "lock3",
+      "lock4",
+      "lock5"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat) heating only",
+  "model_id": "thermo_heat",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_heat'],\n    model: 'thermo_heat',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_heating_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat, hvacFanCtrl) on same endpoint",
+  "model_id": "thermo_fan",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_fan'],\n    model: 'thermo_fan',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]},\"fanMode\":[\"off\",\"low\",\"medium\",\"high\",\"auto\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_heating_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      },
+      {
+       "name": "fan_mode",
+       "label": "Fan mode",
+       "access": 7,
+       "type": "enum",
+       "property": "fan_mode",
+       "description": "Mode of the fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "auto"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat) cooling only",
+  "model_id": "thermo_cool",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 0
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_cool'],\n    model: 'thermo_cool',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"cool\"]},\"setpoints\":{\"values\":{\"occupiedCoolingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"cool\"]}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_cooling_setpoint",
+       "label": "Occupied cooling setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_cooling_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "cool"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "cool"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat) heating only (ctrlSeqeOfOper=2)",
+  "model_id": "thermo_heat2",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 2
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_heat2'],\n    model: 'thermo_heat2',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_heating_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat) heating and cooling",
+  "model_id": "thermo_both",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_both'],\n    model: 'thermo_both',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\",\"cool\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5},\"occupiedCoolingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\",\"cool\",\"auto\"]}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_heating_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "occupied_cooling_setpoint",
+       "label": "Occupied cooling setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_cooling_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat",
+        "cool",
+        "auto"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat",
+        "cool"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(hvacThermostat, hvacFanCtrl, hvacUserInterfaceCfg) full HVAC",
+  "model_id": "full_hvac",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl",
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['full_hvac'],\n    model: 'full_hvac',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]},\"fanMode\":[\"off\",\"low\",\"medium\",\"high\",\"auto\"]}), m.thermostatUi()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_heating_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      },
+      {
+       "name": "fan_mode",
+       "label": "Fan mode",
+       "access": 7,
+       "type": "enum",
+       "property": "fan_mode",
+       "description": "Mode of the fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "auto"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "temperature_display_mode",
+     "label": "Temperature display mode",
+     "access": 7,
+     "type": "enum",
+     "property": "temperature_display_mode",
+     "description": "Temperature display mode",
+     "values": [
+      "celsius",
+      "fahrenheit"
+     ]
+    },
+    {
+     "name": "keypad_lockout",
+     "label": "Keypad lockout",
+     "access": 7,
+     "type": "enum",
+     "property": "keypad_lockout",
+     "description": "Keypad lockout mode",
+     "values": [
+      "unlock",
+      "lock1",
+      "lock2",
+      "lock3",
+      "lock4",
+      "lock5"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genIdentify)",
+  "model_id": "identify_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "genIdentify"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['identify_device'],\n    model: 'identify_device',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.identify()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "identify",
+     "label": "Identify",
+     "access": 2,
+     "type": "enum",
+     "property": "identify",
+     "description": "Initiate device identification",
+     "category": "config",
+     "values": [
+      "identify"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(lightingBallastCfg)",
+  "model_id": "ballast_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "lightingBallastCfg"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['ballast_device'],\n    model: 'ballast_device',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.lightingBallast()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "ballast_minimum_level",
+     "label": "Ballast minimum level",
+     "access": 7,
+     "type": "numeric",
+     "property": "ballast_minimum_level",
+     "description": "Specifies the minimum light output of the ballast",
+     "value_max": 254,
+     "value_min": 1
+    },
+    {
+     "name": "ballast_maximum_level",
+     "label": "Ballast maximum level",
+     "access": 7,
+     "type": "numeric",
+     "property": "ballast_maximum_level",
+     "description": "Specifies the maximum light output of the ballast",
+     "value_max": 254,
+     "value_min": 1
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(msTemperatureMeasurement), output(genOta)",
+  "model_id": "ota_device",
+  "endpoints": [
+   {
+    "inputs": [
+     "msTemperatureMeasurement"
+    ],
+    "outputs": [
+     "genOta"
+    ]
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['ota_device'],\n    model: 'ota_device',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.temperature()],\n    ota: true,\n};\n",
+   "ota": true,
+   "exposes": [
+    {
+     "name": "temperature",
+     "label": "Temperature",
+     "access": 5,
+     "type": "numeric",
+     "property": "temperature",
+     "description": "Measured temperature value",
+     "unit": "°C"
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genOnOff), output(genOta_2)",
+  "model_id": "ota_device_2",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [],
+    "outputs": [
+     "genOta"
+    ]
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['ota_device_2'],\n    model: 'ota_device_2',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2},\"multiEndpointSkip\":[\"state\",\"on\",\"off\",\"power_on_behavior\"]}), m.onOff()],\n    ota: true,\n};\n",
+   "ota": true,
+   "exposes": [
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "input(genOta) does not enable OTA",
+  "model_id": "ota_server",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOta"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "\n\nexport default {\n    zigbeeModel: ['ota_server'],\n    model: 'ota_server',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [],\n};\n",
+   "ota": false,
+   "exposes": []
+  }
+ },
+ {
+  "name": "ctrlSeqeOfOper kept in the device's meta",
+  "model_id": "thermo_meta",
+  "meta": {
+   "ctrlSeqeOfOper": {
+    "1": 0
+   }
+  },
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat"
+    ],
+    "outputs": [],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_meta'],\n    model: 'thermo_meta',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"cool\"]},\"setpoints\":{\"values\":{\"occupiedCoolingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"cool\"]}})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "local_temperature",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_cooling_setpoint",
+       "label": "Occupied cooling setpoint",
+       "access": 7,
+       "type": "numeric",
+       "property": "occupied_cooling_setpoint",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "property": "system_mode",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "cool"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "property": "running_state",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "cool"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "a thermostat on one endpoint of two",
+  "model_id": "thermo_2",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "hvacThermostat",
+     "hvacUserInterfaceCfg"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_2'],\n    model: 'thermo_2',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2},\"multiEndpointSkip\":[\"state\",\"on\",\"off\",\"power_on_behavior\",\"local_temperature\",\"occupied_heating_setpoint\",\"occupied_cooling_setpoint\",\"system_mode\",\"running_state\",\"keypad_lockout\",\"temperature_display_mode\",\"programming_operation_mode\"]}), m.onOff(), m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]},\"endpoint\":\"2\"}), m.thermostatUi({\"endpointNames\":[\"2\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "type": "climate",
+     "endpoint": "2",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "local_temperature_2",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "occupied_heating_setpoint_2",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "2",
+       "property": "system_mode_2",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "endpoint": "2",
+       "property": "running_state_2",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "temperature_display_mode",
+     "label": "Temperature display mode",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "temperature_display_mode_2",
+     "description": "Temperature display mode",
+     "values": [
+      "celsius",
+      "fahrenheit"
+     ]
+    },
+    {
+     "name": "keypad_lockout",
+     "label": "Keypad lockout",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "keypad_lockout_2",
+     "description": "Keypad lockout mode",
+     "values": [
+      "unlock",
+      "lock1",
+      "lock2",
+      "lock3",
+      "lock4",
+      "lock5"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "two thermostats with fans",
+  "model_id": "thermo_x2",
+  "endpoints": [
+   {
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "hvacThermostat",
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 3,
+    "inputs": [
+     "hvacFanCtrl"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['thermo_x2'],\n    model: 'thermo_x2',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2,\"3\":3}}), m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]},\"endpoint\":\"1\",\"fanMode\":[\"off\",\"low\",\"medium\",\"high\",\"auto\"]}), m.thermostat({\"localTemperature\":{},\"runningState\":{\"values\":[\"idle\",\"heat\"]},\"setpoints\":{\"values\":{\"occupiedHeatingSetpoint\":{\"min\":7,\"max\":30,\"step\":0.5}}},\"systemMode\":{\"values\":[\"off\",\"heat\"]},\"endpoint\":\"2\",\"fanMode\":[\"off\",\"low\",\"medium\",\"high\",\"auto\"]}), m.fanControl({\"endpointNames\":[\"3\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "climate",
+     "endpoint": "1",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "endpoint": "1",
+       "property": "local_temperature_1",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "1",
+       "property": "occupied_heating_setpoint_1",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "1",
+       "property": "system_mode_1",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "endpoint": "1",
+       "property": "running_state_1",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      },
+      {
+       "name": "fan_mode",
+       "label": "Fan mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "1",
+       "property": "fan_mode_1",
+       "description": "Mode of the fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "auto"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "climate",
+     "endpoint": "2",
+     "features": [
+      {
+       "name": "local_temperature",
+       "label": "Local temperature",
+       "access": 5,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "local_temperature_2",
+       "description": "Current temperature measured on the device",
+       "unit": "°C"
+      },
+      {
+       "name": "occupied_heating_setpoint",
+       "label": "Occupied heating setpoint",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "occupied_heating_setpoint_2",
+       "description": "Temperature setpoint",
+       "unit": "°C",
+       "value_max": 30,
+       "value_min": 7,
+       "value_step": 0.5
+      },
+      {
+       "name": "system_mode",
+       "label": "System mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "2",
+       "property": "system_mode_2",
+       "description": "Mode of this device",
+       "values": [
+        "off",
+        "heat"
+       ]
+      },
+      {
+       "name": "running_state",
+       "label": "Running state",
+       "access": 5,
+       "type": "enum",
+       "endpoint": "2",
+       "property": "running_state_2",
+       "description": "The current running state",
+       "values": [
+        "idle",
+        "heat"
+       ]
+      },
+      {
+       "name": "fan_mode",
+       "label": "Fan mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "2",
+       "property": "fan_mode_2",
+       "description": "Mode of the fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "auto"
+       ]
+      }
+     ]
+    },
+    {
+     "type": "fan",
+     "endpoint": "3",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "endpoint": "3",
+       "property": "state_3",
+       "description": "On/off state of this fan",
+       "value_on": "ON",
+       "value_off": "OFF"
+      },
+      {
+       "name": "mode",
+       "label": "Mode",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "3",
+       "property": "fan_mode_3",
+       "description": "Mode of this fan",
+       "values": [
+        "off",
+        "low",
+        "medium",
+        "high",
+        "on",
+        "auto",
+        "smart"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "a switch and a dimmer",
+  "model_id": "switch_dimmer",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['switch_dimmer'],\n    model: 'switch_dimmer',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2}}), m.onOff({\"endpointNames\":[\"1\"]}), m.light({\"endpointNames\":[\"2\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "switch",
+     "endpoint": "1",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "endpoint": "1",
+       "property": "state_1",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "1",
+     "property": "power_on_behavior_1",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "type": "light",
+     "endpoint": "2",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "endpoint": "2",
+       "property": "state_2",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "brightness_2",
+       "description": "Brightness of this light",
+       "value_max": 254,
+       "value_min": 0
+      }
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 2,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "effect_2",
+     "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "finish_effect",
+      "stop_effect"
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "power_on_behavior_2",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "two lights",
+  "model_id": "two_lights",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl",
+     "lightingColorCtrl"
+    ],
+    "outputs": [],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 16
+     }
+    }
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genOnOff",
+     "genLevelCtrl"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['two_lights'],\n    model: 'two_lights',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2}}), m.light({\"endpointNames\":[\"1\"],\"colorTemp\":{\"range\":[150,500]}}), m.light({\"endpointNames\":[\"2\"]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "light",
+     "endpoint": "1",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "endpoint": "1",
+       "property": "state_1",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "1",
+       "property": "brightness_1",
+       "description": "Brightness of this light",
+       "value_max": 254,
+       "value_min": 0
+      },
+      {
+       "name": "color_temp",
+       "label": "Color temp",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "1",
+       "property": "color_temp_1",
+       "description": "Color temperature of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 150,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 150,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        }
+       ]
+      },
+      {
+       "name": "color_temp_startup",
+       "label": "Color temp startup",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "1",
+       "property": "color_temp_startup_1",
+       "description": "Color temperature after cold power on of this light",
+       "unit": "mired",
+       "value_max": 500,
+       "value_min": 150,
+       "presets": [
+        {
+         "name": "coolest",
+         "value": 150,
+         "description": "Coolest temperature supported"
+        },
+        {
+         "name": "cool",
+         "value": 250,
+         "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+        },
+        {
+         "name": "neutral",
+         "value": 370,
+         "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+        },
+        {
+         "name": "warm",
+         "value": 454,
+         "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+        },
+        {
+         "name": "warmest",
+         "value": 500,
+         "description": "Warmest temperature supported"
+        },
+        {
+         "name": "previous",
+         "value": 65535,
+         "description": "Restore previous color_temp on cold power on"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 2,
+     "type": "enum",
+     "endpoint": "1",
+     "property": "effect_1",
+     "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "finish_effect",
+      "stop_effect"
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "1",
+     "property": "power_on_behavior_1",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    },
+    {
+     "type": "light",
+     "endpoint": "2",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "endpoint": "2",
+       "property": "state_2",
+       "description": "On/off state of this light",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "2",
+       "property": "brightness_2",
+       "description": "Brightness of this light",
+       "value_max": 254,
+       "value_min": 0
+      }
+     ]
+    },
+    {
+     "name": "effect",
+     "label": "Effect",
+     "access": 2,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "effect_2",
+     "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+     "values": [
+      "blink",
+      "breathe",
+      "okay",
+      "channel_change",
+      "finish_effect",
+      "stop_effect"
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "endpoint": "2",
+     "property": "power_on_behavior_2",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "a metering-only meter",
+  "model_id": "metering",
+  "endpoints": [
+   {
+    "inputs": [
+     "seMetering"
+    ],
+    "outputs": [],
+    "attributes": {
+     "seMetering": {
+      "divisor": 1000,
+      "multiplier": 1
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['metering'],\n    model: 'metering',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.electricityMeter({\"cluster\":\"metering\"})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "power",
+     "label": "Power",
+     "access": 5,
+     "type": "numeric",
+     "property": "power",
+     "description": "Instantaneous measured power",
+     "unit": "W"
+    },
+    {
+     "name": "energy",
+     "label": "Energy",
+     "access": 5,
+     "type": "numeric",
+     "property": "energy",
+     "description": "Sum of consumed energy",
+     "unit": "kWh"
+    }
+   ]
+  }
+ },
+ {
+  "name": "a siren",
+  "model_id": "siren",
+  "endpoints": [
+   {
+    "inputs": [
+     "genPowerCfg",
+     "ssIasZone",
+     "ssIasWd"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['siren'],\n    model: 'siren',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.battery(), m.iasZoneAlarm({\"zoneType\":\"generic\",\"zoneAttributes\":[\"alarm_1\",\"alarm_2\",\"tamper\",\"battery_low\"]}), m.iasWarning()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "battery",
+     "label": "Battery",
+     "access": 5,
+     "type": "numeric",
+     "property": "battery",
+     "description": "Remaining battery in %",
+     "category": "diagnostic",
+     "unit": "%",
+     "value_max": 100,
+     "value_min": 0
+    },
+    {
+     "name": "alarm_1",
+     "label": "Alarm 1",
+     "access": 1,
+     "type": "binary",
+     "property": "alarm_1",
+     "description": "Indicates whether IAS Zone alarm 1 is active",
+     "value_on": true,
+     "value_off": false
+    },
+    {
+     "name": "alarm_2",
+     "label": "Alarm 2",
+     "access": 1,
+     "type": "binary",
+     "property": "alarm_2",
+     "description": "Indicates whether IAS Zone alarm 2 is active",
+     "value_on": true,
+     "value_off": false
+    },
+    {
+     "name": "tamper",
+     "label": "Tamper",
+     "access": 1,
+     "type": "binary",
+     "property": "tamper",
+     "description": "Indicates whether the device is tampered",
+     "category": "diagnostic",
+     "value_on": true,
+     "value_off": false
+    },
+    {
+     "name": "battery_low",
+     "label": "Battery low",
+     "access": 1,
+     "type": "binary",
+     "property": "battery_low",
+     "description": "Indicates whether the battery of the device is almost empty",
+     "category": "diagnostic",
+     "value_on": true,
+     "value_off": false
+    },
+    {
+     "name": "warning",
+     "label": "Warning",
+     "access": 2,
+     "type": "composite",
+     "property": "warning",
+     "features": [
+      {
+       "name": "mode",
+       "label": "Mode",
+       "access": 2,
+       "type": "enum",
+       "property": "mode",
+       "description": "Mode of the warning (sound effect)",
+       "values": [
+        "stop",
+        "burglar",
+        "fire",
+        "emergency",
+        "police_panic",
+        "fire_panic",
+        "emergency_panic"
+       ]
+      },
+      {
+       "name": "level",
+       "label": "Level",
+       "access": 2,
+       "type": "enum",
+       "property": "level",
+       "description": "Sound level",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "very_high"
+       ]
+      },
+      {
+       "name": "strobe_level",
+       "label": "Strobe level",
+       "access": 2,
+       "type": "enum",
+       "property": "strobe_level",
+       "description": "Intensity of the strobe",
+       "values": [
+        "low",
+        "medium",
+        "high",
+        "very_high"
+       ]
+      },
+      {
+       "name": "strobe",
+       "label": "Strobe",
+       "access": 2,
+       "type": "binary",
+       "property": "strobe",
+       "description": "Turn on/off the strobe (light) during warning",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "strobe_duty_cycle",
+       "label": "Strobe duty cycle",
+       "access": 2,
+       "type": "numeric",
+       "property": "strobe_duty_cycle",
+       "description": "Length of the flash cycle",
+       "value_max": 10,
+       "value_min": 0
+      },
+      {
+       "name": "duration",
+       "label": "Duration",
+       "access": 2,
+       "type": "numeric",
+       "property": "duration",
+       "description": "Duration in seconds of the alarm",
+       "unit": "s"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "analog inputs with application types and units",
+  "model_id": "analog",
+  "endpoints": [
+   {
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "applicationType": 256,
+      "resolution": 0.5,
+      "minPresentValue": -10,
+      "maxPresentValue": 50
+     }
+    }
+   },
+   {
+    "id": 2,
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "applicationType": 786432,
+      "engineeringUnits": 95,
+      "description": ""
+     }
+    }
+   },
+   {
+    "id": 3,
+    "inputs": [
+     "genAnalogInput"
+    ],
+    "outputs": [],
+    "attributes": {
+     "genAnalogInput": {
+      "engineeringUnits": 98,
+      "description": "Level"
+     }
+    }
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['analog'],\n    model: 'analog',\n    vendor: '',\n    description: 'Automatically generated definition',\n    extend: [m.deviceEndpoints({\"endpoints\":{\"1\":1,\"2\":2,\"3\":3}}), m.numeric({\"name\":[\"analog_in_temperature\",\"analog_in_count\",\"analog_input\"],\"label\":[null,\"\",\"Level\"],\"valueMin\":[-10,null,null],\"valueMax\":[50,null,null],\"valueStep\":[0.5,null,null],\"cluster\":\"genAnalogInput\",\"attribute\":\"presentValue\",\"reporting\":{\"min\":\"MIN\",\"max\":\"MAX\",\"change\":1},\"description\":[\"Analog Input analog_in_temperature on endpoint 1\",\"Analog Input  on endpoint 2\",\"Analog Input Level on endpoint 3\"],\"access\":\"STATE_GET\",\"endpointNames\":[\"1\",\"2\",\"3\"],\"unit\":[\"°C\",null,\"%\"],\"homeassistant\":[null,null,{\"name\":\"Level\"}],\"precision\":[1,null,null]})],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "name": "analog_in_temperature",
+     "label": "Analog in temperature",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "1",
+     "property": "analog_in_temperature_1",
+     "description": "Analog Input analog_in_temperature on endpoint 1",
+     "unit": "°C",
+     "value_max": 50,
+     "value_min": -10,
+     "value_step": 0.5
+    },
+    {
+     "name": "analog_in_count",
+     "label": "",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "2",
+     "property": "analog_in_count_2",
+     "description": "Analog Input  on endpoint 2"
+    },
+    {
+     "name": "analog_input",
+     "label": "Level",
+     "access": 5,
+     "type": "numeric",
+     "endpoint": "3",
+     "property": "analog_input_3",
+     "description": "Analog Input Level on endpoint 3",
+     "homeassistant": {
+      "name": "Level"
+     },
+     "unit": "%"
+    }
+   ]
+  }
+ },
+ {
+  "name": "control characters in the model",
+  "model_id": "a\bb\fc\"d\\e\u0001",
+  "manufacturer": "tab\there",
+  "endpoints": [
+   {
+    "inputs": [
+     "genOnOff"
+    ],
+    "outputs": []
+   }
+  ],
+  "expected": {
+   "source": "import * as m from 'zigbee-herdsman-converters/lib/modernExtend';\n\nexport default {\n    zigbeeModel: ['a\bb\fc\"d\\e\u0001'],\n    model: 'a\bb\fc\"d\\e\u0001',\n    vendor: 'tab\there',\n    description: 'Automatically generated definition',\n    extend: [m.onOff()],\n};\n",
+   "ota": false,
+   "exposes": [
+    {
+     "type": "switch",
+     "features": [
+      {
+       "name": "state",
+       "label": "State",
+       "access": 7,
+       "type": "binary",
+       "property": "state",
+       "description": "On/off state of the switch",
+       "value_on": "ON",
+       "value_off": "OFF",
+       "value_toggle": "TOGGLE"
+      }
+     ]
+    },
+    {
+     "name": "power_on_behavior",
+     "label": "Power-on behavior",
+     "access": 7,
+     "type": "enum",
+     "property": "power_on_behavior",
+     "description": "Controls the behavior when the device is powered on after power loss",
+     "category": "config",
+     "values": [
+      "off",
+      "on",
+      "toggle",
+      "previous"
+     ]
+    }
+   ]
+  }
+ }
+]

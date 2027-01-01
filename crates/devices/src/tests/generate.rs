@@ -1,6 +1,10 @@
 //! `device/generate_external_definition`: the generated scripts load and expose what
 //! herdsman-converters' `generateDefinition` exposes for the same devices (expected lists from
-//! herdsman-converters 26.125.0 with mock devices).
+//! herdsman-converters 26.125.0 with mock devices; `fixtures/generate.json`: what
+//! herdsman-converters 26.139.0 generates for the mock devices of `fixtures/generate.spec.json`,
+//! regenerated with `node .claude/skills/migrate-converter/scripts/js/generate-fixture.js
+//! crates/devices/src/tests/fixtures/generate.spec.json --out
+//! crates/devices/src/tests/fixtures/generate.json`).
 
 use serde_json::{Value as Json, json};
 
@@ -65,27 +69,96 @@ fn flat(e: &Json) -> Vec<String> {
     out
 }
 
-fn exposes_of(dev: &DeviceRecord, source: &str) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!(
-        "z2m-rs-generate-{}",
-        dev.model_id.as_deref().unwrap()
-    ));
+/// The `bridge/devices` definition of the script generated for the device (`name` names its
+/// temporary directory).
+fn payload_of(dev: &DeviceRecord, source: &str, name: &str) -> Json {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-generate-{name}"));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("generated.rhai"), source).unwrap();
     let reg = Registry::load_dir(&dir).expect("the generated script loads");
     let def = reg
         .find_device(dev)
         .expect("generated definition matches the device");
-    let exposes = def.payload(Some(dev))["exposes"]
+    // scripts compile on first use
+    let payload = def.payload(Some(dev));
+    std::fs::remove_dir_all(&dir).ok();
+    payload
+}
+
+fn exposes_of(dev: &DeviceRecord, source: &str) -> Vec<String> {
+    payload_of(dev, source, dev.model_id.as_deref().unwrap())["exposes"]
         .as_array()
         .unwrap()
         .iter()
         .flat_map(flat)
         .filter(|n| n != "linkquality")
-        .collect();
-    // scripts compile on first use
-    std::fs::remove_dir_all(&dir).ok();
-    exposes
+        .collect()
+}
+
+/// A device of `fixtures/generate.spec.json`.
+fn spec_device(spec: &Json) -> DeviceRecord {
+    let mut dev = DeviceRecord {
+        model_id: spec["model_id"].as_str().map(Into::into),
+        manuf_name: spec["manufacturer"].as_str().map(Into::into),
+        manuf_id: spec["manufacturer_id"]
+            .as_u64()
+            .map(|m| u16::try_from(m).unwrap()),
+        interview_completed: true,
+        meta: spec["meta"].as_object().cloned().unwrap_or_default(),
+        ..device("")
+    };
+    let clusters = |list: &Json| -> Vec<u16> {
+        (list.as_array().into_iter().flatten())
+            .map(|c| protocol::zcl::resolve_cluster(c.as_str().unwrap()).unwrap())
+            .collect()
+    };
+    for e in spec["endpoints"].as_array().unwrap() {
+        let id = e["id"].as_u64().map_or(1, |i| u8::try_from(i).unwrap());
+        let mut ep = EndpointRecord {
+            ep_id: id,
+            prof_id: e["profile"].as_u64().map(|p| u16::try_from(p).unwrap()),
+            dev_id: e["device"].as_u64().map(|d| u16::try_from(d).unwrap()),
+            in_cluster_list: clusters(&e["inputs"]),
+            out_cluster_list: clusters(&e["outputs"]),
+            ..Default::default()
+        };
+        for (cluster, values) in e["attributes"].as_object().into_iter().flatten() {
+            ep.cache_attributes(cluster, values.as_object().unwrap());
+        }
+        dev.ep_list.push(id);
+        dev.endpoints.insert(id, ep);
+    }
+    dev
+}
+
+#[test]
+fn generated_definitions_match_herdsman() {
+    let fixture: Json =
+        serde_json::from_str(include_str!("fixtures/generate.json")).expect("the fixture parses");
+    for (i, case) in fixture.as_array().unwrap().iter().enumerate() {
+        let name = case["name"].as_str().unwrap();
+        let dev = spec_device(case);
+        let source = generate_source(&dev);
+        let payload = payload_of(&dev, &source, &format!("fixture-{i}"));
+        let exposes: Vec<&Json> = (payload["exposes"].as_array().unwrap().iter())
+            .filter(|e| e["name"] != "linkquality")
+            .collect();
+        let expected = &case["expected"];
+        assert_eq!(
+            json!(exposes),
+            expected["exposes"],
+            "{name}: the exposes of\n{source}"
+        );
+        assert_eq!(
+            payload["supports_ota"], expected["ota"],
+            "{name}: ota of\n{source}"
+        );
+        assert_eq!(
+            payload["model"],
+            json!(dev.model_id.unwrap_or_default()),
+            "{name}"
+        );
+    }
 }
 
 fn extends(source: &str) -> Vec<&str> {
@@ -318,4 +391,70 @@ fn unknown_devices_get_a_cached_generated_definition() {
     dev.endpoint_mut(1)
         .cache_attributes("genOnOff", &data(json!({"onOff": 1})));
     assert!(Arc::ptr_eq(&again, &reg.find_or_generate(&dev).unwrap()));
+}
+
+/// The analog and binary endpoints of herdsman's "x2 endpoints" device: each endpoint's name and
+/// precision (from `resolution`: 0.1 on endpoint 10, none on 11), as herdsman's `m.numeric` /
+/// `m.binary` convert them.
+#[test]
+fn generated_analog_endpoints_convert_like_herdsman() {
+    let fixture: Json = serde_json::from_str(include_str!("fixtures/generate.json")).unwrap();
+    let case = (fixture.as_array().unwrap().iter())
+        .find(|c| c["name"].as_str().unwrap().ends_with("x2 endpoints"))
+        .unwrap();
+    let dev = spec_device(case);
+    let dir = scripts_dir(
+        "generated-analog",
+        &[("generated.rhai", &generate_source(&dev))],
+    );
+    let reg = Registry::load_dir(&dir).unwrap();
+    let def = reg.find_device(&dev).unwrap();
+    let report = |cluster: &str, endpoint: u8, value: Json| {
+        let mut m = msg(cluster, "attributeReport", json!({"presentValue": value}));
+        m.endpoint = endpoint;
+        convert(&reg, &def, &dev, m)
+    };
+    assert_eq!(
+        report("genAnalogInput", 10, json!(15.06)),
+        json!({"analog_in_temperature_10": 15.1})
+    );
+    assert_eq!(
+        report("genAnalogInput", 11, json!(15.06)),
+        json!({"analog_input_11": 15.06})
+    );
+    assert_eq!(
+        report("genBinaryInput", 11, json!(1)),
+        json!({"binary_input_11": "ON"})
+    );
+    let set = |key: &str, value: Json| {
+        let message = data(json!({ key: value }));
+        let (r, routed) =
+            set_routed_with(&reg, &def, &dev, None, &Payload::new(), &message, key).unwrap();
+        let (cluster, (attribute, _, written), _) = write_of(&r.actions[0]);
+        (
+            cluster.to_string(),
+            attribute.clone(),
+            written.clone(),
+            routed.endpoint,
+        )
+    };
+    assert_eq!(
+        set("analog_out_temperature_10", json!(21.37)),
+        (
+            "genAnalogOutput".into(),
+            "presentValue".into(),
+            json!(21.4),
+            Some(10)
+        )
+    );
+    assert_eq!(
+        set("analog_output_11", json!(21.37)),
+        (
+            "genAnalogOutput".into(),
+            "presentValue".into(),
+            json!(21.37),
+            Some(11)
+        )
+    );
+    std::fs::remove_dir_all(&dir).ok();
 }

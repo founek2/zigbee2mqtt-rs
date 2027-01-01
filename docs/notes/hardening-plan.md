@@ -1054,7 +1054,35 @@ versions don't.
 
 ### F9. Generated definitions differ from zigbee-herdsman-converters'
 
-- [ ] not started
+- [x] fix(devices): generated definitions follow herdsman-converters' generateDefinition
+
+  Done point by point, in files of [generate/](../../crates/devices/src/generate/) by area
+  (`lights.rs`, `hvac.rs`, `io.rs`; herdsman's analog tables in `units.rs`):
+  * `ota: true` for a device with `genOta` as output cluster, and for a Philips light
+    (`philips.m.light` defaults to it).
+  * The extends that were comments: `ias_warning()`, `lighting_ballast()`, `thermostat(..)` by
+    `ctrlSeqeOfOper` (the device meta's value, else the cached attribute, else heating only;
+    herdsman also writes the value it reads into the meta, the generator here only reads),
+    `fan_control(..)` (new: herdsman's `m.fanControl`, from `fz.fan` / `tz.fan_mode`),
+    `thermostat_ui(..)` per endpoint, `electricity_meter(#{cluster: "metering"})` and the DC
+    meter, `binary(..)` and `numeric(..)` of the binary and analog inputs and outputs.
+  * `numeric` / `binary` take herdsman's lists per endpoint (`name`, `label`, `unit`,
+    `value_min`, `value_max`, `value_step`, `precision`, with `description` and `homeassistant`
+    as before); the endpoints of one name share a converter. One corner differs: herdsman's
+    `/set` of a name shared by several endpoints with a single `precision` rounds only on the
+    first of them (its `groupPrecition` has `undefined` for the others); here every endpoint
+    gets it.
+  * Lights: one endpoint name each, "only the first endpoint" tested on the extender's whole
+    list, an HA on / off light (profile 0x0104, device 0x0100) is a light with
+    `brightness: false`.
+  * Model and vendor are Rhai string literals (control characters as `\uXXXX`), `null` is `()`.
+
+  Tests: `generated_definitions_match_herdsman` compares the exposes and OTA of 36 mock devices
+  (the 27 of herdsman-converters' `test/generateDefinition.test.ts` and 9 more) with what
+  herdsman-converters 26.139.0 generates for them (`fixtures/generate.json`, recorded by the
+  migrate-converter skill's new `js/generate-fixture.js`);
+  `generated_analog_endpoints_convert_like_herdsman` checks the per-endpoint names and precisions
+  of reports and `/set`s.
 
 **Problem.** [generate/mod.rs](../../crates/devices/src/generate/mod.rs) and
 [tables.rs](../../crates/devices/src/generate/tables.rs) against `HC/lib/generateDefinition.js`:

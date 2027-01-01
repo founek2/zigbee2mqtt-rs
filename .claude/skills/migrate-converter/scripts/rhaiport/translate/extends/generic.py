@@ -72,6 +72,10 @@ EXTEND_ARGS: dict[str, tuple[str, ArgTable]] = {
         "thermostat_ui",
         {"endpointNames": ("endpoint_names", plain), "reporting": ("reporting", plain)},
     ),
+    "m.fanControl": (
+        "fan_control",
+        {"endpointNames": ("endpoint_names", plain), "reporting": ("reporting", plain)},
+    ),
     "m.battery": (
         "battery",
         {

@@ -29,7 +29,7 @@ pub use attributes::{
 };
 pub(crate) use schedule::DAYS_OF_WEEK;
 pub use schedule::{fz_weekly_schedule, tz_weekly_schedule};
-pub(crate) use user_interface::{KEYPAD_LOCKOUT, TEMPERATURE_DISPLAY};
+pub(crate) use user_interface::{FAN_MODES, KEYPAD_LOCKOUT, TEMPERATURE_DISPLAY};
 pub use user_interface::{
     fz_fan, fz_hvac_user_interface, tz_fan_mode, tz_keypad_lockout, tz_temperature_display_mode,
 };
