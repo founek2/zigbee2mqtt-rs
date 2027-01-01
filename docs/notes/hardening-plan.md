@@ -790,7 +790,17 @@ script.
 
 ### X11. One oversized retained message keeps MQTT reconnecting
 
-- [ ] not started, needs D5
+- [x] fix(mqtt): MQTT 3.1.1 takes messages up to the protocol's maximum, MQTT 5 up to `maximum_packet_size` (256 MiB by default)
+
+  D5 decided: MQTT 3.1.1 has no setting; its incoming and outgoing limit is the protocol's
+  maximum (268435455 bytes; rumqttc reserves the memory only when such a packet arrives), so
+  a 10 MiB retained message no longer loops. MQTT 5's `mqtt.maximum_packet_size` defaults to
+  MQTT's maximum, 268435456 (zigbee2mqtt: 1 MiB, a known difference in `bridge/info`); the
+  broker leaves larger messages out. A size error rumqttc still reports (`client::TooLarge`)
+  is logged with what happened and, on MQTT 3.1.1, the advice to use MQTT 5 with a lower
+  `maximum_packet_size` (OpenWrt, see the getting started guide). Skipping an oversized packet
+  without closing the connection would need a patched rumqttc (its socket and codec can't be
+  wrapped from outside); not done.
 
 **Problem.** MQTT 3.1.1 options set 10 MiB for incoming and outgoing packets
 ([options.rs:80](../../crates/transport/src/mqtt/options.rs)). rumqttc drops the connection on

@@ -42,6 +42,12 @@ const KNOWN_DIFFERENCES: &[(&str, &str, Option<&str>, &str)] = &[
     ),
     (
         "info",
+        "config.mqtt.maximum_packet_size",
+        Some("268435456"),
+        "MQTT's maximum by default (zigbee2mqtt: 1 MiB); lowered where memory is short",
+    ),
+    (
+        "info",
         "config.frontend.package",
         None,
         "the frontend is served from a directory (frontend.dist), not a package",

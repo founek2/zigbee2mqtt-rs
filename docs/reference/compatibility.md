@@ -66,8 +66,8 @@ How to set up each one: [Coordinators](../guide/coordinators.md).
 `configuration.yaml` has zigbee2mqtt's format; every setting, and the ones that are read but have no effect, are in
 the [Settings reference](settings.md). Where zigbee2mqtt-rs behaves differently:
 
-* Defaults: logs go to the console only (zigbee2mqtt: console and file), and `ota.disable_automatic_update_check`
-  is `true`. Log lines have the console's format, not zigbee2mqtt's.
+* Defaults: logs go to the console only (zigbee2mqtt: console and file), `ota.disable_automatic_update_check`
+  is `true`, and `mqtt.maximum_packet_size` is MQTT's maximum, 256 MiB (zigbee2mqtt: 1 MiB). Log lines have the console's format, not zigbee2mqtt's.
 * The namespace of a log line (in `bridge/logging`, the web UI's logs and syslog) is the module that wrote it,
   such as `z2m::transport::mqtt`, not zigbee2mqtt's (`z2m:mqtt`, `zh:ember`, ..). `advanced.log_namespaced_levels`
   takes these names; one zigbee2mqtt-rs doesn't have is logged as a warning and ignored.

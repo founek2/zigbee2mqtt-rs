@@ -139,7 +139,10 @@ async fn run_mqtt(mqtt: Mqtt, inbound: mpsc::Sender<Inbound>, tasks: Tasks) {
             Err(_) if tasks.is_cancelled() => return,
             Err(e) => {
                 bus.mqtt_stats().set_connected(false);
-                tracing::error!("MQTT error: {e}, reconnecting in 5s");
+                match client::TooLarge::of(&e) {
+                    Some(t) => tracing::error!("{}, reconnecting in 5s", t.explain()),
+                    None => tracing::error!("MQTT error: {e}, reconnecting in 5s"),
+                }
                 tokio::select! {
                     () = tokio::time::sleep(Duration::from_secs(5)) => {}
                     () = tasks.cancelled() => return,

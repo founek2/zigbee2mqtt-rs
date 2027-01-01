@@ -50,7 +50,11 @@ pub struct MqttSettings {
     /// supported.
     #[restart]
     pub version: Option<u8>,
-    /// MQTT 5: the largest packet, in bytes, the broker may send.
+    /// MQTT 5: the largest message (packet), in bytes, the broker may send; it leaves larger
+    /// ones out. The default is MQTT's maximum (256 MiB); zigbee2mqtt's is 1 MiB. Lower it on a
+    /// device with little memory (an OpenWrt router), where one large message could use up the
+    /// memory. MQTT 3.1.1 can't tell the broker a limit: there a message up to MQTT's maximum
+    /// is received.
     #[restart]
     #[validate(range(min = 20, max = 268_435_456))]
     pub maximum_packet_size: u64,
@@ -90,7 +94,7 @@ impl Default for MqttSettings {
             enabled: true,
             keepalive: 60,
             version: Some(4),
-            maximum_packet_size: 1_048_576,
+            maximum_packet_size: 268_435_456,
             ca: None,
             key: None,
             cert: None,

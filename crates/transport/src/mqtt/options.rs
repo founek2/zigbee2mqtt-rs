@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use rumqttc::{LastWill, MqttOptions, QoS, TlsConfiguration, Transport};
 use serde_json::json;
 
+use super::client::MAX_PACKET_V4;
 use super::tls;
 use app::config::MqttSettings;
 
@@ -77,7 +78,7 @@ pub(super) fn mqtt_options(s: &MqttSettings) -> Result<Options> {
         None | Some(4) => {
             let mut o = MqttOptions::new(client_id, server.host, server.port);
             o.set_keep_alive(keep_alive);
-            o.set_max_packet_size(MAX_PACKET, MAX_PACKET);
+            o.set_max_packet_size(MAX_PACKET_V4, MAX_PACKET_V4);
             if let Some((user, password)) = login {
                 o.set_credentials(user, password);
             }
@@ -90,7 +91,8 @@ pub(super) fn mqtt_options(s: &MqttSettings) -> Result<Options> {
             use rumqttc::v5::mqttbytes::{QoS as QoS5, v5::LastWill as LastWill5};
             let mut o = rumqttc::v5::MqttOptions::new(client_id, server.host, server.port);
             o.set_keep_alive(v5_keep_alive(s.keepalive));
-            // zigbee2mqtt `properties.maximumPacketSize`, also the incoming limit here
+            // zigbee2mqtt `properties.maximumPacketSize`: the broker leaves larger messages out;
+            // also rumqttc's incoming limit
             let max = u32::try_from(s.maximum_packet_size).unwrap_or(u32::MAX);
             o.set_max_packet_size(Some(max));
             if let Some((user, password)) = login {
@@ -131,9 +133,6 @@ fn v5_keep_alive(secs: u64) -> Duration {
 
 /// rumqttc's lowest MQTT 5 keepalive (`v5::MqttOptions::set_keep_alive`).
 const V5_MIN_KEEP_ALIVE: u64 = 5;
-
-/// Incoming / outgoing packet limit of MQTT 3.1.1 (it has no `maximumPacketSize`).
-const MAX_PACKET: usize = 10 * 1024 * 1024;
 
 #[cfg(test)]
 mod tests {
@@ -198,7 +197,8 @@ mod tests {
         v4(&s);
     }
 
-    /// zigbee2mqtt `mqtt.ts`: `protocolVersion: 5` with `maximumPacketSize` (default 1 MiB).
+    /// zigbee2mqtt `mqtt.ts`: `protocolVersion: 5` with `maximumPacketSize` (default 256 MiB
+    /// here, 1 MiB in zigbee2mqtt).
     #[test]
     fn version_5() {
         let mut s = settings("mqtts://broker");
@@ -206,7 +206,7 @@ mod tests {
         s.user = Some("z2m".into());
         s.keepalive = 30;
         let o = v5(&s);
-        assert_eq!(o.max_packet_size(), Some(1_048_576));
+        assert_eq!(o.max_packet_size(), Some(268_435_456));
         assert_eq!(o.keep_alive(), Duration::from_secs(30));
         assert_eq!(o.credentials().unwrap().username, "z2m");
         assert!(matches!(o.transport(), Transport::Tls(_)));

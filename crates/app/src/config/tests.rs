@@ -588,7 +588,8 @@ fn bridge_info_reports_the_settings_in_effect() {
     );
     assert_eq!(a["cache_state_save_interval"], 300);
     assert_eq!(info["mqtt"]["keepalive"], 60);
-    assert_eq!(info["mqtt"]["maximum_packet_size"], 1_048_576);
+    // zigbee2mqtt: 1048576 (a known difference)
+    assert_eq!(info["mqtt"]["maximum_packet_size"], 268_435_456);
     let c = config(
         "info-set",
         "advanced:\n  cache_state: false\n  output: attribute_and_json\n  elapsed: true\n  \

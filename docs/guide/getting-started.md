@@ -91,6 +91,15 @@ FPU (MIPS, ARMv6 and soft-float ARM routers are not covered).
   data directory on a USB drive.
 * It needs about 2 MB of RAM of its own with no devices and 8 MB with 100 (see
   [Memory and small devices](memory.md)).
+* Set `mqtt.version: 5` and a lower `mqtt.maximum_packet_size` (for example `1048576`, 1 MiB, zigbee2mqtt's
+  default). By default a message up to MQTT's maximum (256 MiB) is accepted, and a router can run out of memory
+  when someone publishes a very large one under `base_topic`. With MQTT 5 the broker leaves out messages larger
+  than the limit; MQTT 3.1.1 (`version: 4`) can't tell the broker a limit.
+  ```yaml
+  mqtt:
+    version: 5
+    maximum_packet_size: 1048576
+  ```
 * A USB coordinator needs the kernel module of its serial chip, for example `kmod-usb-serial-cp210x`,
   `kmod-usb-serial-ch341` or `kmod-usb-acm`. A [network coordinator](coordinators.md#network-coordinators) needs none.
 
