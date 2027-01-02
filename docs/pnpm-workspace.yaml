@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: set this to true or false
+overrides:
+  # vitepress 1.6 asks for vite 5, which has no fix for GHSA-p4f5-76q4-ffq7 and others; 6.4.6 has
+  vite: ^6.4.6
