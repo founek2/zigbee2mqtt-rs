@@ -3,6 +3,8 @@
 /data
 compose.yaml
 __pycache__/
+# uv run without --no-project in a skill's scripts/
+/.claude/skills/*/scripts/uv.lock
 /docs/node_modules
 /docs/.vitepress/dist
 /docs/.vitepress/cache

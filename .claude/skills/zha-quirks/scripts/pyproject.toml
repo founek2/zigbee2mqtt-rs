@@ -1,7 +1,7 @@
 # The zha-quirks skill's Python: zhaport (`python3 -m zhaport`, standard library only), the
 # registry dumper (dump_registry.py, run in zha-setup.sh's environment) and their tests:
 #   uv run --no-project --with pytest pytest -q
-#   uv run --with ruff ruff check . && uv run --with ruff ruff format --check .
+#   uv run --no-project --with ruff ruff check . && uv run --no-project --with ruff ruff format --check .
 [project]
 name = "zhaport"
 version = "0.1.0"

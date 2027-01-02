@@ -135,7 +135,7 @@ impl Registry {
 
     /// The position in [`Self::index`] of the definition [`Self::find_device`] picks, without
     /// compiling its script.
-    pub fn find_index(&self, dev: &DeviceRecord) -> Option<usize> {
+    pub(crate) fn find_index(&self, dev: &DeviceRecord) -> Option<usize> {
         // a device without a modelID gets the fingerprints without one, as in herdsman; an empty
         // one is none (`zigbeeModel ? .. : "null"`, `if (device.modelID)`)
         let given = dev.model_id.as_deref().filter(|m| !m.is_empty());

@@ -1,8 +1,8 @@
 # The migrate-converter skill's Python: the rhaiport package (`python3 -m rhaiport`, standard
 # library only) and its tests. Dev tools run through uv, nothing to install:
-#   uv run --with ruff ruff check . && uv run --with ruff ruff format --check .
-#   uv run --with mypy mypy rhaiport
-#   uv run --with pytest pytest
+#   uv run --no-project --with ruff ruff check . && uv run --no-project --with ruff ruff format --check .
+#   uv run --no-project --with mypy mypy rhaiport
+#   uv run --no-project --with pytest pytest
 [project]
 name = "rhaiport"
 version = "0.1.0"

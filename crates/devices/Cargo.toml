@@ -27,7 +27,7 @@ model = { workspace = true }
 parking_lot = { workspace = true }
 protocol = { workspace = true }
 rand = { workspace = true }
-rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
+rhai = { version = "1.28.0", features = ["sync", "serde", "no_custom_syntax"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }

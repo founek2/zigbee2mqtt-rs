@@ -136,7 +136,7 @@ the quirk's constructs to the Rhai API.
   `herdsman.py` (zigbee2mqtt's features from the migrate-converter skill's `dump.js`),
   `compare.py` (the join and the table), `cli.py` (the commands).
 * Tests on four pinned quirks (fixtures from the dumper and dump.js):
-  `cd $S && uv run --no-project --with pytest pytest -q`, plus `uv run --with ruff ruff check .` and
+  `cd $S && uv run --no-project --with pytest pytest -q`, plus `uv run --no-project --with ruff ruff check .` and
   `ruff format --check .`.
 * A new zha-quirks version: change `zha-setup.sh`, regenerate the fixtures from the new dump
   (the entries of `tests/fixtures/registry.json`: tuya_rain, pico_switch, cl_3130, motion_ac02),
