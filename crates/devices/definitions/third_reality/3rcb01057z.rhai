@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/third_reality.ts, "3RCB01057Z").
 
 device(#{
-    zigbee_model: ["3RCB01057Z", "3RCB02070Z", "3RCB1095Z", "3RCB1097Z"],
+    // "3RCB1106Z": from ZHA (zhaquirks/thirdreality/color_light.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["3RCB01057Z", "3RCB02070Z", "3RCB1095Z", "3RCB1097Z", "3RCB1106Z"],
     model: "3RCB01057Z",
     vendor: "Third Reality",
     description: "Smart Color Bulb ZL1",

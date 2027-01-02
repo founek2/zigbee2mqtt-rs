@@ -88,6 +88,7 @@ mod vendor_extends;
 mod vendor_locals;
 mod vendor_locals2;
 mod via_level;
+mod zha_ports;
 mod zosung;
 
 /// An empty payload for the whole test run (no options, state or message).

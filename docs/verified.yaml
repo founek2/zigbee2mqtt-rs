@@ -236,7 +236,7 @@
 "3802968": {date: 2026-11-30, origin: zigbee2mqtt}
 "3A12S-15": {date: 2026-11-30, origin: zigbee2mqtt}
 "3RAQ1096Z": {date: 2026-11-30, origin: zigbee2mqtt}
-"3RCB01057Z": {date: 2026-11-30, origin: zigbee2mqtt}
+"3RCB01057Z": {date: 2026-11-30, origin: [zigbee2mqtt, zha]}
 "3RDS17BZ": {date: 2026-11-30, origin: zigbee2mqtt}
 "3RDTS01056Z": {date: 2026-11-30, origin: zigbee2mqtt}
 "3RMS16BZ": {date: 2026-11-30, origin: zigbee2mqtt}
@@ -4762,3 +4762,14 @@
 "TI0001-pir": {date: 2026-12-27, origin: zigbee2mqtt}
 "TI0001-hygrometer": {date: 2026-12-27, origin: zigbee2mqtt}
 "TI0001-illuminance": {date: 2026-12-27, origin: zigbee2mqtt}
+"929003528702": {date: 2027-01-02, origin: zha}
+"555853": {date: 2027-01-02, origin: zha}
+"NLWO": {date: 2027-01-02, origin: zha}
+"ZK700-D0W": {date: 2027-01-02, origin: zha}
+"AC05347": {date: 2027-01-02, origin: zha}
+"ISW-ZDL1-WP11G": {date: 2027-01-02, origin: zha}
+"SZ-WTD02N": {date: 2027-01-02, origin: zha}
+"Smart Dimmable Light": {date: 2027-01-02, origin: zha}
+"PST03A": {date: 2027-01-02, state: "🟡", origin: zha}
+"SCAZB-141": {date: 2027-01-02, state: "🟡", origin: zha}
+"MC3100ZB": {date: 2027-01-02, state: "🟡", origin: zha}
