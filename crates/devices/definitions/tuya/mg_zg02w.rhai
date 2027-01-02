@@ -4,6 +4,8 @@
 device(#{
     fingerprint: [
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_nh9m9emk" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE204_nh9m9emk" },
     ],
     model: "MG-ZG02W",
     vendor: "Tuya",

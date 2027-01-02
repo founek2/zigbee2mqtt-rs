@@ -5,6 +5,9 @@ device(#{
     fingerprint: [
         #{ model_id: "C-ZB-LC20-Dim", manufacturer_name: "Candeo" },
         #{ model_id: "C-ZB-LC20v2-Dim", manufacturer_name: "Candeo" },
+        // The IDs below are from ZHA (zhaquirks/candeo/smart_led_controllers.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "C-ZB-LC20-DIM", manufacturer_name: "Candeo" },
+        #{ model_id: "C-ZB-LC20v2-DIM", manufacturer_name: "Candeo" },
     ],
     model: "C-ZB-LC20-Dim",
     vendor: "Candeo",

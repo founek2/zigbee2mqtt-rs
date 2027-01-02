@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/zigbeetlc.ts, "TS0201-z").
 
 device(#{
-    zigbee_model: ["TS0201-z", "TS0201-bz", "TH03Z-z", "TH03Z-bz", "ZTH01-z", "ZTH01-bz", "ZTH02-z", "ZTH02-bz", "ZY-ZTH02-z"],
+    // "TH03-z": from ZHA (zhaquirks/custom/telink.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["TS0201-z", "TS0201-bz", "TH03Z-z", "TH03Z-bz", "ZTH01-z", "ZTH01-bz", "ZTH02-z", "ZTH02-bz", "ZY-ZTH02-z", "TH03-z"],
     model: "TS0201-z",
     vendor: "Tuya",
     description: "Temperature & Humidity Sensor (pvvx/ZigbeeTLc)",

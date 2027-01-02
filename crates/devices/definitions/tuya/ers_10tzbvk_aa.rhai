@@ -9,6 +9,8 @@ device(#{
         #{ model_id: "TS004F", manufacturer_name: "_TZ3000_qja6nq5z" },
         #{ model_id: "TS004F", manufacturer_name: "_TZ3000_ugi8ky6u" },
         #{ model_id: "TS004F", manufacturer_name: "_TZ3000_1fqpj6qz" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts004f.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS004F", manufacturer_name: "_TZ3000_csflgqj2" },
     ],
     model: "ERS-10TZBVK-AA",
     vendor: "Tuya",

@@ -18,6 +18,8 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_x9axofse" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_lhzapfg9" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_k1tumq4t" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_trv.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_kly8gjlz" },
     ],
     model: "TV02-Zigbee",
     vendor: "Tuya",

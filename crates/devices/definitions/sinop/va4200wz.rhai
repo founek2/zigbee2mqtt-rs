@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/sinope.ts, "VA4200WZ").
 
 device(#{
-    zigbee_model: ["VA4200WZ"],
+    // "VA4200ZB": from ZHA (zhaquirks/sinope/switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["VA4200WZ", "VA4200ZB"],
     model: "VA4200WZ",
     vendor: "Sinopé",
     description: "Zigbee smart water valve (3/4\")",

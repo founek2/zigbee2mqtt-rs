@@ -4,7 +4,8 @@
 import "local";
 
 device(#{
-    zigbee_model: ["HS1CA-E-PLUS"],
+    // "HS1CA-E PLUS": from ZHA (zhaquirks/heiman/hs1ca_e_plus.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["HS1CA-E-PLUS", "HS1CA-E PLUS"],
     model: "HS1CA-E-PLUS",
     vendor: "Heiman",
     description: "Smart carbon monoxide alarm",

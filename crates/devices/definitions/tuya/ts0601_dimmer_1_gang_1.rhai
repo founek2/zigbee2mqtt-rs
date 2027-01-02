@@ -33,6 +33,9 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_itp8dt7f" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE28C1000000_68utemio" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE284_xc7dve2g" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_dimmer.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_6fjev1mn" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_y8yjulon" },
     ],
     model: "TS0601_dimmer_1_gang_1",
     vendor: "Tuya",

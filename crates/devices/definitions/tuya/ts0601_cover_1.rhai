@@ -85,6 +85,9 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_2jwrgrro" },
         #{ model_id: "zo2pocs\u0000", manufacturer_name: "_TYST11_fzo2pocs" },
         #{ model_id: "dank5zs\u0000", manufacturer_name: "_TYST11_udank5zs" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_cover.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_dng9fn0k" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_ergbiejo" },
     ],
     model: "TS0601_cover_1",
     vendor: "Tuya",

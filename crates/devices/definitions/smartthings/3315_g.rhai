@@ -3,6 +3,10 @@
 
 device(#{
     zigbee_model: ["3315-G"],
+    fingerprint: [
+        // The IDs below are from ZHA (zhaquirks/centralite/ias.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "3315", manufacturer_name: "CentraLite" },
+    ],
     model: "3315-G",
     vendor: "SmartThings",
     description: "Water sensor",

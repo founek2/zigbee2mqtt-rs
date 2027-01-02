@@ -3,6 +3,10 @@
 
 device(#{
     zigbee_model: ["3320-L"],
+    fingerprint: [
+        // The IDs below are from ZHA (zhaquirks/centralite/cl_3321S.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "3320", manufacturer_name: "CentraLite" },
+    ],
     model: "3320-L",
     vendor: "Iris",
     description: "Contact and temperature sensor",

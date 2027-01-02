@@ -3,6 +3,10 @@
 
 device(#{
     zigbee_model: ["LIGHTIFY Dimming Switch"],
+    fingerprint: [
+        // The IDs below are from ZHA (zhaquirks/centralite/cl_3130.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "3130", manufacturer_name: "CentraLite" },
+    ],
     model: "73743",
     vendor: "Sylvania",
     description: "Lightify Smart Dimming Switch",

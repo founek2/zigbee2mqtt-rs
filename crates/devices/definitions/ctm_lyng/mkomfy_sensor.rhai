@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/ctm.ts, "mKomfy_Sensor").
 
 device(#{
-    zigbee_model: ["mKomfy", "mKomfy Tak"],
+    // "mKomfy Infinity": from ZHA (zhaquirks/ctm/cooktop_guard.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["mKomfy", "mKomfy Tak", "mKomfy Infinity"],
     model: "mKomfy_Sensor",
     vendor: "CTM Lyng",
     description: "mKomfy, stove guard",

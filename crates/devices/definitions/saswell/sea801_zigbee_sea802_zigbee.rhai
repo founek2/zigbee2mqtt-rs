@@ -31,6 +31,11 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE284_3ymoslep" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE2841000000_3ymoslep" },
         #{ model_id: "aj4jz0i\u0000", manufacturer_name: "_TYST11_caj4jz0i" },
+        // The IDs below are from ZHA (zhaquirks/tuya/tuya_trv.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "zqp6ssj", manufacturer_name: "_TYST11_azqp6ssj" },
+        #{ model_id: "zqp6ssj\u0000", manufacturer_name: "_TYST11_azqp6ssj" },
+        #{ model_id: "gvruqf5", manufacturer_name: "_TYST11_9gvruqf5" },
+        #{ model_id: "gvruqf5\u0000", manufacturer_name: "_TYST11_9gvruqf5" },
     ],
     model: "SEA801-Zigbee/SEA802-Zigbee",
     vendor: "Saswell",

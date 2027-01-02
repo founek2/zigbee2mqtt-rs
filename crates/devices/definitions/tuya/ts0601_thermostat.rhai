@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0601_thermostat").
 
 device(#{
-    zigbee_model: ["kud7u2l"],
+    // "wdxldoj", "wdxldoj\u0000", "wnjrr72", "wnjrr72\u0000", "atgpdho", "atgpdho\u0000": from ZHA (zhaquirks/tuya/ts0601_trv.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["kud7u2l", "wdxldoj", "wdxldoj\u0000", "wnjrr72", "wnjrr72\u0000", "atgpdho", "atgpdho\u0000"],
     fingerprint: [
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_ckud7u2l" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_ywdxldoj" },

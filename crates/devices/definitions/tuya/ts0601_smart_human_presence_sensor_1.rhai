@@ -31,6 +31,10 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE284_fwondbzy" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE28C1000000_fwondbzy" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE284_xpq2rzhq" },
+        // The IDs below are from ZHA (zhaquirks/tuya/tuya_motion.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_ar0slwnd" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_mrf6vtua" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_sfiy5tfs" },
     ],
     model: "TS0601_smart_human_presence_sensor_1",
     vendor: "Tuya",

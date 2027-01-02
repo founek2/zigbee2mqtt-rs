@@ -5,6 +5,10 @@ import "local";
 
 device(#{
     zigbee_model: ["3310-G"],
+    fingerprint: [
+        // The IDs below are from ZHA (zhaquirks/centralite/cl_3310S.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "3310", manufacturer_name: "CentraLite" },
+    ],
     model: "3310-G",
     vendor: "Centralite",
     description: "Temperature and humidity sensor",

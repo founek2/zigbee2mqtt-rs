@@ -6,6 +6,8 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE204_2imwyigp" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_2imwyigp" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_go3tvswy" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE204_go3tvswy" },
     ],
     model: "MG-ZG03W",
     vendor: "Tuya",

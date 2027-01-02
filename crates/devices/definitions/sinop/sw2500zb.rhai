@@ -4,7 +4,8 @@
 import "local";
 
 device(#{
-    zigbee_model: ["SW2500ZB"],
+    // "SW2500ZB-G2": from ZHA (zhaquirks/sinope/light.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["SW2500ZB", "SW2500ZB-G2"],
     model: "SW2500ZB",
     vendor: "Sinopé",
     description: "Zigbee smart light switch",

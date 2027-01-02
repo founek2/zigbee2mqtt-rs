@@ -5,6 +5,10 @@ import "accelerometer";
 
 device(#{
     zigbee_model: ["3321-S"],
+    fingerprint: [
+        // The IDs below are from ZHA (zhaquirks/centralite/cl_3321S.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "3321", manufacturer_name: "CentraLite" },
+    ],
     model: "3321-S",
     vendor: "SmartThings",
     description: "Multi Sensor (2015 model)",

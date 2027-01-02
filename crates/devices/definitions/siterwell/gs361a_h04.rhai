@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/siterwell.ts, "GS361A-H04").
 
 device(#{
-    zigbee_model: ["ivfvd7h", "eaxp72v\u0000", "kfvq6avy\u0000", "fvq6avy\u0000", "fvq6avy", "zk78ptr\u0000", "4yfvweb\u0000"],
+    // "hrtiq0x", "hrtiq0x\u0000", "s5v5jor", "s5v5jor\u0000", "wwdxjbx", "wwdxjbx\u0000": from ZHA (zhaquirks/tuya/ts0601_trv.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["ivfvd7h", "eaxp72v\u0000", "kfvq6avy\u0000", "fvq6avy\u0000", "fvq6avy", "zk78ptr\u0000", "4yfvweb\u0000", "hrtiq0x", "hrtiq0x\u0000", "s5v5jor", "s5v5jor\u0000", "wwdxjbx", "wwdxjbx\u0000"],
     fingerprint: [
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_zivfvd7h" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_kfvq6avy" },
@@ -14,6 +15,8 @@ device(#{
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_04yfvweb" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE200_lrznf59v" },
         #{ model_id: "TS0601", manufacturer_name: "_TZE204_woww89ip" },
+        // The IDs below are from ZHA (zhaquirks/tuya/ts0601_trv.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_czk78ptr" },
     ],
     model: "GS361A-H04",
     vendor: "Siterwell",

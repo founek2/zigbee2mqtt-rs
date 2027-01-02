@@ -2,7 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/konke.ts, "2AJZ4KPDR").
 
 device(#{
-    zigbee_model: ["3AFE130104020015", "3AFE270104020015", "3AFE280104020015"],
+    // "3AFE140104020015": from ZHA (zhaquirks/konke/magnet.py, zha-quirks 2.6.0), not in zigbee2mqtt.
+    zigbee_model: ["3AFE130104020015", "3AFE270104020015", "3AFE280104020015", "3AFE140104020015"],
     model: "2AJZ4KPDR",
     vendor: "Konke",
     description: "Contact sensor",
