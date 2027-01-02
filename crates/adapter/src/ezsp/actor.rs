@@ -315,7 +315,7 @@ async fn add_install_code<T: Transport>(ncp: &mut Ncp<T>, ieee: Ieee, key: [u8; 
 }
 
 /// `backup` (without per-device link keys, as herdsman's `ALLOW_APP_KEY_REQUESTS` is off).
-async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
+pub(super) async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
     let params = cmd(ncp, GetNetworkParameters, "get network parameters").await?;
     check(params.status, "get network parameters")?;
     let eui64 = cmd(ncp, GetEui64, "get EUI64").await?.eui64;

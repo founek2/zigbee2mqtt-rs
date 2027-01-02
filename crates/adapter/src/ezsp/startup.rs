@@ -212,6 +212,48 @@ pub(super) async fn set_join_policy<T: Transport>(
     set_policy(ncp, PolicyId::TRUST_CENTER, decision).await
 }
 
+#[cfg(test)]
+/// Only resume the attested NCP. No fallthrough to leave, form, key import or restore.
+pub(super) async fn resume_only<T: Transport>(
+    ncp: &mut Ncp<T>,
+    pending: &mut Vec<Callback>,
+) -> Result<Vec<u16>> {
+    // Preserve the NCP's child capacity, profile and security configuration.
+    // Only re-establish the host endpoints on this cold simulator.
+    let groups = register_fixed_endpoints(ncp).await?;
+    set_policy(
+        ncp,
+        PolicyId::TC_KEY_REQUEST,
+        Decision::ALLOW_TC_KEY_REQUEST_SAME_KEY,
+    )
+    .await?;
+    set_policy(
+        ncp,
+        PolicyId::APP_KEY_REQUEST,
+        Decision::DENY_APP_KEY_REQUESTS,
+    )
+    .await?;
+    // No new joins or unsecured rejoins during the rehearsal.
+    set_policy(ncp, PolicyId::TRUST_CENTER, Decision::default()).await?;
+    let init = cmd(
+        ncp,
+        NetworkInit {
+            bitmask: NetworkInitBitmask::PARENT_INFO_IN_TOKEN,
+        },
+        "resume saved network",
+    )
+    .await?;
+    check(init.status, "resume saved network")?;
+    wait_stack_status(
+        ncp,
+        SlStatus::is_network_up,
+        pending,
+        "resume saved network",
+    )
+    .await?;
+    Ok(groups)
+}
+
 pub(super) async fn export_network_key<T: Transport>(ncp: &mut Ncp<T>) -> Result<[u8; 16]> {
     let r = export_key(ncp, SecurityKeyType::NETWORK, "export network key").await?;
     Ok(*r.key.expose())

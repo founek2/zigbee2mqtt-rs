@@ -11,6 +11,27 @@ use crate::fault::{FaultRule, NcpFault};
 use crate::mesh::HostEvent;
 
 impl Simulator {
+    /// Opt in to the synthetic Ember 8.0.2 build and saved network record fixtures.
+    pub fn enable_ember_rehearsal(&self) {
+        let mut state = self.lock();
+        let crate::ncp::Front::Ezsp(front) = &mut state.front else {
+            panic!("expected EZSP fixture")
+        };
+        front.enable_rehearsal();
+    }
+
+    /// Populate a synthetic application key slot without a host command.
+    pub fn seed_ember_key_slot(&self, index: u8, device: Ieee) {
+        let mut state = self.lock();
+        let crate::ncp::Front::Ezsp(front) = &mut state.front else {
+            panic!("expected EZSP fixture")
+        };
+        front.key_table.insert(
+            u16::from(index),
+            (device, zigbee_primitives::Key::default()),
+        );
+    }
+
     /// Do something to a device; returns how many frames it sends because of it.
     fn operate(
         &self,

@@ -483,3 +483,5 @@ async fn an_ncp_that_stops_answering_disconnects_the_adapter() {
         "ASH: ASH disconnected: ASH_ERROR_TIMEOUTS | Adapter status: NO_ERROR"
     );
 }
+
+mod rehearsal;
