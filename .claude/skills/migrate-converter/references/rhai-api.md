@@ -851,8 +851,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   (ToInt32: NaN and `()` are 0, wrapping at 32 bits). `Math.max(...values)` →
   `math_max(values)` (NaN when one is no number, -Infinity for none), `Math.min(...values)` →
   `math_min(values)` (Infinity for none).
-  A NaN stays NaN through these, but Rhai's float `==` holds `NaN == 0` true (it compares
-  with a relative epsilon): test `v.is_nan()` before comparing a value that may be NaN with 0.
+  A NaN stays NaN through these, and equals nothing (`NaN == 0` and `NaN == NaN` are false,
+  as in JavaScript); `v.is_nan()` tests for it.
 * Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:
   * `data.readUInt16BE(o)` → `data.read_uint16_be(o)`; also `uint8`, `int8`, `[u]int16_be/le`,
     `[u]int32_be/le`, `read_uint_be/le(o, byte_length)`, `read_int_be/le(o, byte_length)`,

@@ -48,10 +48,9 @@ fn radix_and_nan() {
     ] {
         assert_eq!(eval(script), Ok(json!(expected)), "{script}");
     }
-    // Rhai's float `==` compares with a relative epsilon that makes NaN equal to 0 (not to 1 or
-    // to itself): scripts test `is_nan()` first
+    // NaN equals nothing, itself included, as in JavaScript (Rhai before 1.28 made it equal to 0)
     let nan = r#"let a = js_parse_int("x"); [js_number(a).is_nan(), a == 0, a == 1, a == a]"#;
-    assert_eq!(eval(nan), Ok(json!([true, true, false, false])));
+    assert_eq!(eval(nan), Ok(json!([true, false, false, false])));
     let err = eval("js_string(1, 37)").unwrap_err();
     assert!(err.contains("radix must be between 2 and 36"), "{err}");
 }
