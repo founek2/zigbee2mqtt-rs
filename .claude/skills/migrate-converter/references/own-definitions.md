@@ -56,6 +56,12 @@ against the quirk. Read the quirk's Python too: a v1 quirk's behaviour is code i
   // Differs from it: `contact` is false when open, as in zigbee2mqtt (it was reversed).
   ```
 
+* **Match the device, not its kind:** `zigbee_model` only for a model ID that names the device (a
+  part number, `MC3100ZB`; a name of its own, `NLWO - Triple remote switch`). A model ID of common
+  words or a short number (`Smart Dimmable Light`, `555853`) is any maker's: match it by a
+  fingerprint with the manufacturer, `#{ model_id, manufacturer_name }`, or other makers' devices
+  get this definition instead of one generated from their clusters. `coverage.js --check` refuses
+  such a `zigbee_model`.
 * Several similar models share their code through the brand's `base/` folder.
 
 ## 3. Verify

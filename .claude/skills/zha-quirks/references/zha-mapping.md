@@ -9,7 +9,7 @@ values as zigbee2mqtt would publish them.
 
 | Quirk | Rhai |
 |---|---|
-| `QuirkBuilder("<manufacturer>", "<model>")`, `.applies_to(..)` / `.also_applies_to(..)` | `zigbee_model: ["<model>"]` when the model ID alone identifies it; `fingerprint: [#{ model_id, manufacturer_name }, ..]` when ZHA lists manufacturers (Tuya: always) |
+| `QuirkBuilder("<manufacturer>", "<model>")`, `.applies_to(..)` / `.also_applies_to(..)` | `zigbee_model: ["<model>"]` when the model ID alone identifies it (a part number, a name of its own); `fingerprint: [#{ model_id, manufacturer_name }, ..]` when ZHA lists manufacturers (Tuya: always) or the model ID is common words or a short number (`Smart Dimmable Light`, `555853`: `coverage.js --check` refuses those as a `zigbee_model`) |
 | v1 `signature` (`models_info`, `endpoints`) | the same fingerprint; endpoints in it only when the quirk needs them to tell devices apart (a `_filter` in `dump`'s filters is the signature match) |
 | `.filter(..)`, `firmware_version_min/max` | a fingerprint condition, or a script converter that checks the firmware (`meta.device`); read the filter's source (`dump` gives its line) |
 | `.friendly_name(model=, manufacturer=)`, the quirk's docstring | `model` (the product's model as sold; the model ID when nothing better is known), `vendor`, `description` |

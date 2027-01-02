@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { checkOrigins, readOrigins, zhaIdsOf } = require('../lib/origins');
+const { checkOrigins, isGeneric, readOrigins, zhaIdsOf } = require('../lib/origins');
 
 test('readOrigins reads one origin or a list of them', () => {
   const origins = readOrigins(
@@ -149,4 +149,32 @@ test('an ID marked as from ZHA is refused once herdsman has it', () => {
     assert.equal(found.length, 1, JSON.stringify(found));
     assert.match(found[0], new RegExp(`^OURS: ${id} is marked as from ZHA, but zigbee-herdsman-converters has it by now \\(as ${theirs.model}\\)`));
   }
+});
+
+test('a model ID of only description words or a short number is generic', () => {
+  const words = new Set(['smart', 'dimmable', 'light', 'remote', 'switch', 'triple']);
+  for (const id of ['Smart Dimmable Light', 'smart-light', '555853', 'Light\u0000\u0000']) {
+    assert.ok(isGeneric(id, words), id);
+  }
+  for (const id of ['MC3100ZB', '929003528702', ' NLWO - Triple remote switch', 'Smart+ AC05347', 'wdxldoj', '']) {
+    assert.ok(!isGeneric(id, words), id);
+  }
+});
+
+test('a zigbee model we chose must name the device, else a fingerprint with the manufacturer', () => {
+  const theirs = { model: 'OTHER', description: 'Smart dimmable light', zigbeeModel: ['other'] };
+  const generic = 'device(#{\n    zigbee_model: ["Smart Dimmable Light"],\n});\n';
+  assert.match(
+    problems({ script: generic, origin: 'zha', theirs })[0],
+    /^OURS: zigbee model "smart dimmable light" is only common words or a short number/,
+  );
+  const fingerprinted =
+    'device(#{\n    fingerprint: [#{ model_id: "Smart Dimmable Light", manufacturer_name: "BEGA" }],\n});\n';
+  assert.deepEqual(problems({ script: fingerprinted, origin: 'zha', theirs }), []);
+  // in a port of zigbee2mqtt's definition, only the IDs marked from ZHA are ours
+  const marked =
+    'device(#{\n    // "Light": from ZHA (zhaquirks/x.py, zha-quirks 2.6.0), not in zigbee2mqtt.\n' +
+    '    zigbee_model: ["Dimmable", "Light"],\n});\n';
+  const found = problems({ script: marked, origin: '[zigbee2mqtt, zha]', theirs: { ...theirs, model: 'OURS' } });
+  assert.deepEqual(found.map((p) => /zigbee model "(\w+)"/.exec(p)?.[1]), ['light']);
 });

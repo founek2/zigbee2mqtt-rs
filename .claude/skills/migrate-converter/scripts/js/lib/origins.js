@@ -3,7 +3,10 @@
 // source in words, or a list of them. Checked against herdsman-converters, so that a definition
 // zigbee2mqtt doesn't have never says `zigbee2mqtt`, and one it has always does; and against the
 // script's device IDs marked as ZHA's (the zha-quirks skill), so that `zha` is there exactly when
-// the script has some, and none of them is herdsman's by now.
+// the script has some, and none of them is herdsman's by now. A zigbee model we add ourselves (a
+// definition zigbee2mqtt doesn't have, an ID from ZHA) must name the device: only common words
+// or a short number match other makers' devices too, those need a fingerprint with the
+// manufacturer.
 const fs = require('node:fs');
 
 /**
@@ -103,6 +106,31 @@ function zhaIdsOf(script) {
   return { zigbeeModels, fingerprints };
 }
 
+/** The words of herdsman's device descriptions, lower case ("smart", "dimmable", "light", ..). */
+function deviceWords(definitions) {
+  const words = new Set();
+  for (const d of definitions) {
+    for (const w of (d.description ?? '').toLowerCase().split(/[^a-z]+/)) {
+      if (w) words.add(w);
+    }
+  }
+  return words;
+}
+
+/**
+ * Whether a model ID says nothing of its maker: only words of device descriptions (`words`) and
+ * numbers of fewer than 8 digits ("Smart Dimmable Light", "555853"), but not a part number
+ * ("MC3100ZB", "929003528702") or a name of its own ("NLWO - Triple remote switch").
+ */
+function isGeneric(modelId, words) {
+  const tokens = modelId
+    .replace(/\0[\s\S]*$/, '')
+    .toLowerCase()
+    .split(/[\s\-_+./()]+/)
+    .filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => words.has(t) || /^\d{1,7}$/.test(t));
+}
+
 /** herdsman's definition a device of zigbee model `z` (lower case) gets: as sent, else without its
  * NUL padding (`getFromLookup`). */
 function herdsmanByZigbeeModel(theirs, z) {
@@ -144,6 +172,7 @@ function herdsmanMatches(definitions) {
 function checkOrigins({ scripts, verified, herdsmanModels, definitions }) {
   const origins = readOrigins(fs.readFileSync(verified, 'utf8'));
   const theirs = herdsmanMatches(definitions);
+  const words = deviceWords(definitions);
   const problems = [];
   for (const [model, script] of scripts) {
     const origin = origins.get(model) ?? [];
@@ -153,6 +182,13 @@ function checkOrigins({ scripts, verified, herdsmanModels, definitions }) {
     }
     const text = fs.readFileSync(script, 'utf8');
     problems.push(...zhaProblems({ model, script, text, origin, theirs }));
+    // the zigbee models we chose: all of a definition zigbee2mqtt doesn't have, the ones from ZHA
+    const ours = origin.includes('zigbee2mqtt') ? zhaIdsOf(text).zigbeeModels : matchesOf(text).zigbeeModels;
+    for (const z of ours.filter((z) => isGeneric(z, words))) {
+      problems.push(
+        `${model}: zigbee model ${JSON.stringify(z)} is only common words or a short number, other makers' devices may report it too: match it by a fingerprint with the manufacturer (${script})`,
+      );
+    }
     if (origin.includes('zigbee2mqtt')) {
       if (!herdsmanModels.has(model)) {
         problems.push(
@@ -161,11 +197,11 @@ function checkOrigins({ scripts, verified, herdsmanModels, definitions }) {
       }
       continue;
     }
-    const ours = matchesOf(text);
+    const matches = matchesOf(text);
     const same =
       (herdsmanModels.has(model) ? model : undefined) ??
-      ours.zigbeeModels.map((z) => herdsmanByZigbeeModel(theirs, z)).find((m) => m) ??
-      ours.fingerprints.map((f) => theirs.fingerprints.get(f)).find((m) => m);
+      matches.zigbeeModels.map((z) => herdsmanByZigbeeModel(theirs, z)).find((m) => m) ??
+      matches.fingerprints.map((f) => theirs.fingerprints.get(f)).find((m) => m);
     if (same) {
       problems.push(
         `${model}: origin ${origin.join(', ')}, but zigbee-herdsman-converters has the device as ${same}: compare them (${script})`,
@@ -200,4 +236,4 @@ function zhaProblems({ model, script, text, origin, theirs }) {
   );
 }
 
-module.exports = { checkOrigins, herdsmanMatches, matchesOf, readOrigins, zhaIdsOf };
+module.exports = { checkOrigins, herdsmanMatches, isGeneric, matchesOf, readOrigins, zhaIdsOf };

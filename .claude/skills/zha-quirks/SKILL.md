@@ -70,6 +70,9 @@ when two definitions fit. Then:
 `coverage.js --check` (the migrate-converter skill) reads those comments: it fails when a script
 has IDs from ZHA without `zha` in its origin, `[zigbee2mqtt, zha]` without such IDs, or an ID
 zigbee2mqtt has by now (after a herdsman update: take it out, zigbee2mqtt's definition has it).
+It also refuses a zigbee model from ZHA that is only common words or a short number (`Smart
+Dimmable Light`, `555853`): other makers' devices report those too, so it needs a fingerprint with
+the quirk's manufacturer.
 
 **Security:** the tools import zha-quirks, zha and zigpy from PyPI at the pinned versions, in their
 own environment (`~/.cache/zigbee2mqtt-rs/zha-quirks-2.6.0/`), the same trust as running
