@@ -57,6 +57,9 @@ impl EzspFront {
                 status: ok,
                 value: if config_id == ids::config::KEY_TABLE_SIZE {
                     self.key_table_size
+                } else if self.rehearsal && config_id == 0x0d {
+                    // SECURITY_LEVEL on the synthetic coordinator.
+                    5
                 } else {
                     0
                 },

@@ -3,6 +3,7 @@
 mod command;
 mod keys;
 mod network;
+mod rehearsal;
 mod send;
 mod wire;
 
@@ -25,6 +26,7 @@ const INVALID_FRAME_ID: u8 = 0x31;
 
 pub(crate) struct EzspFront {
     protocol: u8,
+    rehearsal: bool,
     stack_version: StackVersion,
     key_table_size: u16,
     security: Option<InitialSecurityState>,
@@ -60,6 +62,7 @@ impl EzspFront {
     pub fn new(protocol: u8, key_table_size: u16) -> EzspFront {
         EzspFront {
             protocol,
+            rehearsal: false,
             stack_version: stack_version(protocol),
             key_table_size,
             security: None,
@@ -276,6 +279,17 @@ fn answer(connection: &Connection, data: &[u8], extended: &mut bool) -> Option<V
         *extended = true;
     }
     with_front(connection, |front, mesh| {
+        if front.rehearsal
+            && let Some(reply) = front.rehearsal_response(mesh, header.frame_id, header.params)
+        {
+            return frame::encode(
+                format,
+                header.seq,
+                CONTROL_RESPONSE,
+                header.frame_id,
+                &reply,
+            );
+        }
         let response = front.respond(mesh, header.frame_id, header.params);
         let params = response.encode(ProtocolVersion(front.protocol));
         let id = response.frame_id();
