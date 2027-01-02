@@ -9,9 +9,12 @@ const PAGE = 200
 
 const query = ref('')
 const partial = ref(false)
-const own = ref(false)
+/** `''` (any), an origin of the list (`zigbee2mqtt`, `ZHA`, `other`), or `own` (not in zigbee2mqtt) */
+const origin = ref('')
 const showAll = ref(false)
 
+const ORDER = ['zigbee2mqtt', 'ZHA', 'other']
+const origins = ORDER.filter((o) => devices.some((d) => d.origin.includes(o)))
 const hasOwn = devices.some((d) => d.own)
 
 const words = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boolean))
@@ -19,7 +22,7 @@ const words = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boole
 const matching = computed(() =>
   devices.filter((d) => {
     if (partial.value && d.state === '✅') return false
-    if (own.value && !d.own) return false
+    if (origin.value === 'own' ? !d.own : origin.value && !d.origin.includes(origin.value)) return false
     const haystack = [d.vendor, d.model, d.description, ...d.also].join(' ').toLowerCase()
     return words.value.every((w) => haystack.includes(w))
   }),
@@ -38,7 +41,14 @@ const shown = computed(() => (showAll.value ? matching.value : matching.value.sl
         aria-label="Search devices"
       />
       <label><input v-model="partial" type="checkbox" /> only partly ported (🟡)</label>
-      <label v-if="hasOwn"><input v-model="own" type="checkbox" /> only devices zigbee2mqtt doesn't have</label>
+      <label>
+        origin
+        <select v-model="origin" aria-label="Filter by origin">
+          <option value="">any</option>
+          <option v-for="o in origins" :key="o" :value="o">{{ o }}</option>
+          <option v-if="hasOwn" value="own">not in zigbee2mqtt</option>
+        </select>
+      </label>
     </div>
     <p class="count">
       {{ matching.length }} of {{ devices.length }} devices<template v-if="!devices.length">
@@ -49,6 +59,7 @@ const shown = computed(() => (showAll.value ? matching.value : matching.value.sl
       <thead>
         <tr>
           <th>Device</th>
+          <th>Origin</th>
           <th>State</th>
           <th>Verified</th>
           <th>Ported</th>
@@ -61,6 +72,7 @@ const shown = computed(() => (showAll.value ? matching.value : matching.value.sl
             <div v-if="d.own" class="also">Not in zigbee2mqtt</div>
             <div v-if="d.also.length" class="also">Also: {{ d.also.join(', ') }}</div>
           </td>
+          <td class="origin">{{ d.origin.join(' + ') }}</td>
           <td class="state">{{ d.state }}</td>
           <td>{{ d.verified }}</td>
           <td class="date">{{ d.date }}</td>
@@ -97,6 +109,16 @@ const shown = computed(() => (showAll.value ? matching.value : matching.value.sl
 }
 .state {
   text-align: center;
+}
+.origin {
+  white-space: nowrap;
+}
+.filters select {
+  margin-left: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
 }
 .date {
   white-space: nowrap;

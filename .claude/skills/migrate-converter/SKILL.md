@@ -146,9 +146,10 @@ ports broke:
 **What is left to port:** `scripts/js/coverage.js` (needs the same `NODE_PATH`) counts the
 definitions that have a script in `crates/devices/definitions/` (matched by model) and lists the vendor files with the
 biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
-`--missing` / `--json` all of them. `--check` fails when a definition herdsman doesn't have lacks an
-`origin` in `docs/verified.yaml`, or when herdsman has added a device with one: run it after adding
-a definition, and when the herdsman version changes. The device numbers of the documentation site
+`--missing` / `--json` all of them. `--check` fails when the `origin` of a definition in
+`docs/verified.yaml` is missing, says `zigbee2mqtt` for a model herdsman doesn't have or doesn't for one
+it has, or when herdsman has added a device marked as not zigbee2mqtt's: run it after adding a
+definition, and when the herdsman version changes. The device numbers of the documentation site
 and of the README's badge are counted by `ci/docs-data.sh devices` (`--snapshot`, herdsman's models,
 against the bundled definitions): nothing to update by hand. What to port
 next, in which batch and what each batch must build first, is planned in
@@ -287,15 +288,17 @@ If you wrote Rust, review it against section 9 of `references/native-code.md` be
   (`zigbee2mqtt-rs print-definition --site`, run by the release, ci/docs-data.sh); `cargo nextest run --workspace` fails when a
   definition has no entry in `verified.yaml`.
   ```yaml
-  "SNZB-02LD": {date: 2026-11-27}                                # ✅, not verified on hardware
-  "H1Z": {date: 2026-11-30, state: "🟡"}                         # something is left out
-  "DZ": {date: 2026-11-27, verified: "paired (Dongle-E)"}        # the user tested it
+  "SNZB-02LD": {date: 2026-11-27, origin: zigbee2mqtt}                          # ✅, not verified on hardware
+  "H1Z": {date: 2026-11-30, state: "🟡", origin: zigbee2mqtt}                   # something is left out
+  "DZ": {date: 2026-11-27, verified: "paired (Dongle-E)", origin: zigbee2mqtt}  # the user tested it
   ```
   * `date`: today.
   * `state`: omit it (✅) when `rhaiport compare` prints `identical` and every converter is ported; `🟡`
     when something is left out. Explain any 🟡, and any deliberate difference from zigbee2mqtt, in `docs/devices/notes/<page name>.md` (shown on the device's page; the page name is the model with characters other than letters, digits, `-`, `_` and `.` replaced by `_`).
-  * `origin`: only for a device zigbee2mqtt doesn't have, where the definition comes from
-    (`references/own-definitions.md`).
+  * `origin`: where the definition comes from, on every entry. `zigbee2mqtt` for a port of
+    herdsman's definition; `[zigbee2mqtt, zha]` when the script also matches device IDs that
+    only ZHA's quirks list (the zha-quirks skill); `zha` or a text for a device zigbee2mqtt doesn't
+    have (`references/own-definitions.md`).
   * `verified`: omit it (`no`) unless the user tested it on hardware.
 
 * Summarize for the user:

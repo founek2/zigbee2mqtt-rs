@@ -2,6 +2,7 @@
 // `zigbee2mqtt-rs print-definition --site`). The texts of the exposes and options follow zigbee2mqtt.io's
 // device pages.
 
+import { inZigbee2mqtt, originLabel, originMarkdown } from './origin'
 import fs from 'node:fs'
 import path from 'node:path'
 import { repoLink } from '../.vitepress/version'
@@ -57,8 +58,8 @@ export interface Device {
   state: string
   verified: string
   date: string
-  /** where the definition comes from, for a device zigbee2mqtt doesn't have */
-  origin?: string
+  /** where the definition comes from: `zigbee2mqtt`, `zha` or another source in words (./origin.ts) */
+  origin: string[]
 }
 
 /** devices.json next to this file; none (with a warning) when it hasn't been generated. */
@@ -207,20 +208,24 @@ function fingerprintTable(fingerprints: Fingerprint[]): string[] {
   return lines
 }
 
-/** The rows on the port, and zigbee2mqtt's page of the device when it has one. */
+/** The rows on the port: where the definition comes from, and zigbee2mqtt's page of the device
+ * when it has one. */
 function portRows(d: Device): string[] {
   const complete = d.state === '✅'
   const verified = `on ${d.date}, verified on hardware: ${text(d.verified)}`
-  if (d.origin) {
-    return [
-      `| zigbee2mqtt-rs | ${complete ? '✅ added' : `${d.state} partly supported, added`} ${verified} |`,
-      `| zigbee2mqtt | not supported there, the definition comes from: ${text(d.origin)} |`,
-    ]
-  }
-  return [
-    `| zigbee2mqtt-rs | ${complete ? '✅ ported' : `${d.state} partly ported`} ${verified} |`,
-    `| zigbee2mqtt | [${text(d.model)}](https://www.zigbee2mqtt.io/devices/${d.slug}.html) |`,
+  const origins = d.origin.map((o) => originMarkdown(o, text)).join(', ')
+  const ported = d.origin.some((o) => originLabel(o) !== 'other')
+  const done = ported ? 'ported' : 'added'
+  const rows = [
+    `| zigbee2mqtt-rs | ${complete ? `✅ ${done}` : `${d.state} partly ${done}`} ${verified} |`,
+    `| Origin | ${origins} |`,
   ]
+  if (inZigbee2mqtt(d.origin)) {
+    rows.push(`| zigbee2mqtt | [${text(d.model)}](https://www.zigbee2mqtt.io/devices/${d.slug}.html) |`)
+  } else {
+    rows.push('| zigbee2mqtt | not supported there |')
+  }
+  return rows
 }
 
 /** The markdown of a device page; `notes` are hand-written notes, when there are some. */

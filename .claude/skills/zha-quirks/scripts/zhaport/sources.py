@@ -137,9 +137,19 @@ def script_of(model: str) -> Path | None:
     return None
 
 
-def origin_of(model: str) -> str | None:
-    """The `origin` of a model in docs/verified.yaml (a definition zigbee2mqtt doesn't have)."""
+def origin_of(model: str) -> list[str]:
+    """The `origin` of a model in docs/verified.yaml, as a list: `zigbee2mqtt`, `zha` or a text."""
     verified = ROOT / "docs/verified.yaml"
-    line = re.compile(r'^"' + re.escape(model) + r'":\s*\{.*\borigin:\s*"([^"]*)"', re.M)
-    m = line.search(verified.read_text())
-    return m.group(1) if m else None
+    entry = re.compile(r'^"' + re.escape(model) + r'":\s*\{(.*)\}', re.M).search(verified.read_text())
+    if not entry:
+        return []
+    tokens = [t.strip() for t in re.findall(r'\s*("(?:[^"\\]|\\.)*"|[:,[\]]|[^:,[\]"]+)', entry.group(1))]
+    value = lambda t: json.loads(t) if t.startswith('"') else t  # noqa: E731
+    for i in range(len(tokens) - 2):
+        if tokens[i] != "origin" or tokens[i + 1] != ":" or (i and tokens[i - 1] != ","):
+            continue
+        if tokens[i + 2] != "[":
+            return [value(tokens[i + 2])]
+        rest = tokens[i + 3 :]
+        return [value(t) for t in rest[: rest.index("]") if "]" in rest else None] if t != ","]
+    return []

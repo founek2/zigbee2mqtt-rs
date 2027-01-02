@@ -1,24 +1,45 @@
 'use strict';
-// The definitions zigbee2mqtt doesn't have: `origin` in docs/verified.yaml says where each comes
-// from. Checked against herdsman-converters, so that none is unmarked or marked in error.
+// Where each definition comes from: `origin` in docs/verified.yaml, `zigbee2mqtt`, `zha`, another
+// source in words, or a list of them. Checked against herdsman-converters, so that a definition
+// zigbee2mqtt doesn't have never says `zigbee2mqtt`, and one it has always does.
 const fs = require('node:fs');
 
-/** The models of a verified.yaml text with an `origin`. Each entry is one line; any other throws. */
-function originModels(text) {
-  const models = new Set();
+/**
+ * The origins of each model of a verified.yaml text: `zigbee2mqtt`, `zha` or a text. Each entry is
+ * one line; any other throws. An entry without an origin has none (an empty list).
+ */
+function readOrigins(text) {
+  const origins = new Map();
   for (const line of text.split('\n')) {
     const entry = /^("(?:[^"\\]|\\.)*"): \{(.*)\}\s*(?:#.*)?$/.exec(line);
     if (!entry) {
       if (!line.trim() || line.startsWith('#')) continue;
       throw new Error(`verified.yaml: not a one-line entry: ${line}`);
     }
-    // outside the quoted values, which may hold any text
-    const keys = entry[2].replace(/"(?:[^"\\]|\\.)*"/g, '""');
-    if (/(?:^|,)\s*origin:\s*\S/.test(keys)) {
-      models.add(JSON.parse(entry[1]));
-    }
+    origins.set(JSON.parse(entry[1]), originOf(entry[2]));
   }
-  return models;
+  return origins;
+}
+
+/** The tokens of an entry's flow map: quoted texts, bare words and the characters `:,[]`. */
+function tokens(map) {
+  return [...map.matchAll(/\s*("(?:[^"\\]|\\.)*"|[:,[\]]|[^:,[\]"]+)/g)].map((m) => m[1].trim());
+}
+
+/** The value of the `origin` key of an entry's flow map, as a list. */
+function originOf(map) {
+  const t = tokens(map);
+  const value = (v) => (v.startsWith('"') ? JSON.parse(v) : v);
+  for (let i = 0; i + 2 < t.length; i++) {
+    if (t[i] !== 'origin' || t[i + 1] !== ':' || (i > 0 && t[i - 1] !== ',')) continue;
+    if (t[i + 2] !== '[') return [value(t[i + 2])];
+    const list = [];
+    for (let j = i + 3; j < t.length && t[j] !== ']'; j++) {
+      if (t[j] !== ',') list.push(value(t[j]));
+    }
+    return list;
+  }
+  return [];
 }
 
 const strings = (list) => [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -65,19 +86,25 @@ function herdsmanMatches(definitions) {
 }
 
 /**
- * The problems, one line each: a script of a model herdsman-converters doesn't have without an
- * `origin`, and an `origin` whose model or device it has (by now, under another model maybe).
- * `scripts` maps our models to their files, `herdsmanModels` are its models and white labels.
+ * The problems, one line each: a script without an `origin`; a model herdsman-converters doesn't
+ * have whose origin says `zigbee2mqtt`; one it has whose origin doesn't; and a definition marked
+ * as not zigbee2mqtt's whose device herdsman has by now (under another model maybe). `scripts`
+ * maps our models to their files, `herdsmanModels` are its models and white labels.
  */
 function checkOrigins({ scripts, verified, herdsmanModels, definitions }) {
-  const origins = originModels(fs.readFileSync(verified, 'utf8'));
+  const origins = readOrigins(fs.readFileSync(verified, 'utf8'));
   const theirs = herdsmanMatches(definitions);
   const problems = [];
   for (const [model, script] of scripts) {
-    if (!origins.has(model)) {
+    const origin = origins.get(model) ?? [];
+    if (!origin.length) {
+      problems.push(`${model}: no origin in docs/verified.yaml (${script})`);
+      continue;
+    }
+    if (origin.includes('zigbee2mqtt')) {
       if (!herdsmanModels.has(model)) {
         problems.push(
-          `${model}: not in zigbee-herdsman-converters, add its origin to docs/verified.yaml (${script})`,
+          `${model}: origin zigbee2mqtt, but zigbee-herdsman-converters doesn't have it: say where it comes from (${script})`,
         );
       }
       continue;
@@ -89,11 +116,11 @@ function checkOrigins({ scripts, verified, herdsmanModels, definitions }) {
       ours.fingerprints.map((f) => theirs.fingerprints.get(f)).find((m) => m);
     if (same) {
       problems.push(
-        `${model}: has an origin, but zigbee-herdsman-converters has the device as ${same}: compare them (${script})`,
+        `${model}: origin ${origin.join(', ')}, but zigbee-herdsman-converters has the device as ${same}: compare them (${script})`,
       );
     }
   }
   return problems;
 }
 
-module.exports = { checkOrigins, herdsmanMatches, matchesOf, originModels };
+module.exports = { checkOrigins, herdsmanMatches, matchesOf, readOrigins };

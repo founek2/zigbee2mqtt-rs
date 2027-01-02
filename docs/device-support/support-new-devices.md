@@ -422,6 +422,8 @@ A device that works should be built in, so that others get it without a script.
   "SP-120": {date: 2026-12-20, verified: "paired", origin: "messages captured from the device"}
   ```
 
+  (A port of zigbee2mqtt's definition has `origin: zigbee2mqtt`, one of a ZHA quirk `origin: zha`.)
+
   Use English names, values and descriptions, and zigbee2mqtt's usual ones where they exist
   (`e::contact()`, `e::battery()`), so that Home Assistant recognizes them. Consider also
   contributing it to zigbee-herdsman-converters, so that zigbee2mqtt users get it too.

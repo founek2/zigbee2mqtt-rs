@@ -7,6 +7,7 @@
 //! ported, [`ZhaCoverage`] how many of the devices of ZHA's quirks a definition matches.
 
 mod coverage;
+mod origin;
 mod zha_coverage;
 
 use std::collections::{BTreeMap, HashMap};
@@ -20,6 +21,7 @@ use crate::exposes::Expose;
 use crate::registry::{ScriptRef, bundled};
 
 pub use coverage::Coverage;
+pub use origin::Origin;
 pub use zha_coverage::ZhaCoverage;
 
 /// The hand-curated columns of one device.
@@ -34,11 +36,11 @@ pub struct Curated {
     /// ✅ (complete) when omitted; 🟡 when something is left out (see the notes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
-    /// Where the definition comes from when zigbee2mqtt doesn't have the device (an external
-    /// converter, the device's messages); ported from zigbee-herdsman-converters when omitted.
+    /// Where the definition comes from: `zigbee2mqtt`, `zha`, another source in words, or a list
+    /// (`[zigbee2mqtt, zha]`: zigbee2mqtt's definition with the device IDs ZHA adds).
     /// `coverage.js --check` (the migrate-converter skill) compares it with herdsman-converters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
+    #[serde(deserialize_with = "origin::one_or_many")]
+    pub origin: Vec<Origin>,
 }
 
 /// `docs/verified.yaml`: curated columns by model.
@@ -69,9 +71,8 @@ pub struct SiteDevice {
     pub verified: String,
     /// When the port was added
     pub date: String,
-    /// Where the definition comes from, for a device zigbee2mqtt doesn't have
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub origin: Option<String>,
+    /// Where the definition comes from (`zigbee2mqtt`, `zha`, or another source in words)
+    pub origin: Vec<Origin>,
 }
 
 /// A white label of a [`SiteDevice`], with the names its page shows.
@@ -241,18 +242,36 @@ mod tests {
     }
 
     #[test]
-    fn origin_marks_a_device_zigbee2mqtt_does_not_have() {
+    fn origin_is_one_source_or_a_list() {
         let parse = serde_yaml::from_str::<CuratedColumns>;
-        let curated = parse(
-            "\"A\": {date: 2026-12-20, origin: \"its maker's external converter\"}\n\"B\": {date: 2026-12-20}\n",
-        )
+        let curated = parse(concat!(
+            "\"A\": {date: 2026-12-20, origin: \"its maker's external converter\"}\n",
+            "\"B\": {date: 2026-12-20, origin: zigbee2mqtt}\n",
+            "\"C\": {date: 2026-12-20, origin: [zigbee2mqtt, zha]}\n",
+        ))
         .unwrap();
-        let origin = curated["A"].origin.as_deref();
-        assert_eq!(origin, Some("its maker's external converter"));
-        assert_eq!(curated["B"].origin, None);
-        // a typo would pass for a port of zigbee2mqtt's definition
-        let typo = parse("\"A\": {date: 2026-12-20, orgin: \"x\"}\n").unwrap_err();
-        assert!(typo.to_string().contains("orgin"), "{typo}");
+        let other = Origin::Other("its maker's external converter".into());
+        assert_eq!(curated["A"].origin, [other]);
+        assert_eq!(curated["B"].origin, [Origin::Zigbee2mqtt]);
+        assert_eq!(curated["C"].origin, [Origin::Zigbee2mqtt, Origin::Zha]);
+        let json = serde_json::to_value(&curated["C"].origin).unwrap();
+        assert_eq!(json, serde_json::json!(["zigbee2mqtt", "zha"]));
+        // every entry says where it comes from, a typo doesn't pass
+        for (yaml, error) in [
+            ("\"A\": {date: 2026-12-20}\n", "missing field `origin`"),
+            ("\"A\": {date: 2026-12-20, origin: []}\n", "an empty list"),
+            (
+                "\"A\": {date: 2026-12-20, origin: [zha, zha]}\n",
+                "'zha' twice",
+            ),
+            (
+                "\"A\": {date: 2026-12-20, origin: zha, orgin: x}\n",
+                "orgin",
+            ),
+        ] {
+            let e = parse(yaml).unwrap_err().to_string();
+            assert!(e.contains(error), "{yaml}: {e}");
+        }
     }
 
     #[test]

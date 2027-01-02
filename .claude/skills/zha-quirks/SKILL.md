@@ -44,7 +44,7 @@ next step:
 |---|---|---|
 | has it | no script | port zigbee2mqtt's definition (migrate-converter); `compare` for what ZHA does differently |
 | has it | script | done; `compare` if something looks wrong |
-| has it | script with an `origin` | zigbee2mqtt got the device: switch to its definition (`own-definitions.md`, section 4) |
+| has it | script whose `origin` isn't `zigbee2mqtt` | zigbee2mqtt got the device: switch to its definition (`own-definitions.md`, section 4) |
 | doesn't | no script | port the quirk: section 3 |
 | doesn't | script | ported; `compare` checks the script against the quirk |
 
@@ -54,6 +54,16 @@ devices are matched by their model ID and manufacturer name (and, when nothing m
 router or an end device, for fingerprints that name a type), without endpoints: a fingerprint that
 needs endpoints or firmware doesn't match here, so check a device ZHA alone seems to have in
 herdsman's `dist/devices/` too (`grep -rn '"<model ID>"'`).
+
+**A variant of a device zigbee2mqtt has** (ZHA's quirk lists its ID beside IDs zigbee2mqtt has: an
+old `_TYST11_` ID, another Tuya manufacturer name, a model ID without its suffix): add the ID to
+the script of zigbee2mqtt's definition. Pick that definition by what the quirk does (its endpoints,
+its datapoints), not by which definition most of the quirk's other devices match. Leave the ID out
+when two definitions fit. Then:
+* put a comment above the added IDs that names the quirk file (`// The IDs below are from ZHA
+  (zhaquirks/tuya/ts0601_switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.`);
+* write a note in `docs/devices/notes/<page>.md` that lists them;
+* set `origin: [zigbee2mqtt, zha]` in `docs/verified.yaml`.
 
 **Security:** the tools import zha-quirks, zha and zigpy from PyPI at the pinned versions, in their
 own environment (`~/.cache/zigbee2mqtt-rs/zha-quirks-2.6.0/`), the same trust as running
@@ -114,7 +124,8 @@ the quirk's constructs to the Rhai API.
    purpose (say why in the header and in `docs/devices/notes/<page>.md`).
 5. Tests from the quirk's converters (its source is the reference, not your output), `--validate`,
    the Home Assistant check of `own-definitions.md` section 3.
-6. `docs/verified.yaml`: `origin: "ZHA quirk zhaquirks/<vendor>/<file>.py (zha-quirks 2.6.0)"`.
+6. `docs/verified.yaml`: `origin: zha`; the script's header names the quirk file
+   (`zhaquirks/<vendor>/<file>.py`, zha-quirks 2.6.0).
 
 ## 4. Maintaining the tools
 

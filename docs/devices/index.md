@@ -1,6 +1,8 @@
 ---
 description: "The {coverage.definitions} Zigbee device definitions of zigbee2mqtt-rs: search by vendor, model or description."
 title: Supported devices
+# no outline: the device list gets the page's whole width
+aside: false
 ---
 
 # Supported devices

@@ -26,8 +26,9 @@ cargo install cargo-nextest      # the test runner
   API](https://founek2.github.io/zigbee2mqtt-rs/device-support/script-api) lists what scripts can
   do. A port of a zigbee-herdsman-converters definition follows the `migrate-converter` skill in
   `.claude/skills/migrate-converter/`, which also has the tools that compare a script with
-  zigbee2mqtt's definition. A device zigbee2mqtt doesn't have is welcome too: its entry in
-  `docs/verified.yaml` gets an `origin` that says where the definition comes from.
+  zigbee2mqtt's definition. A device zigbee2mqtt doesn't have is welcome too. Every entry in
+  `docs/verified.yaml` has an `origin`: `zigbee2mqtt` for a port, `zha` or words that say where
+  the definition comes from otherwise.
 * **Everything else:** [Code layout](https://founek2.github.io/zigbee2mqtt-rs/development/code-layout)
   describes the crates, and [CLAUDE.md](CLAUDE.md) the rules the code follows: which layer holds
   what, the one place each mechanism lives in, types over JSON, locks and the single-threaded

@@ -1,5 +1,6 @@
 // The device list (devices/index.md): what it shows and searches of each device.
 import path from 'node:path'
+import { inZigbee2mqtt, originLabel } from './origin'
 import { readDevices } from './render'
 
 export interface ListedDevice {
@@ -10,6 +11,8 @@ export interface ListedDevice {
   state: string
   verified: string
   date: string
+  /** where the definition comes from: `zigbee2mqtt`, `ZHA`, `other` (./origin.ts) */
+  origin: string[]
   /** a device zigbee2mqtt doesn't have */
   own: boolean
   /** white labels: "vendor model" */
@@ -32,7 +35,8 @@ export default {
       state: d.state,
       verified: d.verified,
       date: d.date,
-      own: d.origin !== undefined,
+      origin: [...new Set(d.origin.map(originLabel))],
+      own: !inZigbee2mqtt(d.origin),
       also: d.white_label.map((w) => `${w.vendor} ${w.model}`),
     }))
   },

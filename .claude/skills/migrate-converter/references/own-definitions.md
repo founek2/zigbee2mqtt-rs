@@ -76,22 +76,24 @@ against the quirk. Read the quirk's Python too: a v1 quirk's behaviour is code i
 
 ## 4. Mark it
 
-In `docs/verified.yaml`, on one line, with an `origin` naming the source in words a user
-understands:
+In `docs/verified.yaml`, on one line, with an `origin` that says where the definition comes from:
+`zha` for a ZHA quirk (the zha-quirks skill; the quirk file goes into the script's header), any
+other source in words a user understands:
 
 ```yaml
 "SP-120": {date: 2026-12-20, origin: "Acme's external converter sp120.js"}
-"3130": {date: 2027-01-02, origin: "ZHA quirk zhaquirks/centralite/cl_3130.py (zha-quirks 2.6.0)"}
+"ZX-10": {date: 2027-01-02, origin: zha}
 "SP-130": {date: 2026-12-20, verified: "paired", origin: "messages captured from the device"}
 ```
 
-The device's page then says "not supported there, the definition comes from: .." instead of
-linking to zigbee2mqtt.io, and the device list marks it. `bridge/devices` doesn't change: the
+Never `zigbee2mqtt`: that is for a port of herdsman's definition. The device's page then shows
+the origin and says zigbee2mqtt doesn't support the device instead of linking to zigbee2mqtt.io,
+and the device list marks it (*Not in zigbee2mqtt*, and its filter by origin). `bridge/devices` doesn't change: the
 `source` stays `native`. `state` is 🟡 when a known feature of the device is left out.
 
 Then `node $S/js/coverage.js --check` must print `origins: ok`. It also fails once herdsman gets the
 device, usually after a version bump. Then compare the two (`rp compare`), switch to herdsman's
-names and values, remove the `origin`, and tell the user what changes for people who already use
+names and values, make the `origin` `zigbee2mqtt`, and tell the user what changes for people who already use
 the device.
 
 Suggest contributing the definition to zigbee-herdsman-converters too.

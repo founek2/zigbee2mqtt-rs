@@ -99,7 +99,7 @@ def describe_z2m(z: dict[str, Any] | None) -> str:
 def describe_ours(o: dict[str, Any] | None) -> str:
     if not o:
         return "no script (a definition would be generated)"
-    origin = f", origin: {o['origin']}" if o.get("origin") else ""
+    origin = f", origin: {', '.join(o['origin'])}" if o.get("origin") else ""
     return f"{o['model']} in {o['script']}{origin}"
 
 
@@ -107,7 +107,7 @@ def next_step(z: dict[str, Any] | None, o: dict[str, Any] | None) -> str:
     if z and not o:
         return f"port zigbee2mqtt's {z['model']} (migrate-converter skill); `compare` shows what ZHA does differently"
     if z and o:
-        if o.get("origin"):
+        if "zigbee2mqtt" not in o.get("origin", []):
             return f"zigbee2mqtt has it now: switch to its {z['model']} (own-definitions.md, section 4)"
         return "done; `compare` shows what ZHA does differently"
     if o:
