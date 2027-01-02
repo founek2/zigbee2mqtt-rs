@@ -60,3 +60,33 @@ export function fillCoverage(text: string, coverage: Coverage): string {
     return typeof value === 'number' || typeof value === 'string' ? String(value) : all
   })
 }
+
+export interface ZhaGap {
+  vendor: string
+  missing: number
+}
+
+export interface ZhaCoverage {
+  zha_quirks_version: string
+  /** the devices (manufacturer, model) of ZHA's quirks */
+  zha: number
+  /** ... that a definition matches */
+  supported: number
+  missing: number
+  /** `supported / zha` in percent, one decimal */
+  percent: string
+  /** the vendor folders of zha-quirks with devices left, the most left first */
+  gaps: ZhaGap[]
+}
+
+const zhaFile = path.join(path.dirname(new URL(import.meta.url).pathname), 'zha-coverage.json')
+
+/** zha-coverage.json, written by `zigbee2mqtt-rs print-definition --zha-coverage`; a stand-in of
+ * zeros (with a warning) when it hasn't been generated. */
+export function readZhaCoverage(): ZhaCoverage {
+  if (!fs.existsSync(zhaFile)) {
+    console.warn(`${zhaFile} is missing, the ZHA counts are 0. Generate it with\n  ci/docs-data.sh devices`)
+    return { zha_quirks_version: '?', zha: 0, supported: 0, missing: 0, percent: '0.0', gaps: [] }
+  }
+  return JSON.parse(fs.readFileSync(zhaFile, 'utf8'))
+}

@@ -2,7 +2,8 @@
 //! `bridge/devices` definition payload matched for each model ID, as one JSON line each (used to
 //! compare scripts with herdsman-converters). `print-definition --site <file>` writes the
 //! supported devices of the documentation site, `print-definition --coverage <file>` how many of
-//! zigbee2mqtt's devices are ported, `print-definition --settings <file>` its
+//! zigbee2mqtt's devices are ported, `print-definition --zha-coverage <file>` how many of the
+//! devices of ZHA's quirks are supported, `print-definition --settings <file>` its
 //! settings reference, and `print-definition --discovery <file>` the Home Assistant discovery of
 //! every definition ([`crate::print_discovery`]).
 
@@ -10,12 +11,13 @@ use std::io::{BufRead, Write};
 
 use devices::print::{
     PrintOptions, load_registry, print_definitions, print_with, write_site_coverage,
-    write_site_devices,
+    write_site_devices, write_zha_coverage,
 };
 
 const USAGE: &str = r#"Usage: zigbee2mqtt-rs print-definition [options] <model ID>...
        zigbee2mqtt-rs print-definition --site <file>
        zigbee2mqtt-rs print-definition --coverage <file> [--badge <file>]
+       zigbee2mqtt-rs print-definition --zha-coverage <file> [--badge <file>]
        zigbee2mqtt-rs print-definition --settings <file>
        zigbee2mqtt-rs print-definition --discovery <file> [--config FILE] [--devices DIR]
        zigbee2mqtt-rs print-definition --batch [--devices DIR]
@@ -38,7 +40,11 @@ Options:
   --coverage FILE       write how many of zigbee-herdsman-converters' definitions are ported
                         (coverage.json of the documentation site), counted against
                         docs/devices/herdsman.json (run in the repository root)
-  --badge FILE          with --coverage, also the shields.io endpoint badge of the README
+  --zha-coverage FILE   write how many of the devices of ZHA's quirks a definition matches
+                        (zha-coverage.json of the documentation site), counted against
+                        docs/devices/zha.json (run in the repository root)
+  --badge FILE          with --coverage or --zha-coverage, also the shields.io endpoint badge of
+                        the README
   --settings FILE       write the settings reference of the documentation site
                         (settings.json) from the settings' doc comments
   --discovery FILE      write the exposes and the Home Assistant discovery messages of one device
@@ -98,7 +104,10 @@ pub async fn run(args: &[String]) -> i32 {
         };
     }
     if args.iter().any(|a| a == "--coverage") {
-        return coverage(args);
+        return coverage(args, "--coverage");
+    }
+    if args.iter().any(|a| a == "--zha-coverage") {
+        return coverage(args, "--zha-coverage");
     }
     if let Some(i) = args.iter().position(|a| a == "--settings") {
         let Some(out) = args.get(i + 1) else {
@@ -130,30 +139,40 @@ pub async fn run(args: &[String]) -> i32 {
     }
 }
 
-/// `--coverage FILE [--badge FILE]`: what [`write_site_coverage`] counts.
-fn coverage(args: &[String]) -> i32 {
+/// `--coverage FILE [--badge FILE]`: what [`write_site_coverage`] counts;
+/// `--zha-coverage FILE [--badge FILE]`: what [`write_zha_coverage`] counts.
+fn coverage(args: &[String], flag: &str) -> i32 {
     let value = |name: &str| {
         let i = args.iter().position(|a| a == name)?;
         Some(args.get(i + 1).map(std::path::Path::new))
     };
-    let (Some(Some(out)), badge) = (value("--coverage"), value("--badge")) else {
-        eprintln!("error: --coverage needs a file\n\n{USAGE}");
+    let (Some(Some(out)), badge) = (value(flag), value("--badge")) else {
+        eprintln!("error: {flag} needs a file\n\n{USAGE}");
         return 2;
     };
     let Some(badge) = badge.map_or(Some(None), |b| b.map(Some)) else {
         eprintln!("error: --badge needs a file\n\n{USAGE}");
         return 2;
     };
-    match write_site_coverage(std::path::Path::new("docs"), out, badge) {
-        Ok(c) => {
-            eprintln!(
-                "{} of {} definitions of zigbee-herdsman-converters {} ported ({}%), written to {}",
-                c.ported,
-                c.herdsman,
-                c.herdsman_version,
-                c.percent,
-                out.display()
-            );
+    let docs = std::path::Path::new("docs");
+    let counted = if flag == "--zha-coverage" {
+        write_zha_coverage(docs, out, badge).map(|c| {
+            format!(
+                "{} of {} devices of zha-quirks {} supported ({}%)",
+                c.supported, c.zha, c.zha_quirks_version, c.percent
+            )
+        })
+    } else {
+        write_site_coverage(docs, out, badge).map(|c| {
+            format!(
+                "{} of {} definitions of zigbee-herdsman-converters {} ported ({}%)",
+                c.ported, c.herdsman, c.herdsman_version, c.percent
+            )
+        })
+    };
+    match counted {
+        Ok(summary) => {
+            eprintln!("{summary}, written to {}", out.display());
             0
         }
         Err(e) => {

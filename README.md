@@ -1,6 +1,7 @@
 # zigbee2mqtt-rs
 
 [![zigbee2mqtt devices ported](https://img.shields.io/endpoint?url=https%3A%2F%2Ffounek2.github.io%2Fzigbee2mqtt-rs%2Fbadges%2Fdevices.json)](https://founek2.github.io/zigbee2mqtt-rs/devices)
+[![ZHA devices supported](https://img.shields.io/endpoint?url=https%3A%2F%2Ffounek2.github.io%2Fzigbee2mqtt-rs%2Fbadges%2Fzha.json)](https://founek2.github.io/zigbee2mqtt-rs/devices#devices-of-zha)
 
 zigbee2mqtt written in Rust. It uses the same WebSocket API and MQTT as the JavaScript version (the
 API that Home Assistant's integration uses), so it can replace zigbee2mqtt, with its web UI and

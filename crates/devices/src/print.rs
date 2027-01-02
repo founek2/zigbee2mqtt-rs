@@ -136,7 +136,7 @@ pub fn write_site_devices(docs_dir: &std::path::Path, out: &std::path::Path) -> 
     Ok(devices.len())
 }
 
-pub use super::docs::Coverage;
+pub use super::docs::{Coverage, ZhaCoverage};
 
 /// `zigbee2mqtt-rs print-definition --coverage <file> [--badge <file>]`: how many of
 /// herdsman-converters' definitions the bundled ones port (`coverage.json` of the documentation
@@ -148,17 +148,41 @@ pub fn write_site_coverage(
 ) -> Result<Coverage> {
     let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)])?;
     let coverage = Coverage::of_registry(&registry, docs_dir)?;
+    write_coverage(out, &coverage, badge.map(|b| (b, coverage.badge())))?;
+    Ok(coverage)
+}
+
+/// `zigbee2mqtt-rs print-definition --zha-coverage <file> [--badge <file>]`: how many of the
+/// devices of ZHA's quirks the bundled definitions match (`zha-coverage.json` of the
+/// documentation site), from `docs/devices/zha.json` below `docs_dir`, and the README's badge.
+pub fn write_zha_coverage(
+    docs_dir: &std::path::Path,
+    out: &std::path::Path,
+    badge: Option<&std::path::Path>,
+) -> Result<ZhaCoverage> {
+    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)])?;
+    let coverage = ZhaCoverage::of_registry(&registry, docs_dir)?;
+    write_coverage(out, &coverage, badge.map(|b| (b, coverage.badge())))?;
+    Ok(coverage)
+}
+
+/// `coverage` to `out` (pretty), and the badge to its file.
+fn write_coverage(
+    out: &std::path::Path,
+    coverage: &impl serde::Serialize,
+    badge: Option<(&std::path::Path, Json)>,
+) -> Result<()> {
     let write = |path: &std::path::Path, json: Vec<u8>| -> Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         Ok(std::fs::write(path, json)?)
     };
-    write(out, serde_json::to_vec_pretty(&coverage)?)?;
-    if let Some(badge) = badge {
-        write(badge, serde_json::to_vec(&coverage.badge())?)?;
+    write(out, serde_json::to_vec_pretty(coverage)?)?;
+    if let Some((path, badge)) = badge {
+        write(path, serde_json::to_vec(&badge)?)?;
     }
-    Ok(coverage)
+    Ok(())
 }
 
 #[cfg(test)]

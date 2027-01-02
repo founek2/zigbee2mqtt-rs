@@ -9,6 +9,8 @@ __pycache__/
 /docs/devices/devices.json
 /docs/devices/coverage.json
 /docs/devices/herdsman.json*
+/docs/devices/zha.json*
+/docs/devices/zha-coverage.json
 /docs/public/badges/
 /docs/reference/settings.json
 /docs/guide/help.txt

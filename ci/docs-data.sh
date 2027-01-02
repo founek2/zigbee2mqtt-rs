@@ -9,7 +9,12 @@
 #              counted against docs/devices/herdsman.json, herdsman's models (`coverage.js
 #              --snapshot` of the migrate-converter skill, with node and npm, else in the
 #              NODE_IMAGE docker image, node:26-trixie-slim by default); and the README's badge,
-#              docs/public/badges/devices.json (a shields.io endpoint, published with the site)
+#              docs/public/badges/devices.json (a shields.io endpoint, published with the site);
+#              docs/devices/zha-coverage.json and the badge docs/public/badges/zha.json: how many
+#              of the devices of ZHA's quirks a definition matches (`print-definition
+#              --zha-coverage`), counted against docs/devices/zha.json (`dump_registry.py
+#              --snapshot` of the zha-quirks skill, with uv, else in the UV_IMAGE docker image,
+#              ghcr.io/astral-sh/uv:python3.13-trixie-slim by default)
 #   reference  docs/reference/settings.json: the settings reference, from the settings' doc
 #              comments (`print-definition --settings`); docs/guide/help.txt: the command line of
 #              the getting started page (`--help`)
@@ -55,6 +60,20 @@ herdsman_snapshot() {
     fi
 }
 
+# The devices of ZHA's quirks by quirk file (`dump_registry.py --snapshot`) on stdout, from
+# zha-quirks installed from PyPI (zha-setup.sh); in a container like herdsman_snapshot without uv.
+zha_snapshot() {
+    local scripts=.claude/skills/zha-quirks/scripts
+    local snapshot='"$(./zha-setup.sh)" -I dump_registry.py --snapshot'
+    if command -v uv >/dev/null; then
+        (cd "$scripts" && bash -c "$snapshot")
+    else
+        tar -C "$scripts" -c zha-setup.sh dump_registry.py |
+            docker run --rm -i "${UV_IMAGE:-ghcr.io/astral-sh/uv:python3.13-trixie-slim}" \
+                bash -c "mkdir /work && cd /work && tar -x && $snapshot"
+    fi
+}
+
 parts=("$@")
 if [[ ${#parts[@]} -eq 0 ]]; then
     parts=(devices reference)
@@ -66,7 +85,11 @@ for part in "${parts[@]}"; do
             herdsman_snapshot > docs/devices/herdsman.json.tmp
             mv docs/devices/herdsman.json.tmp docs/devices/herdsman.json
             run print-definition --coverage docs/devices/coverage.json \
-                --badge docs/public/badges/devices.json ;;
+                --badge docs/public/badges/devices.json
+            zha_snapshot > docs/devices/zha.json.tmp
+            mv docs/devices/zha.json.tmp docs/devices/zha.json
+            run print-definition --zha-coverage docs/devices/zha-coverage.json \
+                --badge docs/public/badges/zha.json ;;
         reference)
             run print-definition --settings docs/reference/settings.json
             run --help > docs/guide/help.txt ;;

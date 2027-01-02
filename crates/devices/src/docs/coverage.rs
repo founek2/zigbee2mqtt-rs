@@ -123,24 +123,29 @@ impl Coverage {
 
     /// A shields.io endpoint badge (`https://img.shields.io/endpoint?url=..`).
     pub fn badge(&self) -> serde_json::Value {
-        let share: f64 = self.percent.parse().unwrap_or(0.0);
-        let color = match share {
-            s if s >= 95.0 => "brightgreen",
-            s if s >= 80.0 => "green",
-            s if s >= 60.0 => "yellow",
-            _ => "orange",
-        };
-        serde_json::json!({
-            "schemaVersion": 1,
-            "label": "zigbee2mqtt devices",
-            "message": format!("{}% ported", self.percent),
-            "color": color,
-        })
+        badge("zigbee2mqtt devices", &self.percent, "ported")
     }
 }
 
+/// A shields.io endpoint badge (`https://img.shields.io/endpoint?url=..`): `<percent>% <what>`.
+pub(super) fn badge(label: &str, percent: &str, what: &str) -> serde_json::Value {
+    let share: f64 = percent.parse().unwrap_or(0.0);
+    let color = match share {
+        s if s >= 95.0 => "brightgreen",
+        s if s >= 80.0 => "green",
+        s if s >= 60.0 => "yellow",
+        _ => "orange",
+    };
+    serde_json::json!({
+        "schemaVersion": 1,
+        "label": label,
+        "message": format!("{percent}% {what}"),
+        "color": color,
+    })
+}
+
 /// `part / all` in percent with one decimal, rounded, but 99.9 rather than 100.0 for less than all.
-fn percent(part: usize, all: usize) -> String {
+pub(super) fn percent(part: usize, all: usize) -> String {
     if all == 0 {
         return "0.0".into();
     }

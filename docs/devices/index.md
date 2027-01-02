@@ -25,6 +25,7 @@ to add it yourself.
 <script setup>
 import DeviceList from './DeviceList.vue'
 import { data as coverage } from './coverage.data'
+import { data as zha } from './zha-coverage.data'
 </script>
 
 <DeviceList />
@@ -43,3 +44,12 @@ building blocks scripts don't have yet; the biggest gaps are {{ coverage.biggest
 </p>
 
 The [device porting plan](../device-porting-plan.md) lists what is left in batches.
+
+## Devices of ZHA
+
+<p>
+Of the {{ zha.zha }} devices that ZHA's quirks (zha-quirks {{ zha.zha_quirks_version }}) handle,
+{{ zha.supported }} match a definition here ({{ zha.percent }}%)<span v-if="zha.missing > 0">; the
+vendors with the most left are {{ zha.biggest }}</span>. ZHA supports devices without a quirk from
+their clusters alone, as the definitions generated here do; those aren't counted.
+</p>

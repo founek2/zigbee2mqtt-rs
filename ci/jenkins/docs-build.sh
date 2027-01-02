@@ -11,7 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../../docs"
 
-for data in devices/devices.json devices/coverage.json public/badges/devices.json reference/settings.json guide/help.txt; do
+for data in devices/devices.json devices/coverage.json devices/zha-coverage.json public/badges/devices.json \
+    public/badges/zha.json reference/settings.json guide/help.txt; do
     [[ -f $data ]] || { echo "error: docs/$data is missing, run ci/docs-data.sh" >&2; exit 1; }
 done
 

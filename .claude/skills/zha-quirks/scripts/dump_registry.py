@@ -4,11 +4,17 @@ Runs inside the environment zha-setup.sh makes (zha-quirks and zha imported, so 
 runs), not with the system Python:
 
     "$(scripts/zha-setup.sh)" -I scripts/dump_registry.py > registry.json
+    "$(scripts/zha-setup.sh)" -I scripts/dump_registry.py --snapshot > docs/devices/zha.json
 
 Each entry of the registry becomes one JSON object: where it is defined, the devices it applies
 to, the zigpy transforms (clusters replaced or added, with the custom clusters' attributes,
 commands and Tuya datapoints), and the entities a v2 quirk defines. ZHA's own entities that match
 by model or manufacturer (`zha/application/platforms`) are listed under `platform_rules`.
+
+With --snapshot it writes only the devices instead: the zha-quirks version and, by quirk file, the
+(manufacturer, model) pairs its quirks apply to, a null manufacturer for any. That is what
+`zigbee2mqtt-rs print-definition --zha-coverage` counts for the documentation site and the
+README's badge (ci/docs-data.sh).
 """
 
 from __future__ import annotations
@@ -378,10 +384,33 @@ def platform_rules() -> list[dict[str, Any]]:
     return out
 
 
+def snapshot(registry: Any) -> dict[str, Any]:
+    files: dict[str, set[tuple[str | None, str]]] = {}
+    for e in registry:
+        if type(e).__name__ != "QuirkRegistryEntry":
+            continue
+        at = where_of_source(e.source) or "?"
+        pairs = files.setdefault(at.rsplit(":", 1)[0], set())
+        pairs.update((mi.manufacturer, mi.model) for mi in e.device_match.applies_to if mi.model)
+    return {
+        "version": version("zha-quirks"),
+        "files": {
+            f: [{"manufacturer": mf, "model": m} for mf, m in sorted(pairs, key=lambda p: (p[1], p[0] or ""))]
+            for f, pairs in sorted(files.items())
+            if pairs
+        },
+    }
+
+
 def main() -> None:
     zhaquirks.setup()
     from zha.quirks import DEVICE_REGISTRY
 
+    if sys.argv[1:] == ["--snapshot"]:
+        json.dump(snapshot(DEVICE_REGISTRY), sys.stdout, indent=1)
+        return
+    if sys.argv[1:]:
+        sys.exit(f"usage: {sys.argv[0]} [--snapshot]")
     entries = []
     for e in DEVICE_REGISTRY:
         if type(e).__name__ != "QuirkRegistryEntry":

@@ -117,33 +117,7 @@ impl Registry {
     /// model match; then a white label with a matching fingerprint replaces model / vendor /
     /// description. Only the matched definition's script is compiled.
     pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        // a device without a modelID gets the fingerprints without one, as in herdsman; an empty
-        // one is none (`zigbeeModel ? .. : "null"`, `if (device.modelID)`)
-        let given = dev.model_id.as_deref().filter(|m| !m.is_empty());
-        let model_id = given.unwrap_or(NO_MODEL_ID);
-        let candidates = self.candidates(model_id);
-        if candidates.is_empty() {
-            return None;
-        }
-        let index = if candidates.len() == 1 && !self.index[candidates[0]].zigbee_model.is_empty() {
-            Some(candidates[0])
-        } else {
-            let mut best: Option<(i64, usize)> = None;
-            for &i in &candidates {
-                if let Some(p) = self.index[i].fingerprint_priority(dev)
-                    && best.is_none_or(|(bp, _)| p > bp)
-                {
-                    best = Some((p, i));
-                }
-            }
-            best.map(|(_, i)| i).or_else(|| {
-                given?;
-                candidates
-                    .iter()
-                    .copied()
-                    .find(|i| self.index[*i].matches_zigbee_model(model_id))
-            })
-        }?;
+        let index = self.find_index(dev)?;
         let def = self.definition(index)?;
         let label = (self.index[index].white_label.iter())
             .position(|fingerprints| fingerprints.iter().any(|f| f.matches(dev)))
@@ -157,6 +131,37 @@ impl Registry {
                 .or_insert_with(|| Arc::new(def.with_white_label(label)))
                 .clone(),
         )
+    }
+
+    /// The position in [`Self::index`] of the definition [`Self::find_device`] picks, without
+    /// compiling its script.
+    pub fn find_index(&self, dev: &DeviceRecord) -> Option<usize> {
+        // a device without a modelID gets the fingerprints without one, as in herdsman; an empty
+        // one is none (`zigbeeModel ? .. : "null"`, `if (device.modelID)`)
+        let given = dev.model_id.as_deref().filter(|m| !m.is_empty());
+        let model_id = given.unwrap_or(NO_MODEL_ID);
+        let candidates = self.candidates(model_id);
+        if candidates.is_empty() {
+            return None;
+        }
+        if candidates.len() == 1 && !self.index[candidates[0]].zigbee_model.is_empty() {
+            return Some(candidates[0]);
+        }
+        let mut best: Option<(i64, usize)> = None;
+        for &i in &candidates {
+            if let Some(p) = self.index[i].fingerprint_priority(dev)
+                && best.is_none_or(|(bp, _)| p > bp)
+            {
+                best = Some((p, i));
+            }
+        }
+        best.map(|(_, i)| i).or_else(|| {
+            given?;
+            candidates
+                .iter()
+                .copied()
+                .find(|i| self.index[*i].matches_zigbee_model(model_id))
+        })
     }
 
     /// herdsman `findByDevice(device, generateForUnknown = true)`: the definition of the device,
