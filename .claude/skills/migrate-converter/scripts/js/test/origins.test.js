@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { checkOrigins, readOrigins } = require('../lib/origins');
+const { checkOrigins, readOrigins, zhaIdsOf } = require('../lib/origins');
 
 test('readOrigins reads one origin or a list of them', () => {
   const origins = readOrigins(
@@ -54,18 +54,34 @@ const SCRIPT =
   'device(#{\n    zigbee_model: ["Acme.1"],\n' +
   '    fingerprint: [#{ model_id: "TS0601", manufacturer_name: "_TZE200_a" }],\n});\n';
 
+const ZHA_SCRIPT =
+  'device(#{\n' +
+  '    // "Acme.2", "acme\\u0000": from ZHA (zhaquirks/acme/x.py, zha-quirks 2.6.0), not in zigbee2mqtt.\n' +
+  '    zigbee_model: ["Acme.1", "Acme.2", "acme\\u0000"],\n' +
+  '    fingerprint: [\n' +
+  '        #{ model_id: "TS0601", manufacturer_name: "_TZE200_a" },\n' +
+  '        // The IDs below are from ZHA (zhaquirks/acme/x.py, zha-quirks 2.6.0), not in zigbee2mqtt.\n' +
+  '        #{ model_id: "TS0601", manufacturer_name: "_TZE200_b" },\n' +
+  '        #{ model_id: "b\\u0000", manufacturer_name: "_TYST11_b" },  // reported\n' +
+  '    ],\n' +
+  '    white_label: [#{ model_id: "TS0601", manufacturer_name: "_TZE200_c" }],\n' +
+  '});\n';
+
 test('every definition needs an origin, zigbee2mqtt only where herdsman has it', () => {
   const other = { model: 'OTHER', zigbeeModel: ['other'] };
   assert.match(
     problems({ script: SCRIPT, origin: undefined, theirs: other })[0],
     /^OURS: no origin/,
   );
-  for (const origin of ['zigbee2mqtt', '[zigbee2mqtt, zha]']) {
+  for (const [script, origin] of [
+    [SCRIPT, 'zigbee2mqtt'],
+    [ZHA_SCRIPT, '[zigbee2mqtt, zha]'],
+  ]) {
     assert.match(
-      problems({ script: SCRIPT, origin, theirs: other })[0],
+      problems({ script, origin, theirs: other })[0],
       /^OURS: origin zigbee2mqtt, but zigbee-herdsman-converters doesn't have it/,
     );
-    assert.deepEqual(problems({ script: SCRIPT, origin, theirs: { model: 'OURS' } }), []);
+    assert.deepEqual(problems({ script, origin, theirs: { model: 'OURS' } }), []);
   }
   for (const origin of ['"x"', 'zha', '[zha, "x"]']) {
     assert.deepEqual(problems({ script: SCRIPT, origin, theirs: other }), []);
@@ -93,5 +109,44 @@ test('an origin other than zigbee2mqtt is refused once herdsman has the model or
       problems({ script: SCRIPT, origin: 'zha', theirs })[0],
       new RegExp(`origin zha, but zigbee-herdsman-converters has the device as ${theirs.model}:`),
     );
+  }
+});
+
+test('zhaIdsOf reads the IDs the "from ZHA" comments mark, NULs unescaped', () => {
+  assert.deepEqual(zhaIdsOf(ZHA_SCRIPT), {
+    zigbeeModels: ['acme.2', 'acme\u0000'],
+    fingerprints: ['_TZE200_b/TS0601', '_TYST11_b/b\u0000'],
+  });
+  assert.deepEqual(zhaIdsOf(SCRIPT), { zigbeeModels: [], fingerprints: [] });
+});
+
+test('zha is in the origin exactly when the script marks IDs from ZHA', () => {
+  const ours = { model: 'OURS' };
+  assert.deepEqual(problems({ script: ZHA_SCRIPT, origin: '[zigbee2mqtt, zha]', theirs: ours }), []);
+  assert.match(
+    problems({ script: ZHA_SCRIPT, origin: 'zigbee2mqtt', theirs: ours })[0],
+    /^OURS: the script has device IDs from ZHA, add zha to its origin/,
+  );
+  assert.match(
+    problems({ script: SCRIPT, origin: '[zigbee2mqtt, zha]', theirs: ours })[0],
+    /^OURS: origin zigbee2mqtt, zha, but the script marks no device ID as ZHA's/,
+  );
+  // a definition zigbee2mqtt doesn't have, taken whole from ZHA, needs no marks
+  assert.deepEqual(problems({ script: SCRIPT, origin: 'zha', theirs: { model: 'OTHER' } }), []);
+});
+
+test('an ID marked as from ZHA is refused once herdsman has it', () => {
+  const has = [
+    [{ model: 'OURS', zigbeeModel: ['Acme.1', 'ACME.2'] }, '"acme.2"'],
+    // herdsman's lookup drops the NUL padding the device sends
+    [{ model: 'NEW', zigbeeModel: ['acme'] }, '"acme\\\\u0000"'],
+    [{ model: 'NEW', fingerprint: [{ modelID: 'b\u0000', manufacturerName: '_TYST11_b' }] }, '"_TYST11_b/b\\\\u0000"'],
+  ];
+  for (const [theirs, id] of has) {
+    const found = problems({ script: ZHA_SCRIPT, origin: '[zigbee2mqtt, zha]', theirs }).filter(
+      (p) => p.includes('marked as from ZHA'),
+    );
+    assert.equal(found.length, 1, JSON.stringify(found));
+    assert.match(found[0], new RegExp(`^OURS: ${id} is marked as from ZHA, but zigbee-herdsman-converters has it by now \\(as ${theirs.model}\\)`));
   }
 });

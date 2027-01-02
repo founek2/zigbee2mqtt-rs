@@ -148,8 +148,10 @@ definitions that have a script in `crates/devices/definitions/` (matched by mode
 biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
 `--missing` / `--json` all of them. `--check` fails when the `origin` of a definition in
 `docs/verified.yaml` is missing, says `zigbee2mqtt` for a model herdsman doesn't have or doesn't for one
-it has, or when herdsman has added a device marked as not zigbee2mqtt's: run it after adding a
-definition, and when the herdsman version changes. The device numbers of the documentation site
+it has, or when herdsman has added a device marked as not zigbee2mqtt's; and when a script's
+device IDs marked "from ZHA" (the zha-quirks skill) and `zha` in its origin don't go together, or
+herdsman has such an ID by now: run it after adding a definition, and when the herdsman version
+changes. The device numbers of the documentation site
 and of the README's badge are counted by `ci/docs-data.sh devices` (`--snapshot`, herdsman's models,
 against the bundled definitions): nothing to update by hand. What to port
 next, in which batch and what each batch must build first, is planned in

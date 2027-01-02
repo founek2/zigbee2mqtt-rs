@@ -9,7 +9,9 @@
 //   node coverage.js --missing            every missing definition (TSV: file, model, vendor, description)
 //   node coverage.js --json               everything as JSON
 //   node coverage.js --check              whether the `origin` of each definition in docs/verified.yaml
-//                                          says zigbee2mqtt exactly where herdsman has it (exit code 1 if not)
+//                                          says zigbee2mqtt exactly where herdsman has it, and zha exactly
+//                                          where the script marks device IDs as ZHA's, none of them
+//                                          herdsman's by now (exit code 1 if not)
 //   node coverage.js --snapshot           herdsman-converters' models by vendor file as JSON, which
 //                                          ci/docs-data.sh counts the documentation's coverage and the
 //                                          README's badge from (needs only herdsman, not the repository)

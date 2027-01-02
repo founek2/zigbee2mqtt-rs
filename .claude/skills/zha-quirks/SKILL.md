@@ -60,10 +60,16 @@ old `_TYST11_` ID, another Tuya manufacturer name, a model ID without its suffix
 the script of zigbee2mqtt's definition. Pick that definition by what the quirk does (its endpoints,
 its datapoints), not by which definition most of the quirk's other devices match. Leave the ID out
 when two definitions fit. Then:
-* put a comment above the added IDs that names the quirk file (`// The IDs below are from ZHA
-  (zhaquirks/tuya/ts0601_switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.`);
+* put a comment above the added IDs that names the quirk file: `// The IDs below are from ZHA
+  (zhaquirks/tuya/ts0601_switch.py, zha-quirks 2.6.0), not in zigbee2mqtt.` above fingerprints
+  (at the end of the list), `// "DM2500ZB-G2": from ZHA (zhaquirks/sinope/light.py, zha-quirks
+  2.6.0), not in zigbee2mqtt.` above `zigbee_model`, which names them;
 * write a note in `docs/devices/notes/<page>.md` that lists them;
 * set `origin: [zigbee2mqtt, zha]` in `docs/verified.yaml`.
+
+`coverage.js --check` (the migrate-converter skill) reads those comments: it fails when a script
+has IDs from ZHA without `zha` in its origin, `[zigbee2mqtt, zha]` without such IDs, or an ID
+zigbee2mqtt has by now (after a herdsman update: take it out, zigbee2mqtt's definition has it).
 
 **Security:** the tools import zha-quirks, zha and zigpy from PyPI at the pinned versions, in their
 own environment (`~/.cache/zigbee2mqtt-rs/zha-quirks-2.6.0/`), the same trust as running
