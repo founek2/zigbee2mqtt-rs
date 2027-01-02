@@ -128,19 +128,31 @@ def ours(pairs: list[tuple[str | None, str | None]]) -> list[dict[str, Any] | No
     return answers
 
 
+@cache
+def _scripts_by_model() -> dict[str, Path]:
+    """Each `model: "<model>"` of the Rhai scripts (as written) -> the first script, in path order,
+    that names it. Read once: a lookup of a whole vendor asks for hundreds of models."""
+    index: dict[str, Path] = {}
+    model = re.compile(r'\bmodel:\s*"((?:[^"\\]|\\.)*)"')
+    for path in sorted(DEFINITIONS.rglob("*.rhai")):
+        for m in model.finditer(path.read_text(errors="replace")):
+            index.setdefault(m.group(1), path)
+    return index
+
+
 def script_of(model: str) -> Path | None:
     """The Rhai script that defines `model` (as `model: "<model>"`)."""
-    needle = re.compile(r'\bmodel:\s*"' + re.escape(model) + '"')
-    for path in sorted(DEFINITIONS.rglob("*.rhai")):
-        if needle.search(path.read_text(errors="replace")):
-            return path
-    return None
+    return _scripts_by_model().get(model)
+
+
+@cache
+def _verified() -> str:
+    return (ROOT / "docs/verified.yaml").read_text()
 
 
 def origin_of(model: str) -> list[str]:
     """The `origin` of a model in docs/verified.yaml, as a list: `zigbee2mqtt`, `zha` or a text."""
-    verified = ROOT / "docs/verified.yaml"
-    entry = re.compile(r'^"' + re.escape(model) + r'":\s*\{(.*)\}', re.M).search(verified.read_text())
+    entry = re.compile(r'^"' + re.escape(model) + r'":\s*\{(.*)\}', re.M).search(_verified())
     if not entry:
         return []
     tokens = [t.strip() for t in re.findall(r'\s*("(?:[^"\\]|\\.)*"|[:,[\]]|[^:,[\]"]+)', entry.group(1))]
