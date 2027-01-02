@@ -124,7 +124,7 @@ fn philio_pst03a_motion_contact_temperature_illuminance() {
 #[test]
 fn bega_switchable_white() {
     let reg = registry();
-    let dev = device("Smart Dimmable Light Boost");
+    let dev = tuya_device("Smart Dimmable Light Boost", "BEGA Gantenbrink-Leuchten KG");
     let def = def_of(&reg, &dev, "Smart Dimmable Light");
     let r = set_with(
         &reg,
@@ -191,7 +191,7 @@ fn sinope_mc3100zb_relays_inputs_and_temperatures() {
 fn envilar_555853_two_channels() {
     let reg = registry();
     let dev = with_endpoints(
-        device("555853"),
+        tuya_device("555853", "ENVILAR"),
         &[(1, &[0x0006, 0x0008], &[]), (2, &[0x0006, 0x0008], &[])],
     );
     let def = def_of(&reg, &dev, "555853");
@@ -238,4 +238,25 @@ fn zha_light_ids_match_their_definitions() {
     ] {
         def_of(&reg, &tuya_device(model_id, manufacturer), model);
     }
+}
+
+/// bega/light.py and envilar_555853.py apply to their maker only: the same model IDs of another
+/// manufacturer get no definition (one is generated from the clusters).
+#[test]
+fn bega_and_envilar_match_their_manufacturer_only() {
+    let reg = registry();
+    for model_id in [
+        "Smart Dimmable Light",
+        "Smart Dimmable Light Boost",
+        "555853",
+    ] {
+        let other = tuya_device(model_id, "_TZ3000_abcdefgh");
+        assert!(reg.find_device(&other).is_none(), "{model_id}");
+        assert!(reg.find_device(&device(model_id)).is_none(), "{model_id}");
+    }
+    def_of(
+        &reg,
+        &tuya_device("Smart Dimmable Light", "BEGA Gantenbrink-Leuchten KG"),
+        "Smart Dimmable Light",
+    );
 }

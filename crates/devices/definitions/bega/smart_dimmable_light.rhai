@@ -6,7 +6,11 @@
 // (0x4002, 0x4003, in kelvin) aren't 0xFFFF; it is always exposed here.
 
 device(#{
-    zigbee_model: ["Smart Dimmable Light", "Smart Dimmable Light Boost"],
+    // by the manufacturer too, as ZHA: the model IDs alone are any maker's words
+    fingerprint: [
+        #{ model_id: "Smart Dimmable Light", manufacturer_name: "BEGA Gantenbrink-Leuchten KG" },
+        #{ model_id: "Smart Dimmable Light Boost", manufacturer_name: "BEGA Gantenbrink-Leuchten KG" },
+    ],
     model: "Smart Dimmable Light",
     vendor: "Bega",
     description: "Dimmable light with switchable white",

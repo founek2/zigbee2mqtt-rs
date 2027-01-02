@@ -4,7 +4,8 @@
 // outputs with the same clusters, left out (as for the Samotech SM309-S-2CH).
 
 device(#{
-    zigbee_model: ["555853"],
+    // by the manufacturer too, as ZHA: a bare number may be another maker's model ID
+    fingerprint: [#{ model_id: "555853", manufacturer_name: "ENVILAR" }],
     model: "555853",
     vendor: "Envilar",
     description: "Zigbee 2 channel dimmer",
