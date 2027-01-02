@@ -33,6 +33,11 @@ node $S/js/converter-fixture.js spec.json --external converter.js   # messages /
 documentation. Start from the generated external definition. Don't guess what an attribute or
 datapoint means: leave an unexplained one out and say so.
 
+**c) ZHA has a quirk for it.** Use the `zha-quirks` skill: `lookup` confirms that zigbee2mqtt
+doesn't have the device, `dump` shows the quirk (custom clusters, Tuya datapoints, entities),
+its `references/zha-mapping.md` maps the quirk to the Rhai API, and `compare` checks the script
+against the quirk. Read the quirk's Python too: a v1 quirk's behaviour is code in its clusters.
+
 ## 2. Rules
 
 * **English** names, values, descriptions and error texts, also when the source has another language.
@@ -76,6 +81,7 @@ understands:
 
 ```yaml
 "SP-120": {date: 2026-12-20, origin: "Acme's external converter sp120.js"}
+"3130": {date: 2027-01-02, origin: "ZHA quirk zhaquirks/centralite/cl_3130.py (zha-quirks 2.6.0)"}
 "SP-130": {date: 2026-12-20, verified: "paired", origin: "messages captured from the device"}
 ```
 

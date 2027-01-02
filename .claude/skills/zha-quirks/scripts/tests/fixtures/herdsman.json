@@ -1,0 +1,458 @@
+[
+ {
+  "model": "ZGA002",
+  "file": "aeotec.js",
+  "kind": "switch",
+  "dp": false,
+  "vendor": "Aeotec",
+  "description": "Pico switch with power meter",
+  "version": null,
+  "zigbee_model": [
+   "ZGA002"
+  ],
+  "fingerprint": [],
+  "white_label": [],
+  "ota": false,
+  "meta": null,
+  "endpoint": null,
+  "exposes": null,
+  "from_zigbee": [],
+  "to_zigbee": [],
+  "extend": [
+   {
+    "name": "m.deviceEndpoints",
+    "args": [
+     {
+      "endpoints": {
+       "1": 1,
+       "2": 2,
+       "3": 3
+      },
+      "multiEndpointSkip": [
+       "state",
+       "voltage",
+       "power",
+       "current",
+       "energy"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "m.deviceTemperature",
+    "args": []
+   },
+   {
+    "name": "m.identify",
+    "args": []
+   },
+   {
+    "name": "m.onOff",
+    "args": [
+     {
+      "powerOnBehavior": false
+     }
+    ]
+   },
+   {
+    "name": "m.electricityMeter",
+    "args": []
+   },
+   {
+    "name": "m.commandsOnOff",
+    "args": [
+     {
+      "endpointNames": [
+       "2",
+       "3"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "m.commandsLevelCtrl",
+    "args": [
+     {
+      "endpointNames": [
+       "2",
+       "3"
+      ]
+     }
+    ]
+   }
+  ],
+  "configure": null,
+  "on_event": null,
+  "options": null
+ },
+ {
+  "model": "RTCGQ14LM",
+  "file": "lumi.js",
+  "kind": "sensor/other",
+  "dp": false,
+  "vendor": "Aqara",
+  "description": "Motion sensor P1",
+  "version": null,
+  "zigbee_model": [
+   "lumi.motion.ac02"
+  ],
+  "fingerprint": [],
+  "white_label": [
+   {
+    "vendor": "Aqara",
+    "model": "MS-S02"
+   }
+  ],
+  "ota": true,
+  "meta": {
+   "battery": {
+    "voltageToPercentage": {
+     "min": 2850,
+     "max": 3000
+    }
+   }
+  },
+  "endpoint": null,
+  "exposes": [
+   {
+    "name": "occupancy",
+    "label": "Occupancy",
+    "access": 1,
+    "type": "binary",
+    "property": "occupancy",
+    "description": "Indicates whether the device detected occupancy",
+    "value_on": true,
+    "value_off": false
+   },
+   {
+    "name": "illuminance",
+    "label": "Illuminance",
+    "access": 1,
+    "type": "numeric",
+    "property": "illuminance",
+    "description": "Measured illuminance",
+    "unit": "lx"
+   },
+   {
+    "name": "motion_sensitivity",
+    "label": "Motion sensitivity",
+    "access": 7,
+    "type": "enum",
+    "property": "motion_sensitivity",
+    "description": "Select motion sensitivity to use. Press pairing button right before changing this otherwise it will fail.",
+    "category": "config",
+    "values": [
+     "low",
+     "medium",
+     "high"
+    ]
+   },
+   {
+    "name": "detection_interval",
+    "label": "Detection interval",
+    "access": 7,
+    "type": "numeric",
+    "property": "detection_interval",
+    "description": "Time interval between action detection. Press pairing button right before changing this otherwise it will fail.",
+    "category": "config",
+    "unit": "s",
+    "value_max": 65535,
+    "value_min": 2
+   },
+   {
+    "name": "trigger_indicator",
+    "label": "Trigger indicator",
+    "access": 7,
+    "type": "binary",
+    "property": "trigger_indicator",
+    "description": "When this option is enabled then blue LED will blink once when motion is detected. Press pairing button right before changing this otherwise it will fail.",
+    "category": "config",
+    "value_on": true,
+    "value_off": false
+   },
+   {
+    "name": "device_temperature",
+    "label": "Device temperature",
+    "access": 1,
+    "type": "numeric",
+    "property": "device_temperature",
+    "description": "Temperature of the device",
+    "category": "diagnostic",
+    "unit": "°C"
+   },
+   {
+    "name": "battery",
+    "label": "Battery",
+    "access": 1,
+    "type": "numeric",
+    "property": "battery",
+    "description": "Remaining battery in %, can take up to 24 hours before reported",
+    "category": "diagnostic",
+    "unit": "%",
+    "value_max": 100,
+    "value_min": 0
+   },
+   {
+    "name": "voltage",
+    "label": "Voltage",
+    "access": 1,
+    "type": "numeric",
+    "property": "voltage",
+    "description": "Voltage of the battery in millivolts",
+    "category": "diagnostic",
+    "unit": "mV"
+   }
+  ],
+  "from_zigbee": [
+   "lumi.fromZigbee.lumi_occupancy_illuminance",
+   "lumi.fromZigbee.lumi_specific",
+   "fz.battery"
+  ],
+  "to_zigbee": [
+   "lumi.toZigbee.lumi_detection_interval",
+   "lumi.toZigbee.lumi_motion_sensitivity",
+   "lumi.toZigbee.lumi_trigger_indicator"
+  ],
+  "extend": [
+   {
+    "name": "lumi.addManuSpecificLumiCluster",
+    "args": [],
+    "inner": {
+     "name": "m.deviceAddCustomCluster",
+     "args": [
+      "manuSpecificLumi",
+      {
+       "name": "manuSpecificLumi",
+       "ID": 64704,
+       "manufacturerCode": 4447,
+       "attributes": {
+        "mode": {
+         "name": "mode",
+         "ID": 9,
+         "type": 32,
+         "write": true,
+         "max": 255
+        },
+        "illuminance": {
+         "name": "illuminance",
+         "ID": 274,
+         "type": 35,
+         "write": true,
+         "max": 4294967295
+        },
+        "displayUnit": {
+         "name": "displayUnit",
+         "ID": 276,
+         "type": 32,
+         "write": true,
+         "max": 255
+        },
+        "movement": {
+         "name": "movement",
+         "ID": 280,
+         "type": 32
+        },
+        "airQuality": {
+         "name": "airQuality",
+         "ID": 297,
+         "type": 32,
+         "write": true,
+         "max": 255
+        },
+        "curtainReverse": {
+         "name": "curtainReverse",
+         "ID": 1024,
+         "type": 16,
+         "write": true
+        },
+        "curtainHandOpen": {
+         "name": "curtainHandOpen",
+         "ID": 1025,
+         "type": 16,
+         "write": true
+        },
+        "curtainCalibrated": {
+         "name": "curtainCalibrated",
+         "ID": 1026,
+         "type": 16,
+         "write": true
+        }
+       },
+       "commands": {},
+       "commandsResponse": {}
+      }
+     ]
+    }
+   },
+   {
+    "name": "m.quirkCheckinInterval",
+    "args": [
+     "1_HOUR"
+    ]
+   },
+   {
+    "name": "lumi.lumiZigbeeOTA",
+    "args": [],
+    "inner": {
+     "name": "m.quirkAddEndpointCluster",
+     "args": [
+      {
+       "endpointID": 1,
+       "outputClusters": [
+        "genOta"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "configure": "async (device, coordinatorEndpoint) => {\n            const endpoint = device.getEndpoint(1);\n            await endpoint.read(\"genPowerCfg\", [\"batteryVoltage\"]);\n            await endpoint.read(\"manuSpecificLumi\", [0x0102], { manufacturerCode: manufacturerCode });\n            await endpoint.read(\"manuSpecificLumi\", [0x010c], { manufacturerCode: manufacturerCode });\n            await endpoint.read(\"manuSpecificLumi\", [0x0152], { manufacturerCode: manufacturerCode });\n        }",
+  "on_event": null,
+  "options": null
+ },
+ {
+  "model": "RB-SRAIN01",
+  "file": "tuya.js",
+  "kind": "sensor/other",
+  "dp": true,
+  "vendor": "Tuya",
+  "description": "Solar rain sensor",
+  "version": null,
+  "zigbee_model": [],
+  "fingerprint": [
+   {
+    "modelID": "TS0207",
+    "manufacturerName": "_TZ3210_tgvtvdoc"
+   },
+   {
+    "modelID": "TS0207",
+    "manufacturerName": "_TZ3210_p68kms0l"
+   }
+  ],
+  "white_label": [],
+  "ota": false,
+  "meta": {
+   "tuyaDatapoints": [
+    [
+     4,
+     "battery",
+     {
+      "vc": "raw"
+     }
+    ],
+    [
+     101,
+     "illuminance_raw",
+     {
+      "vc": "raw"
+     }
+    ],
+    [
+     102,
+     "illuminance_average_20min",
+     {
+      "vc": "raw"
+     }
+    ],
+    [
+     103,
+     "illuminance_maximum_today",
+     {
+      "vc": "raw"
+     }
+    ],
+    [
+     104,
+     "cleaning_reminder",
+     {
+      "vc": "trueFalse1"
+     }
+    ],
+    [
+     105,
+     "rain_intensity",
+     {
+      "vc": "raw"
+     }
+    ]
+   ]
+  },
+  "endpoint": null,
+  "exposes": [
+   {
+    "name": "illuminance_raw",
+    "label": "Illuminance raw",
+    "access": 1,
+    "type": "numeric",
+    "property": "illuminance_raw",
+    "description": "Raw measured illuminance",
+    "unit": "mV"
+   },
+   {
+    "name": "illuminance_average_20min",
+    "label": "Illuminance average 20min",
+    "access": 1,
+    "type": "numeric",
+    "property": "illuminance_average_20min",
+    "description": "Illuminance average for the last 20 minutes",
+    "unit": "mV"
+   },
+   {
+    "name": "illuminance_maximum_today",
+    "label": "Illuminance maximum today",
+    "access": 1,
+    "type": "numeric",
+    "property": "illuminance_maximum_today",
+    "description": "Illuminance maximum for the last 24 hours",
+    "unit": "mV"
+   },
+   {
+    "name": "cleaning_reminder",
+    "label": "Cleaning reminder",
+    "access": 1,
+    "type": "binary",
+    "property": "cleaning_reminder",
+    "description": "Cleaning reminder",
+    "value_on": true,
+    "value_off": false
+   },
+   {
+    "name": "rain_intensity",
+    "label": "Rain intensity",
+    "access": 1,
+    "type": "numeric",
+    "property": "rain_intensity",
+    "description": "Rainfall intensity",
+    "unit": "mV"
+   }
+  ],
+  "from_zigbee": [
+   "tuya.fz.datapoints"
+  ],
+  "to_zigbee": [],
+  "extend": [
+   {
+    "name": "m.iasZoneAlarm",
+    "args": [
+     {
+      "zoneType": "rain",
+      "zoneAttributes": [
+       "alarm_1"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "m.battery",
+    "args": [
+     {
+      "percentageReporting": true
+     }
+    ]
+   }
+  ],
+  "configure": null,
+  "on_event": null,
+  "options": null
+ }
+]

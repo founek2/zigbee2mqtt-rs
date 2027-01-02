@@ -18,9 +18,11 @@ behaves exactly as under zigbee2mqtt. Concretely, three things must hold:
 `dist/devices/` for the modelID and the manufacturer name):
 
 * **It is:** port it, as described below.
-* **It isn't**, whether somebody has a zigbee2mqtt external converter (a `.js` / `.ts` file) for it
-  or there is only the device and its messages: read `references/own-definitions.md`. It says
-  which of the steps below change, and what replaces the comparison with herdsman.
+* **It isn't**, whether somebody has a zigbee2mqtt external converter (a `.js` / `.ts` file) for it,
+  ZHA has a quirk for it, or there is only the device and its messages: read
+  `references/own-definitions.md`. It says which of the steps below change, and what replaces the
+  comparison with herdsman. The `zha-quirks` skill tells whether ZHA has the device (`lookup`) and
+  what ZHA does differently from a port (`compare`).
 
 This skill covers that end to end. The version emulated is zigbee2mqtt 2.14.4 with
 zigbee-herdsman-converters **26.139.0**, so port from that version, not from master.

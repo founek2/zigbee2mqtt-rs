@@ -1,0 +1,22 @@
+# The zha-quirks skill's Python: zhaport (`python3 -m zhaport`, standard library only), the
+# registry dumper (dump_registry.py, run in zha-setup.sh's environment) and their tests:
+#   uv run --no-project --with pytest pytest -q
+#   uv run --with ruff ruff check . && uv run --with ruff ruff format --check .
+[project]
+name = "zhaport"
+version = "0.1.0"
+description = "Looks up, dumps and compares ZHA (zha-quirks) device quirks for zigbee2mqtt-rs"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+ignore = ["RUF001"]  # units (µ, °)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

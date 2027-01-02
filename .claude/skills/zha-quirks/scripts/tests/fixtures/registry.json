@@ -1,0 +1,1797 @@
+{
+ "versions": {
+  "zha-quirks": "2.6.0",
+  "zha": "2.6.0",
+  "zigpy": "2.5.3"
+ },
+ "entries": [
+  {
+   "at": "zhaquirks/aeotec/pico_switch.py:78",
+   "module": "zhaquirks.aeotec.pico_switch",
+   "label": "(AEOTEC / ZGA002)",
+   "applies_to": [
+    {
+     "manufacturer": "AEOTEC",
+     "model": "ZGA002"
+    }
+   ],
+   "filters": [],
+   "firmware_version_min": null,
+   "firmware_version_max": null,
+   "transforms": [
+    {
+     "op": "ReplaceZigpyDevice",
+     "device_class": "zhaquirks.device.CustomZigpyDevice",
+     "at": "zhaquirks/device.py:112"
+    },
+    {
+     "op": "ReplaceCluster",
+     "cluster": {
+      "id": 64768,
+      "name": "Aeotec Switch Type Configuration",
+      "ep_attribute": "aeotec_switch_type_config",
+      "class": "zhaquirks.aeotec.pico_switch.AeotecSwitchTypeConfigCluster",
+      "custom": true,
+      "standard": null,
+      "at": "zhaquirks/aeotec/pico_switch.py:39",
+      "attributes": [
+       {
+        "id": 0,
+        "name": "switch_type",
+        "type": "AeotecSwitchType",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       },
+       {
+        "id": 16,
+        "name": "switch_actions",
+        "type": "AeotecSwitchActions",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       },
+       {
+        "id": 17,
+        "name": "controls",
+        "type": "AeotecControls",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       }
+      ],
+      "server_commands": [],
+      "client_commands": []
+     },
+     "cluster_id": null,
+     "endpoint_id": 2,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     }
+    },
+    {
+     "op": "ReplaceCluster",
+     "cluster": {
+      "id": 64768,
+      "name": "Aeotec Switch Type Configuration",
+      "ep_attribute": "aeotec_switch_type_config",
+      "class": "zhaquirks.aeotec.pico_switch.AeotecSwitchTypeConfigCluster",
+      "custom": true,
+      "standard": null,
+      "at": "zhaquirks/aeotec/pico_switch.py:39",
+      "attributes": [
+       {
+        "id": 0,
+        "name": "switch_type",
+        "type": "AeotecSwitchType",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       },
+       {
+        "id": 16,
+        "name": "switch_actions",
+        "type": "AeotecSwitchActions",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       },
+       {
+        "id": 17,
+        "name": "controls",
+        "type": "AeotecControls",
+        "access": "ZCLAttributeAccess.Read|Write",
+        "manufacturer_specific": true,
+        "manufacturer_code": 4880
+       }
+      ],
+      "server_commands": [],
+      "client_commands": []
+     },
+     "cluster_id": null,
+     "endpoint_id": 3,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     }
+    }
+   ],
+   "entities": [
+    {
+     "kind": "ZCLEnumMetadata",
+     "platform": "select",
+     "category": "config",
+     "endpoint": 2,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "switch_type_id",
+     "label": "S1 switch type",
+     "attribute": {
+      "id": 0,
+      "name": "switch_type",
+      "type": "AeotecSwitchType",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "enum": {
+      "enum": "AeotecSwitchType",
+      "members": {
+       "Toggle": 0,
+       "Momentary": 1,
+       "Auto_Detect": 4
+      }
+     }
+    },
+    {
+     "kind": "ZCLEnumMetadata",
+     "platform": "select",
+     "category": "config",
+     "endpoint": 2,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "switch_actions_id",
+     "label": "S1 switch actions",
+     "attribute": {
+      "id": 16,
+      "name": "switch_actions",
+      "type": "AeotecSwitchActions",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "enum": {
+      "enum": "AeotecSwitchActions",
+      "members": {
+       "Follow": 0,
+       "Invert": 1,
+       "Toggle": 2
+      }
+     }
+    },
+    {
+     "kind": "SwitchMetadata",
+     "platform": "switch",
+     "category": "config",
+     "endpoint": 2,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "local_control_id",
+     "label": "S1 local control",
+     "attribute": {
+      "id": 17,
+      "name": "controls",
+      "type": "AeotecControls",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "on_value": 1
+    },
+    {
+     "kind": "ZCLEnumMetadata",
+     "platform": "select",
+     "category": "config",
+     "endpoint": 3,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "switch_type_id",
+     "label": "S2 switch type",
+     "attribute": {
+      "id": 0,
+      "name": "switch_type",
+      "type": "AeotecSwitchType",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "enum": {
+      "enum": "AeotecSwitchType",
+      "members": {
+       "Toggle": 0,
+       "Momentary": 1,
+       "Auto_Detect": 4
+      }
+     }
+    },
+    {
+     "kind": "ZCLEnumMetadata",
+     "platform": "select",
+     "category": "config",
+     "endpoint": 3,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "switch_actions_id",
+     "label": "S2 switch actions",
+     "attribute": {
+      "id": 16,
+      "name": "switch_actions",
+      "type": "AeotecSwitchActions",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "enum": {
+      "enum": "AeotecSwitchActions",
+      "members": {
+       "Follow": 0,
+       "Invert": 1,
+       "Toggle": 2
+      }
+     }
+    },
+    {
+     "kind": "SwitchMetadata",
+     "platform": "switch",
+     "category": "config",
+     "endpoint": 3,
+     "cluster_id": 64768,
+     "cluster": "aeotec_switch_type_config",
+     "client": false,
+     "name": "local_control_id",
+     "label": "S2 local control",
+     "attribute": {
+      "id": 17,
+      "name": "controls",
+      "type": "AeotecControls",
+      "access": "ZCLAttributeAccess.Read|Write",
+      "manufacturer_specific": true,
+      "manufacturer_code": 4880
+     },
+     "on_value": 1
+    }
+   ],
+   "quirk": {
+    "__type": "QuirkDefinition",
+    "friendly_name": {
+     "__type": "FriendlyNameMetadata",
+     "model": "Pico Switch",
+     "manufacturer": "Aeotec"
+    },
+    "exposes_features": [],
+    "device_alerts": [],
+    "disabled_default_entities": [],
+    "changed_entity_metadata": [],
+    "entity_metadata": [
+     {
+      "__type": "ZCLEnumMetadata",
+      "entity_platform": "select",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 2,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "switch_type_id",
+      "translation_placeholders": {
+       "id": "S1"
+      },
+      "fallback_name": "S1 switch type",
+      "primary": null,
+      "child_device_id": null,
+      "enum": {
+       "enum": "AeotecSwitchType",
+       "members": {
+        "Toggle": 0,
+        "Momentary": 1,
+        "Auto_Detect": 4
+       }
+      },
+      "attribute_name": "switch_type",
+      "reporting_config": null
+     },
+     {
+      "__type": "ZCLEnumMetadata",
+      "entity_platform": "select",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 2,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "switch_actions_id",
+      "translation_placeholders": {
+       "id": "S1"
+      },
+      "fallback_name": "S1 switch actions",
+      "primary": null,
+      "child_device_id": null,
+      "enum": {
+       "enum": "AeotecSwitchActions",
+       "members": {
+        "Follow": 0,
+        "Invert": 1,
+        "Toggle": 2
+       }
+      },
+      "attribute_name": "switch_actions",
+      "reporting_config": null
+     },
+     {
+      "__type": "SwitchMetadata",
+      "entity_platform": "switch",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 2,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "local_control_id",
+      "translation_placeholders": {
+       "id": "S1"
+      },
+      "fallback_name": "S1 local control",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "controls",
+      "reporting_config": null,
+      "force_inverted": false,
+      "invert_attribute_name": null,
+      "off_value": 0,
+      "on_value": 1
+     },
+     {
+      "__type": "ZCLEnumMetadata",
+      "entity_platform": "select",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 3,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "switch_type_id",
+      "translation_placeholders": {
+       "id": "S2"
+      },
+      "fallback_name": "S2 switch type",
+      "primary": null,
+      "child_device_id": null,
+      "enum": {
+       "enum": "AeotecSwitchType",
+       "members": {
+        "Toggle": 0,
+        "Momentary": 1,
+        "Auto_Detect": 4
+       }
+      },
+      "attribute_name": "switch_type",
+      "reporting_config": null
+     },
+     {
+      "__type": "ZCLEnumMetadata",
+      "entity_platform": "select",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 3,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "switch_actions_id",
+      "translation_placeholders": {
+       "id": "S2"
+      },
+      "fallback_name": "S2 switch actions",
+      "primary": null,
+      "child_device_id": null,
+      "enum": {
+       "enum": "AeotecSwitchActions",
+       "members": {
+        "Follow": 0,
+        "Invert": 1,
+        "Toggle": 2
+       }
+      },
+      "attribute_name": "switch_actions",
+      "reporting_config": null
+     },
+     {
+      "__type": "SwitchMetadata",
+      "entity_platform": "switch",
+      "entity_type": "config",
+      "cluster_id": 64768,
+      "endpoint_id": 3,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "local_control_id",
+      "translation_placeholders": {
+       "id": "S2"
+      },
+      "fallback_name": "S2 local control",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "controls",
+      "reporting_config": null,
+      "force_inverted": false,
+      "invert_attribute_name": null,
+      "off_value": 0,
+      "on_value": 1
+     }
+    ],
+    "added_entities": [],
+    "replaced_entities": [
+     {
+      "__type": "ReplacedEntityMetadata",
+      "base_cls": {
+       "class": "zha.application.platforms.sensor.DeviceTemperature"
+      },
+      "filter": {
+       "__type": "EntityFilter",
+       "entity_cls": null,
+       "platform": null,
+       "endpoint_id": 1,
+       "cluster_id": 2,
+       "cluster_type": null,
+       "unique_id_suffix": null,
+       "translation_key": null,
+       "device_class": null,
+       "function": null
+      },
+      "entity_cls": {
+       "class": "zhaquirks.aeotec.pico_switch.WholeDegreeDeviceTemperature"
+      },
+      "kwargs": {}
+     }
+    ],
+    "device_automation_triggers": {},
+    "skip_configuration": false,
+    "child_devices": null
+   }
+  },
+  {
+   "at": "zhaquirks/tuya/tuya_rain.py:44",
+   "module": "zhaquirks.tuya.builder",
+   "label": "(_TZ3210_tgvtvdoc / TS0207)",
+   "applies_to": [
+    {
+     "manufacturer": "_TZ3210_tgvtvdoc",
+     "model": "TS0207"
+    },
+    {
+     "manufacturer": "_TZ3210_p68kms0l",
+     "model": "TS0207"
+    }
+   ],
+   "filters": [],
+   "firmware_version_min": null,
+   "firmware_version_max": null,
+   "transforms": [
+    {
+     "op": "ReplaceZigpyDevice",
+     "device_class": "zhaquirks.device.CustomZigpyDevice",
+     "at": "zhaquirks/device.py:112"
+    },
+    {
+     "op": "AddCluster",
+     "cluster": {
+      "id": 1,
+      "name": "Power Configuration",
+      "ep_attribute": "power",
+      "class": "zhaquirks.tuya.tuya_rain.TuyaRainPowerConfiguration",
+      "custom": true,
+      "standard": "zigpy.zcl.clusters.general.PowerConfiguration",
+      "at": "zhaquirks/tuya/tuya_rain.py:21",
+      "attributes": [],
+      "server_commands": [],
+      "client_commands": [],
+      "constant_attributes": {
+       "49": {
+        "name": "Other",
+        "value": 2
+       },
+       "51": 1,
+       "52": 30
+      }
+     },
+     "endpoint_id": 1,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     },
+     "constant_attributes": {}
+    },
+    {
+     "op": "AddCluster",
+     "cluster": {
+      "id": 1024,
+      "name": "Illuminance Measurement",
+      "ep_attribute": "illuminance",
+      "class": "zhaquirks.tuya.builder.TuyaIlluminance",
+      "custom": true,
+      "standard": "zigpy.zcl.clusters.measurement.IlluminanceMeasurement",
+      "at": "zhaquirks/tuya/builder/__init__.py:204",
+      "attributes": [],
+      "server_commands": [],
+      "client_commands": [],
+      "constant_attributes": {
+       "4": {
+        "name": "Photodiode",
+        "value": 0
+       }
+      }
+     },
+     "endpoint_id": 1,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     },
+     "constant_attributes": {}
+    },
+    {
+     "op": "AddCluster",
+     "cluster": {
+      "id": 1280,
+      "name": "IAS Zone",
+      "ep_attribute": "ias_zone",
+      "class": "zhaquirks.tuya.tuya_rain.TuyaIasZone",
+      "custom": true,
+      "standard": "zigpy.zcl.clusters.security.IasZone",
+      "at": "zhaquirks/tuya/tuya_rain.py:35",
+      "attributes": [],
+      "server_commands": [],
+      "client_commands": [],
+      "constant_attributes": {
+       "1": {
+        "name": "Water_Sensor",
+        "value": 42
+       }
+      }
+     },
+     "endpoint_id": 1,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     },
+     "constant_attributes": {}
+    },
+    {
+     "op": "ReplaceCluster",
+     "cluster": {
+      "id": 61184,
+      "name": "Tuya Manufacturer Specific",
+      "ep_attribute": "tuya_manufacturer",
+      "class": "zhaquirks.tuya.builder.TuyaQuirkBuilder.add_to_registry.<locals>.TuyaReplacementCluster",
+      "custom": true,
+      "standard": null,
+      "at": "zhaquirks/tuya/builder/__init__.py:996",
+      "attributes": [
+       {
+        "id": 61184,
+        "name": "mcu_version",
+        "type": "uint48_t",
+        "access": "ZCLAttributeAccess.Read",
+        "manufacturer_specific": true,
+        "manufacturer_code": null
+       },
+       {
+        "id": 61286,
+        "name": "average_light_intensity_20mins",
+        "type": "uint32_t",
+        "access": "ZCLAttributeAccess.Read|Report",
+        "manufacturer_specific": true,
+        "manufacturer_code": null
+       },
+       {
+        "id": 61287,
+        "name": "todays_max_light_intensity",
+        "type": "uint32_t",
+        "access": "ZCLAttributeAccess.Read|Report",
+        "manufacturer_specific": true,
+        "manufacturer_code": null
+       },
+       {
+        "id": 61288,
+        "name": "cleaning_reminder",
+        "type": "Bool",
+        "access": "ZCLAttributeAccess.Read|Report",
+        "manufacturer_specific": true,
+        "manufacturer_code": null
+       },
+       {
+        "id": 61289,
+        "name": "rain_intensity",
+        "type": "uint32_t",
+        "access": "ZCLAttributeAccess.NONE",
+        "manufacturer_specific": true,
+        "manufacturer_code": null
+       }
+      ],
+      "server_commands": [
+       {
+        "id": 0,
+        "name": "set_data"
+       },
+       {
+        "id": 3,
+        "name": "query_data"
+       },
+       {
+        "id": 4,
+        "name": "send_data"
+       },
+       {
+        "id": 36,
+        "name": "set_time"
+       },
+       {
+        "id": 37,
+        "name": "mcu_connection_status_rsp"
+       }
+      ],
+      "client_commands": [
+       {
+        "id": 1,
+        "name": "get_data"
+       },
+       {
+        "id": 2,
+        "name": "set_data_response"
+       },
+       {
+        "id": 5,
+        "name": "active_status_report_alt"
+       },
+       {
+        "id": 6,
+        "name": "active_status_report"
+       },
+       {
+        "id": 17,
+        "name": "mcu_version_response"
+       },
+       {
+        "id": 36,
+        "name": "set_time_request"
+       },
+       {
+        "id": 37,
+        "name": "mcu_connection_status"
+       }
+      ],
+      "datapoints": {
+       "4": [
+        {
+         "ep_attribute": "power",
+         "attribute_name": "battery_percentage_remaining",
+         "endpoint_id": 1,
+         "converter": {
+          "callable": "TuyaQuirkBuilder._tuya_battery.<locals>.<lambda>",
+          "at": "zhaquirks/tuya/builder/__init__.py:243",
+          "source": "converter=lambda x: x * scale,"
+         },
+         "dp_converter": null
+        }
+       ],
+       "101": [
+        {
+         "ep_attribute": "illuminance",
+         "attribute_name": "measured_value",
+         "endpoint_id": 1,
+         "converter": {
+          "callable": "TuyaQuirkBuilder.<lambda>",
+          "at": "zhaquirks/tuya/builder/__init__.py:290",
+          "source": "lambda x: 10000 * math.log10(x) + 1 if x != 0 else 0"
+         },
+         "dp_converter": null
+        }
+       ],
+       "102": [
+        {
+         "ep_attribute": "tuya_manufacturer",
+         "attribute_name": "average_light_intensity_20mins",
+         "endpoint_id": null,
+         "converter": null,
+         "dp_converter": null
+        }
+       ],
+       "103": [
+        {
+         "ep_attribute": "tuya_manufacturer",
+         "attribute_name": "todays_max_light_intensity",
+         "endpoint_id": null,
+         "converter": null,
+         "dp_converter": null
+        }
+       ],
+       "104": [
+        {
+         "ep_attribute": "tuya_manufacturer",
+         "attribute_name": "cleaning_reminder",
+         "endpoint_id": null,
+         "converter": null,
+         "dp_converter": null
+        }
+       ],
+       "105": [
+        {
+         "ep_attribute": "ias_zone",
+         "attribute_name": "zone_status",
+         "endpoint_id": null,
+         "converter": {
+          "callable": "<lambda>",
+          "at": "zhaquirks/tuya/tuya_rain.py:82",
+          "source": "converter=lambda x: IasZone.ZoneStatus.Alarm_1 if x > 100 else 0,"
+         },
+         "dp_converter": null
+        },
+        {
+         "ep_attribute": "tuya_manufacturer",
+         "attribute_name": "rain_intensity",
+         "endpoint_id": null,
+         "converter": null,
+         "dp_converter": null
+        }
+       ]
+      }
+     },
+     "cluster_id": null,
+     "endpoint_id": 1,
+     "cluster_type": {
+      "name": "Server",
+      "value": 0
+     }
+    }
+   ],
+   "entities": [
+    {
+     "kind": "ZCLSensorMetadata",
+     "platform": "sensor",
+     "category": "diagnostic",
+     "endpoint": 1,
+     "cluster_id": 61184,
+     "cluster": "tuya_manufacturer",
+     "client": false,
+     "name": "average_light_intensity_20mins",
+     "label": "Average light intensity last 20 min",
+     "attribute": {
+      "id": 61286,
+      "name": "average_light_intensity_20mins",
+      "type": "uint32_t",
+      "access": "ZCLAttributeAccess.Read|Report",
+      "manufacturer_specific": true,
+      "manufacturer_code": null
+     },
+     "unit": "lx",
+     "device_class": "illuminance",
+     "state_class": "measurement",
+     "multiplier": 1,
+     "divisor": 1
+    },
+    {
+     "kind": "ZCLSensorMetadata",
+     "platform": "sensor",
+     "category": "diagnostic",
+     "endpoint": 1,
+     "cluster_id": 61184,
+     "cluster": "tuya_manufacturer",
+     "client": false,
+     "name": "todays_max_light_intensity",
+     "label": "Today's max light intensity",
+     "attribute": {
+      "id": 61287,
+      "name": "todays_max_light_intensity",
+      "type": "uint32_t",
+      "access": "ZCLAttributeAccess.Read|Report",
+      "manufacturer_specific": true,
+      "manufacturer_code": null
+     },
+     "unit": "lx",
+     "device_class": "illuminance",
+     "state_class": "measurement",
+     "multiplier": 1,
+     "divisor": 1
+    },
+    {
+     "kind": "BinarySensorMetadata",
+     "platform": "binary_sensor",
+     "category": "diagnostic",
+     "endpoint": 1,
+     "cluster_id": 61184,
+     "cluster": "tuya_manufacturer",
+     "client": false,
+     "name": "cleaning_reminder",
+     "label": "Cleaning reminder",
+     "attribute": {
+      "id": 61288,
+      "name": "cleaning_reminder",
+      "type": "Bool",
+      "access": "ZCLAttributeAccess.Read|Report",
+      "manufacturer_specific": true,
+      "manufacturer_code": null
+     },
+     "device_class": "problem"
+    },
+    {
+     "kind": "ZCLSensorMetadata",
+     "platform": "sensor",
+     "category": "standard",
+     "endpoint": 1,
+     "cluster_id": 61184,
+     "cluster": "tuya_manufacturer",
+     "client": false,
+     "name": "rain_intensity",
+     "label": "Rain intensity",
+     "attribute": {
+      "id": 61289,
+      "name": "rain_intensity",
+      "type": "uint32_t",
+      "access": "ZCLAttributeAccess.NONE",
+      "manufacturer_specific": true,
+      "manufacturer_code": null
+     },
+     "unit": "mV",
+     "device_class": "voltage",
+     "state_class": "measurement",
+     "multiplier": 1,
+     "divisor": 1
+    }
+   ],
+   "quirk": {
+    "__type": "QuirkDefinition",
+    "friendly_name": null,
+    "exposes_features": [],
+    "device_alerts": [],
+    "disabled_default_entities": [],
+    "changed_entity_metadata": [],
+    "entity_metadata": [
+     {
+      "__type": "ZCLSensorMetadata",
+      "entity_platform": "sensor",
+      "entity_type": "diagnostic",
+      "cluster_id": 61184,
+      "endpoint_id": 1,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "average_light_intensity_20mins",
+      "translation_placeholders": {},
+      "fallback_name": "Average light intensity last 20 min",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "average_light_intensity_20mins",
+      "attribute_converter": null,
+      "reporting_config": null,
+      "divisor": 1,
+      "multiplier": 1,
+      "suggested_display_precision": 1,
+      "unit": "lx",
+      "device_class": "illuminance",
+      "state_class": "measurement"
+     },
+     {
+      "__type": "ZCLSensorMetadata",
+      "entity_platform": "sensor",
+      "entity_type": "diagnostic",
+      "cluster_id": 61184,
+      "endpoint_id": 1,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": "todays_max_light_intensity",
+      "translation_placeholders": {},
+      "fallback_name": "Today's max light intensity",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "todays_max_light_intensity",
+      "attribute_converter": null,
+      "reporting_config": null,
+      "divisor": 1,
+      "multiplier": 1,
+      "suggested_display_precision": 1,
+      "unit": "lx",
+      "device_class": "illuminance",
+      "state_class": "measurement"
+     },
+     {
+      "__type": "BinarySensorMetadata",
+      "entity_platform": "binary_sensor",
+      "entity_type": "diagnostic",
+      "cluster_id": 61184,
+      "endpoint_id": 1,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": null,
+      "translation_placeholders": {},
+      "fallback_name": "Cleaning reminder",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "cleaning_reminder",
+      "attribute_converter": null,
+      "reporting_config": null,
+      "device_class": "problem"
+     },
+     {
+      "__type": "ZCLSensorMetadata",
+      "entity_platform": "sensor",
+      "entity_type": "standard",
+      "cluster_id": 61184,
+      "endpoint_id": 1,
+      "cluster_type": {
+       "name": "Server",
+       "value": 0
+      },
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "unique_id_suffix": null,
+      "translation_key": null,
+      "translation_placeholders": {},
+      "fallback_name": "Rain intensity",
+      "primary": null,
+      "child_device_id": null,
+      "attribute_name": "rain_intensity",
+      "attribute_converter": null,
+      "reporting_config": null,
+      "divisor": 1,
+      "multiplier": 1,
+      "suggested_display_precision": 1,
+      "unit": "mV",
+      "device_class": "voltage",
+      "state_class": "measurement"
+     }
+    ],
+    "added_entities": [],
+    "replaced_entities": [],
+    "device_automation_triggers": {},
+    "skip_configuration": false,
+    "child_devices": null
+   }
+  },
+  {
+   "at": "zhaquirks/centralite/cl_3130.py:70",
+   "module": "zhaquirks.centralite.cl_3130",
+   "label": "CentraLite3130",
+   "applies_to": [
+    {
+     "manufacturer": "OSRAM",
+     "model": "LIGHTIFY Dimming Switch"
+    },
+    {
+     "manufacturer": "CentraLite",
+     "model": "3130"
+    }
+   ],
+   "filters": [
+    {
+     "name": "_filter",
+     "at": "zhaquirks/legacy/__init__.py:99"
+    }
+   ],
+   "firmware_version_min": null,
+   "firmware_version_max": null,
+   "transforms": [
+    {
+     "op": "ReplaceZigpyDevice",
+     "device_class": "zhaquirks.centralite.cl_3130.CentraLite3130",
+     "at": "zhaquirks/centralite/cl_3130.py:70",
+     "signature": {
+      "models_info": [
+       [
+        "OSRAM",
+        "LIGHTIFY Dimming Switch"
+       ],
+       [
+        "CentraLite",
+        "3130"
+       ]
+      ],
+      "endpoints": {
+       "1": {
+        "profile_id": 260,
+        "device_type": {
+         "name": "LEVEL_CONTROL_SWITCH",
+         "value": 1
+        },
+        "input_clusters": [
+         {
+          "id": 0
+         },
+         {
+          "id": 1
+         },
+         {
+          "id": 3
+         },
+         {
+          "id": 32
+         },
+         {
+          "id": 1026
+         },
+         {
+          "id": 2821
+         }
+        ],
+        "output_clusters": [
+         {
+          "id": 3
+         },
+         {
+          "id": 6
+         },
+         {
+          "id": 8
+         },
+         {
+          "id": 25
+         }
+        ]
+       }
+      }
+     },
+     "replacement": {
+      "endpoints": {
+       "1": {
+        "input_clusters": [
+         {
+          "id": 0
+         },
+         {
+          "id": 1,
+          "name": "Power Configuration",
+          "ep_attribute": "power",
+          "class": "zhaquirks.centralite.cl_3130.CustomPowerConfigurationCluster",
+          "custom": true,
+          "standard": "zigpy.zcl.clusters.general.PowerConfiguration",
+          "at": "zhaquirks/centralite/cl_3130.py:63",
+          "attributes": [],
+          "server_commands": [],
+          "client_commands": []
+         },
+         {
+          "id": 3
+         },
+         {
+          "id": 32
+         },
+         {
+          "id": 2821
+         }
+        ],
+        "output_clusters": [
+         {
+          "id": 3
+         },
+         {
+          "id": 6
+         },
+         {
+          "id": 8
+         },
+         {
+          "id": 25
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "entities": [
+    {
+     "kind": "ButtonEventMetadata",
+     "platform": "event",
+     "category": "standard",
+     "endpoint": 1,
+     "cluster_id": 6,
+     "cluster": "on_off",
+     "client": true,
+     "name": "up_button",
+     "label": "Up button",
+     "events": [
+      {
+       "__type": "ButtonEvent",
+       "event_type": "press_end",
+       "trigger": [
+        "remote_button_short_press",
+        "turn_on"
+       ],
+       "event_data": null,
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_start",
+       "trigger": null,
+       "event_data": {
+        "command": "move_with_on_off",
+        "cluster_id": 8,
+        "params": {
+         "move_mode": 0
+        }
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_start",
+       "trigger": null,
+       "event_data": {
+        "command": "move",
+        "cluster_id": 8,
+        "params": {
+         "move_mode": 0
+        }
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_end",
+       "trigger": null,
+       "event_data": {
+        "command": "stop",
+        "cluster_id": 8
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": true
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_end",
+       "trigger": null,
+       "event_data": {
+        "command": "stop_with_on_off",
+        "cluster_id": 8
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": true
+      }
+     ]
+    },
+    {
+     "kind": "ButtonEventMetadata",
+     "platform": "event",
+     "category": "standard",
+     "endpoint": 1,
+     "cluster_id": 6,
+     "cluster": "on_off",
+     "client": true,
+     "name": "down_button",
+     "label": "Down button",
+     "events": [
+      {
+       "__type": "ButtonEvent",
+       "event_type": "press_end",
+       "trigger": [
+        "remote_button_short_press",
+        "turn_off"
+       ],
+       "event_data": null,
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_start",
+       "trigger": null,
+       "event_data": {
+        "command": "move_with_on_off",
+        "cluster_id": 8,
+        "params": {
+         "move_mode": 1
+        }
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_start",
+       "trigger": null,
+       "event_data": {
+        "command": "move",
+        "cluster_id": 8,
+        "params": {
+         "move_mode": 1
+        }
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": false
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_end",
+       "trigger": null,
+       "event_data": {
+        "command": "stop",
+        "cluster_id": 8
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": true
+      },
+      {
+       "__type": "ButtonEvent",
+       "event_type": "long_press_end",
+       "trigger": null,
+       "event_data": {
+        "command": "stop_with_on_off",
+        "cluster_id": 8
+       },
+       "press_count": null,
+       "repeats": false,
+       "while_held": true
+      }
+     ]
+    }
+   ],
+   "quirk": {
+    "__type": "QuirkDefinition",
+    "friendly_name": null,
+    "exposes_features": [],
+    "device_alerts": [],
+    "disabled_default_entities": [],
+    "changed_entity_metadata": [],
+    "entity_metadata": [
+     {
+      "__type": "ButtonEventMetadata",
+      "cluster_id": 6,
+      "endpoint_id": 1,
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "translation_key": "up_button",
+      "translation_placeholders": {},
+      "fallback_name": "Up button",
+      "primary": null,
+      "child_device_id": null,
+      "entity_platform": "event",
+      "entity_type": "standard",
+      "cluster_type": {
+       "name": "Client",
+       "value": 1
+      },
+      "unique_id_suffix": "button_up",
+      "events": [
+       {
+        "__type": "ButtonEvent",
+        "event_type": "press_end",
+        "trigger": [
+         "remote_button_short_press",
+         "turn_on"
+        ],
+        "event_data": null,
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_start",
+        "trigger": null,
+        "event_data": {
+         "command": "move_with_on_off",
+         "cluster_id": 8,
+         "params": {
+          "move_mode": 0
+         }
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_start",
+        "trigger": null,
+        "event_data": {
+         "command": "move",
+         "cluster_id": 8,
+         "params": {
+          "move_mode": 0
+         }
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_end",
+        "trigger": null,
+        "event_data": {
+         "command": "stop",
+         "cluster_id": 8
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": true
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_end",
+        "trigger": null,
+        "event_data": {
+         "command": "stop_with_on_off",
+         "cluster_id": 8
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": true
+       }
+      ]
+     },
+     {
+      "__type": "ButtonEventMetadata",
+      "cluster_id": 6,
+      "endpoint_id": 1,
+      "initially_disabled": false,
+      "attribute_initialized_from_cache": true,
+      "translation_key": "down_button",
+      "translation_placeholders": {},
+      "fallback_name": "Down button",
+      "primary": null,
+      "child_device_id": null,
+      "entity_platform": "event",
+      "entity_type": "standard",
+      "cluster_type": {
+       "name": "Client",
+       "value": 1
+      },
+      "unique_id_suffix": "button_down",
+      "events": [
+       {
+        "__type": "ButtonEvent",
+        "event_type": "press_end",
+        "trigger": [
+         "remote_button_short_press",
+         "turn_off"
+        ],
+        "event_data": null,
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_start",
+        "trigger": null,
+        "event_data": {
+         "command": "move_with_on_off",
+         "cluster_id": 8,
+         "params": {
+          "move_mode": 1
+         }
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_start",
+        "trigger": null,
+        "event_data": {
+         "command": "move",
+         "cluster_id": 8,
+         "params": {
+          "move_mode": 1
+         }
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": false
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_end",
+        "trigger": null,
+        "event_data": {
+         "command": "stop",
+         "cluster_id": 8
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": true
+       },
+       {
+        "__type": "ButtonEvent",
+        "event_type": "long_press_end",
+        "trigger": null,
+        "event_data": {
+         "command": "stop_with_on_off",
+         "cluster_id": 8
+        },
+        "press_count": null,
+        "repeats": false,
+        "while_held": true
+       }
+      ]
+     }
+    ],
+    "added_entities": [],
+    "replaced_entities": [],
+    "device_automation_triggers": {},
+    "skip_configuration": false,
+    "child_devices": null
+   }
+  },
+  {
+   "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:81",
+   "module": "zhaquirks.xiaomi.aqara.motion_ac02",
+   "label": "LumiMotionAC02",
+   "applies_to": [
+    {
+     "manufacturer": "LUMI",
+     "model": "lumi.motion.ac02"
+    }
+   ],
+   "filters": [
+    {
+     "name": "_filter",
+     "at": "zhaquirks/legacy/__init__.py:99"
+    }
+   ],
+   "firmware_version_min": null,
+   "firmware_version_max": null,
+   "transforms": [
+    {
+     "op": "ReplaceZigpyDevice",
+     "device_class": "zhaquirks.xiaomi.aqara.motion_ac02.LumiMotionAC02",
+     "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:81",
+     "signature": {
+      "models_info": [
+       [
+        "LUMI",
+        "lumi.motion.ac02"
+       ]
+      ],
+      "endpoints": {
+       "1": {
+        "profile_id": 260,
+        "device_type": {
+         "name": "OCCUPANCY_SENSOR",
+         "value": 263
+        },
+        "input_clusters": [
+         {
+          "id": 0
+         },
+         {
+          "id": 1
+         },
+         {
+          "id": 3
+         },
+         {
+          "id": 64704
+         }
+        ],
+        "output_clusters": [
+         {
+          "id": 3
+         },
+         {
+          "id": 25
+         },
+         {
+          "id": 64704
+         }
+        ]
+       }
+      }
+     },
+     "replacement": {
+      "endpoints": {
+       "1": {
+        "profile_id": 260,
+        "device_type": {
+         "name": "OCCUPANCY_SENSOR",
+         "value": 263
+        },
+        "input_clusters": [
+         {
+          "id": 0
+         },
+         {
+          "id": 1,
+          "name": "Power Configuration",
+          "ep_attribute": "power",
+          "class": "zhaquirks.xiaomi.XiaomiPowerConfiguration",
+          "custom": true,
+          "standard": "zigpy.zcl.clusters.general.PowerConfiguration",
+          "at": "zhaquirks/xiaomi/__init__.py:575",
+          "attributes": [],
+          "server_commands": [],
+          "client_commands": []
+         },
+         {
+          "id": 3
+         },
+         {
+          "id": 1030,
+          "name": "Occupancy Sensing",
+          "ep_attribute": "occupancy",
+          "class": "zhaquirks.xiaomi.aqara.motion_ac02.LocalOccupancyCluster",
+          "custom": true,
+          "standard": "zigpy.zcl.clusters.measurement.OccupancySensing",
+          "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:63",
+          "attributes": [],
+          "server_commands": [],
+          "client_commands": []
+         },
+         {
+          "id": 1280,
+          "name": "IAS Zone",
+          "ep_attribute": "ias_zone",
+          "class": "zhaquirks.xiaomi.aqara.motion_ac02.LocalMotionCluster",
+          "custom": true,
+          "standard": "zigpy.zcl.clusters.security.IasZone",
+          "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:67",
+          "attributes": [],
+          "server_commands": [],
+          "client_commands": [],
+          "constant_attributes": {
+           "1": 13
+          }
+         },
+         {
+          "id": 1024,
+          "name": "Illuminance Measurement",
+          "ep_attribute": "illuminance",
+          "class": "zhaquirks.xiaomi.aqara.motion_ac02.IlluminanceMeasurementClusterP1",
+          "custom": true,
+          "standard": "zigpy.zcl.clusters.measurement.IlluminanceMeasurement",
+          "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:48",
+          "attributes": [],
+          "server_commands": [],
+          "client_commands": []
+         },
+         {
+          "id": 64704,
+          "name": null,
+          "ep_attribute": "opple_cluster",
+          "class": "zhaquirks.xiaomi.aqara.motion_ac02.OppleCluster",
+          "custom": true,
+          "standard": null,
+          "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:34",
+          "attributes": [
+           {
+            "id": 258,
+            "name": "detection_interval",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           },
+           {
+            "id": 268,
+            "name": "motion_sensitivity",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           },
+           {
+            "id": 338,
+            "name": "trigger_indicator",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           }
+          ],
+          "server_commands": [],
+          "client_commands": []
+         }
+        ],
+        "output_clusters": [
+         {
+          "id": 3
+         },
+         {
+          "id": 25
+         },
+         {
+          "id": 64704,
+          "name": null,
+          "ep_attribute": "opple_cluster",
+          "class": "zhaquirks.xiaomi.aqara.motion_ac02.OppleCluster",
+          "custom": true,
+          "standard": null,
+          "at": "zhaquirks/xiaomi/aqara/motion_ac02.py:34",
+          "attributes": [
+           {
+            "id": 258,
+            "name": "detection_interval",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           },
+           {
+            "id": 268,
+            "name": "motion_sensitivity",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           },
+           {
+            "id": 338,
+            "name": "trigger_indicator",
+            "type": "uint8_t",
+            "access": "ZCLAttributeAccess.Read|Write|Report",
+            "manufacturer_specific": true,
+            "manufacturer_code": null
+           }
+          ],
+          "server_commands": [],
+          "client_commands": []
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "platform_rules": [
+  {
+   "cluster_id": 64514,
+   "class": "zha.application.platforms.binary_sensor.Accelerometer",
+   "at": "zha/application/platforms/binary_sensor/__init__.py:158",
+   "platform": "binary_sensor",
+   "attribute_name": "acceleration",
+   "unique_id_suffix": null,
+   "models": [],
+   "manufacturers": [
+    "CentraLite",
+    "Samjin",
+    "SmartThings"
+   ]
+  },
+  {
+   "cluster_id": 64514,
+   "class": "zha.application.platforms.virtual.SmartThingsAccelerationEvent",
+   "at": "zha/application/platforms/virtual.py:502",
+   "platform": "virtual",
+   "attribute_name": null,
+   "unique_id_suffix": "smartthings_acceleration_event",
+   "models": [],
+   "manufacturers": [
+    "CentraLite",
+    "Samjin",
+    "SmartThings"
+   ]
+  },
+  {
+   "cluster_id": 64704,
+   "class": "zha.application.platforms.number.AqaraMotionDetectionInterval",
+   "at": "zha/application/platforms/number/__init__.py:377",
+   "platform": "number",
+   "attribute_name": "detection_interval",
+   "unique_id_suffix": "detection_interval",
+   "models": [
+    "lumi.motion.ac02",
+    "lumi.motion.agl04"
+   ],
+   "manufacturers": []
+  },
+  {
+   "cluster_id": 64704,
+   "class": "zha.application.platforms.virtual.AqaraMotionAc02Init",
+   "at": "zha/application/platforms/virtual.py:584",
+   "platform": "virtual",
+   "attribute_name": null,
+   "unique_id_suffix": "aqara_opple_init",
+   "models": [
+    "lumi.motion.ac02"
+   ],
+   "manufacturers": []
+  },
+  {
+   "cluster_id": 64704,
+   "class": "zha.application.platforms.virtual.AqaraMotionDetectionIntervalSync",
+   "at": "zha/application/platforms/virtual.py:766",
+   "platform": "virtual",
+   "attribute_name": null,
+   "unique_id_suffix": "aqara_motion_detection_interval_sync",
+   "models": [
+    "lumi.motion.ac02",
+    "lumi.motion.agl04"
+   ],
+   "manufacturers": []
+  },
+  {
+   "cluster_id": 64704,
+   "class": "zha.application.platforms.select.AqaraMotionSensitivity",
+   "at": "zha/application/platforms/select.py:474",
+   "platform": "select",
+   "attribute_name": "motion_sensitivity",
+   "unique_id_suffix": "motion_sensitivity",
+   "models": [
+    "lumi.motion.ac01",
+    "lumi.motion.ac02",
+    "lumi.motion.agl04"
+   ],
+   "manufacturers": []
+  },
+  {
+   "cluster_id": 64704,
+   "class": "zha.application.platforms.switch.P1MotionTriggerIndicatorSwitch",
+   "at": "zha/application/platforms/switch.py:527",
+   "platform": "switch",
+   "attribute_name": "trigger_indicator",
+   "unique_id_suffix": "trigger_indicator",
+   "models": [
+    "lumi.motion.ac02"
+   ],
+   "manufacturers": []
+  }
+ ]
+}
