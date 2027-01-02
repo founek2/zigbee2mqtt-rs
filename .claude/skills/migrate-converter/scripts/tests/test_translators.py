@@ -112,7 +112,10 @@ def test_configure_takes_request_options_from_a_constant_of_the_device_file():
 @needs_node
 def test_the_reporting_table_is_herdsman_s():
     # crates/devices/src/reporting.rs, one line per helper of lib/reporting.js
-    ours = {name: (cl, attr, mn, mx, ch, read) for name, (_, cl, attr, mn, mx, ch, read) in sources.reporting_helpers().items()}
+    ours = {
+        name: (cl, attr, mn, mx, ch, read)
+        for name, (_, cl, attr, mn, mx, ch, read) in sources.reporting_helpers().items()
+    }
     assert ours == sources.herdsman_reporting_helpers()
 
 
@@ -142,12 +145,13 @@ def test_configure_reporting_helpers():
 def test_every_tuya_expose_the_definitions_use_is_native():
     import glob
     import re
+    from pathlib import Path
 
     from rhaiport.paths import node_path
     from rhaiport.translate.tuya_exposes import cases
 
     files = glob.glob(str(node_path() / "zigbee-herdsman-converters/dist/devices/*.js"))
-    used = {n for f in files for n in re.findall(r"tuya\.exposes\.(\w+)\(", open(f).read())}
+    used = {n for f in files for n in re.findall(r"tuya\.exposes\.(\w+)\(", Path(f).read_text())}
     assert used <= {name for name, _, _ in cases()}
 
 
@@ -158,19 +162,57 @@ def test_tuya_exposes_translate_to_their_calls():
 
     def text(name, access, description):
         label = name.replace("_", " ")
-        return {"name": name, "label": label[:1].upper() + label[1:], "access": access, "type": "text", "property": name, "description": description}
+        return {
+            "name": name,
+            "label": label[:1].upper() + label[1:],
+            "access": access,
+            "type": "text",
+            "property": name,
+            "description": description,
+        }
 
-    power_l1 = {"name": "power_l1", "label": "Power l1", "access": 1, "type": "numeric", "property": "power_l1", "unit": "W",
-                "description": "Instantaneous measured power (phase L1)"}
-    switch_l2 = {"type": "switch", "endpoint": "l2", "features": [
-        {"name": "state", "label": "State", "access": 3, "type": "binary", "property": "state_l2", "description": "On/off state of the switch",
-         "value_on": "ON", "value_off": "OFF", "value_toggle": "TOGGLE", "endpoint": "l2"}]}
+    power_l1 = {
+        "name": "power_l1",
+        "label": "Power l1",
+        "access": 1,
+        "type": "numeric",
+        "property": "power_l1",
+        "unit": "W",
+        "description": "Instantaneous measured power (phase L1)",
+    }
+    switch_l2 = {
+        "type": "switch",
+        "endpoint": "l2",
+        "features": [
+            {
+                "name": "state",
+                "label": "State",
+                "access": 3,
+                "type": "binary",
+                "property": "state_l2",
+                "description": "On/off state of the switch",
+                "value_on": "ON",
+                "value_off": "OFF",
+                "value_toggle": "TOGGLE",
+                "endpoint": "l2",
+            }
+        ],
+    }
     note = " Press the pair button to cancel."
-    frost = {"name": "frost_protection", "label": "Frost protection", "access": 3, "type": "binary", "property": "frost_protection",
-             "description": "When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C." + note,
-             "value_on": "ON", "value_off": "OFF"}
-    days = [text(f"schedule_{d}", 3, f'Schedule for {d}, example: "HH:MM/C"')
-            for d in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]]
+    frost = {
+        "name": "frost_protection",
+        "label": "Frost protection",
+        "access": 3,
+        "type": "binary",
+        "property": "frost_protection",
+        "description": "When Anti-Freezing function is activated, the temperature in the house is kept at 8 °C." + note,
+        "value_on": "ON",
+        "value_off": "OFF",
+    }
+    days = [
+        text(f"schedule_{d}", 3, f'Schedule for {d}, example: "HH:MM/C"')
+        for d in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    ]
     with translating(definition(file="tuya.js")):
         assert expose(power_l1) == 'tuya::exposes::power_with_phase("l1")'
         assert expose(switch_l2) == 'tuya::exposes::switch_().with_endpoint("l2")'

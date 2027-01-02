@@ -19,9 +19,9 @@ from .definition import endpoints, fingerprint, white_label
 from .draft import MARK, attempt, dedent, drafting, gap, is_gap, js_source, unsupported
 from .exposes import expose
 from .extends import extend
-from .tuya_exposes import expose_list
 from .meta import DefinitionMeta, _bool
 from .script import DeviceType, Fragment, Poll, Script
+from .tuya_exposes import expose_list
 
 __all__ = ["Script", "Unsupported", "translate"]
 

@@ -147,20 +147,21 @@ def tuya_expose(e: dict) -> str | None:
     """The `tuya::exposes::*` call publishing `e` (the one with the fewest modifiers), if its
     device file uses that entry."""
     names = used(current().file)
-    found = []
+    found: list[tuple[int, str]] = []
     for name, rhai, xs in cases():
         if name not in names or len(xs) != 1:
             continue
         x = xs[0]
         if name == "energyFlowWithPhase":
-            found.append(energy_flow(rhai, e, x))
+            match = energy_flow(rhai, e, x)
         elif name.endswith("WithPhase"):
-            found.append(phased(name, rhai, e, x))
+            match = phased(name, rhai, e, x)
         elif name == "frostProtection":
-            found.append(frost_protection(rhai, e, x))
+            match = frost_protection(rhai, e, x)
         else:
-            found.append(call(name, rhai, "", e, x))
-    found = [f for f in found if f]
+            match = call(name, rhai, "", e, x)
+        if match:
+            found.append(match)
     return min(found)[1] if found else None
 
 
@@ -204,7 +205,7 @@ def schedule_all_days(items: list, i: int) -> str | None:
     if not m:
         return None
     example, access = m.group(1), first.get("access")
-    for day, x in zip(DAYS, items[i : i + 7]):
+    for day, x in zip(DAYS, items[i : i + 7], strict=True):
         want = {
             "name": f"schedule_{day}",
             "label": label(f"schedule_{day}"),
